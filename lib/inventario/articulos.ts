@@ -396,10 +396,8 @@ export async function crearArticulo(
         // después, cuando el equipo está en la mano—, rellenando con `null`
         // hasta completar el total. Con cantidad cero —el caso normal: se
         // carga el modelo antes de que llegue la mercadería— no hay nada que
-        // mover, ni unidades ni movimiento. **El bug conocido que NO se
-        // arregla acá**: igual que con `stockInicial` sin serie, un costo
-        // cargado sin ninguna unidad se pierde en silencio, porque sin
-        // movimiento no hay dónde guardarlo.
+        // mover, ni unidades ni ingreso: el costo, si llegó, se guarda más abajo.
+        let creoIngreso = false
         if (cantidadUnidades && cantidadUnidades.greaterThan(0)) {
           const faltan = cantidadUnidades.toNumber() - listaImeis!.length
           const imeisCompletos: (string | null)[] = [
@@ -425,6 +423,7 @@ export async function crearArticulo(
             where: { id: articulo.id },
             data: { stock: { increment: cantidadUnidades } },
           })
+          creoIngreso = true
         } else if (!llevaSerie && stockInicial && stockInicial.greaterThan(0)) {
           await tx.movimientoStock.create({
             data: {
@@ -441,6 +440,27 @@ export async function crearArticulo(
           await tx.articulo.update({
             where: { id: articulo.id },
             data: { stock: { increment: stockInicial } },
+          })
+          creoIngreso = true
+        }
+
+        // Producto con costo y sin nada que ingresar (el modelo se carga antes
+        // de que llegue la mercadería): el costo no puede viajar en un INGRESO
+        // que no existe, así que se guarda como movimiento COSTO de delta 0,
+        // el mismo que usa `cargarCosto` después. Antes se perdía en silencio.
+        // Un costo de 0 cuenta como costo: se compara con null, no se mira si
+        // es "falso". Un servicio no lleva costo ni movimientos.
+        if (tipo === 'PRODUCTO' && !creoIngreso && costoUnitario !== null && costoUnitario !== undefined) {
+          await tx.movimientoStock.create({
+            data: {
+              tenantId,
+              articuloId: articulo.id,
+              delta: new Prisma.Decimal(0),
+              motivo: 'COSTO',
+              usuarioId,
+              costoUnitario,
+              monedaCosto: entrada.monedaCosto ?? 'ARS',
+            },
           })
         }
 

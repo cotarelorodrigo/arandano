@@ -19,6 +19,7 @@ let desactivarArticulo: typeof import('@/lib/inventario/articulos').desactivarAr
 let reactivarArticulo: typeof import('@/lib/inventario/articulos').reactivarArticulo
 let borrarArticulo: typeof import('@/lib/inventario/articulos').borrarArticulo
 let resumenDeBorrado: typeof import('@/lib/inventario/articulos').resumenDeBorrado
+let ultimosCostos: typeof import('@/lib/inventario/ultimo-costo').ultimosCostos
 let unidadesLibres: typeof import('@/lib/inventario/unidades').unidadesLibres
 let darDeBajaUnidad: typeof import('@/lib/inventario/stock').darDeBajaUnidad
 
@@ -121,6 +122,7 @@ beforeAll(async () => {
     borrarArticulo, resumenDeBorrado,
   } = await import('@/lib/inventario/articulos'))
   ;({ unidadesLibres } = await import('@/lib/inventario/unidades'))
+  ;({ ultimosCostos } = await import('@/lib/inventario/ultimo-costo'))
 
   owner = new Client({ connectionString: urlOwner() })
   await owner.connect()
@@ -941,6 +943,79 @@ describe('crearArticulo', () => {
       tenantId, usuarioId, nombre: 'Funda', tipo: 'PRODUCTO', precio: d('15000'),
     })
     expect((await leerArticulo(a.id)).moneda).toBe('ARS')
+  })
+})
+
+describe('el alta y el costo sin stock', () => {
+  const movimientosDe = (articuloId: string) =>
+    enTransaccionDeTenant(tenantId, (tx) => tx.movimientoStock.findMany({ where: { articuloId } }))
+  const ultimoCostoDe = (articuloId: string) =>
+    enTransaccionDeTenant(tenantId, (tx) => ultimosCostos(tx, [articuloId]))
+
+  it('un producto con costo y sin stock guarda el costo como movimiento COSTO', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Cable USB-C', tipo: 'PRODUCTO', precio: d('9000'),
+      costoUnitario: d('5100'),
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].motivo).toBe('COSTO')
+    expect(movs[0].delta.toString()).toBe('0')
+    expect(movs[0].costoUnitario?.toString()).toBe('5100')
+    expect(movs[0].monedaCosto).toBe('ARS')
+    expect(await stockDe(a.id)).toBe('0')
+    expect((await ultimoCostoDe(a.id)).get(a.id)?.costoUnitario.toString()).toBe('5100')
+  })
+
+  it('un costo de cero sin stock también es un costo', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Obsequio', tipo: 'PRODUCTO', precio: d('1000'),
+      costoUnitario: d('0'),
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].motivo).toBe('COSTO')
+    expect(movs[0].costoUnitario?.toString()).toBe('0')
+    expect((await ultimoCostoDe(a.id)).get(a.id)?.costoUnitario.toString()).toBe('0')
+  })
+
+  it('respeta la moneda del costo', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Notebook', tipo: 'PRODUCTO', precio: d('900'),
+      moneda: 'USD', costoUnitario: d('700'), monedaCosto: 'USD',
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs[0].monedaCosto).toBe('USD')
+  })
+
+  it('con llevaSerie y cero unidades también guarda el costo', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'iPhone 17', tipo: 'PRODUCTO', precio: d('1200'),
+      llevaSerie: true, costoUnitario: d('900'),
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].motivo).toBe('COSTO')
+    expect(movs[0].delta.toString()).toBe('0')
+    expect((await ultimoCostoDe(a.id)).get(a.id)?.costoUnitario.toString()).toBe('900')
+  })
+
+  it('con stock inicial y costo hay un solo movimiento, el INGRESO', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Funda', tipo: 'PRODUCTO', precio: d('4000'),
+      stockInicial: d('3'), costoUnitario: d('1500'),
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].motivo).toBe('INGRESO')
+  })
+
+  it('un servicio con costo no deja ningún movimiento', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Cambio de módulo', tipo: 'SERVICIO', precio: d('20000'),
+      costoUnitario: d('5000'),
+    })
+    expect(await movimientosDe(a.id)).toHaveLength(0)
   })
 })
 
