@@ -75,6 +75,18 @@ describe('la migración inicial', () => {
 })
 
 describe('la migración de inventario', () => {
+  it('motivo_movimiento acepta COSTO', async () => {
+    // Cargar o corregir el costo de un artículo sin mover stock es un
+    // movimiento de delta 0 con su propio motivo: sin él, el historial lo
+    // mostraría como un AJUSTE y se confundiría con un conteo de stock.
+    const { rows } = await cliente.query(
+      `SELECT unnest(enum_range(NULL::motivo_movimiento))::text AS valor`,
+    )
+    expect(rows.map((r) => r.valor).sort()).toEqual(
+      ['AJUSTE', 'ANULACION_VENTA', 'COSTO', 'INGRESO', 'VENTA'],
+    )
+  })
+
   it('guarda el costo del movimiento como numeric(12,2) nullable', async () => {
     const { rows } = await cliente.query(
       `SELECT data_type, numeric_precision, numeric_scale, is_nullable

@@ -110,6 +110,8 @@ enum MotivoMovimiento {
   ANULACION_VENTA
   AJUSTE
   INGRESO
+  // Carga o corrección de costo sin mover stock: delta 0.
+  COSTO
 
   @@map("motivo_movimiento")
 }
