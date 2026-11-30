@@ -113,6 +113,15 @@ function DatosFiscales({ configuracion }: { configuracion: ConfiguracionFiscalDe
   const [facturaA, setFacturaA] = useState<'si' | 'no' | ''>(
     configuracion?.condicion === 'RESPONSABLE_INSCRIPTO' ? 'si' : '',
   )
+  // CONTROLADOS, los dos: desde React 19 un <form action> resetea sus campos
+  // no controlados después de cada envío, también cuando la action devuelve un
+  // error. Con `defaultValue`, un CUIT con un dígito mal dejaba el mensaje
+  // "Ese CUIT no es válido" arriba de un campo vacío —o, editando, arriba del
+  // CUIT guardado, que es válido—. Misma lección que app/(app)/vender/caja.tsx.
+  const [cuit, setCuit] = useState(configuracion ? mostrarCuit(configuracion.cuit) : '')
+  const [puntoDeVenta, setPuntoDeVenta] = useState(
+    configuracion ? String(configuracion.puntoDeVenta) : '',
+  )
   const esRi = condicion === 'RESPONSABLE_INSCRIPTO'
 
   return (
@@ -129,7 +138,8 @@ function DatosFiscales({ configuracion }: { configuracion: ConfiguracionFiscalDe
             autoComplete="off"
             required
             placeholder="20-12345678-6"
-            defaultValue={configuracion ? mostrarCuit(configuracion.cuit) : ''}
+            value={cuit}
+            onChange={(e) => setCuit(e.target.value)}
             className="h-10 rounded-[9px]"
           />
         </div>
@@ -165,7 +175,8 @@ function DatosFiscales({ configuracion }: { configuracion: ConfiguracionFiscalDe
             inputMode="numeric"
             autoComplete="off"
             required
-            defaultValue={configuracion ? String(configuracion.puntoDeVenta) : ''}
+            value={puntoDeVenta}
+            onChange={(e) => setPuntoDeVenta(e.target.value)}
             className="h-10 rounded-[9px]"
           />
         </div>

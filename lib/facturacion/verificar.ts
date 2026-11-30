@@ -113,7 +113,16 @@ export async function verificarDelegacion(e: {
       // El WHERE por CUIT y punto de venta: si el dueño los cambió mientras
       // ARCA contestaba, lo que se verificó ya no es lo guardado y no se marca.
       where: { cuit: config.cuit, puntoDeVenta: config.puntoDeVenta },
-      data: { estado: 'VERIFICADA', verificadaEn: new Date(), ultimoError: null },
+      // El aviso "Ya delegué" queda cumplido. Si no se borrara, un local que
+      // más adelante revoca la delegación leería "falta la parte de Arándano"
+      // —cuando el que tiene que volver a delegar es él— y reaparecería en
+      // `npm run delegaciones` con la fecha del aviso viejo.
+      data: {
+        estado: 'VERIFICADA',
+        verificadaEn: new Date(),
+        ultimoError: null,
+        delegacionAvisadaEn: null,
+      },
     }),
   )
   return { estado: 'VERIFICADA' }

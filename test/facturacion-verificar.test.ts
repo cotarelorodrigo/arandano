@@ -89,6 +89,18 @@ describe('verificarDelegacion: ARCA responde', () => {
     expect((await configuracionFiscal(mono))?.verificadaEn).toBeInstanceOf(Date)
   })
 
+  // Hallazgo de la review final: sin esto, un local verificado que más
+  // adelante revoca la delegación leía "Ya recibimos tu aviso, falta Arándano"
+  // —mentira: el que tiene que volver a delegar es él— y reaparecía primero en
+  // `npm run delegaciones` con la fecha del aviso viejo.
+  it('al verificar se da por cumplido el aviso "Ya delegué"', async () => {
+    await avisarDelegacion(mono)
+    await verificarDelegacion({ tenantId: mono, arca: arcaQue(0) })
+    expect((await configuracionFiscal(mono))?.delegacionAvisadaEn).toBeNull()
+    const r = await verificarDelegacion({ tenantId: mono, arca: arcaQue('NO_AUTORIZADO') })
+    expect(r.estado === 'SIN_VERIFICAR' && r.mensaje).toMatch(/Falta que delegues/)
+  })
+
   it('le pregunta a ARCA por el CUIT y el punto de venta GUARDADOS, con Factura C para un monotributista', async () => {
     const arca = arcaQue(12)
     await verificarDelegacion({ tenantId: mono, arca })

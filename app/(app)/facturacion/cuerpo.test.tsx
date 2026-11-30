@@ -128,6 +128,23 @@ describe('los campos de responsable inscripto', () => {
   })
 })
 
+// Hallazgo de la review final. Desde React 19 un <form action> resetea sus
+// campos NO controlados después de cada envío, también cuando la action
+// devuelve un error: el dueño tipeaba un CUIT con un dígito mal y leía "Ese
+// CUIT no es válido" arriba de un campo vacío (o, editando, arriba del CUIT
+// guardado, que es válido). El repo ya pagó esta lección en /vender, /inventario
+// y /login. `renderToStaticMarkup` no puede ver un reset, así que esto se ata
+// sobre el fuente: ningún campo del formulario fiscal es no controlado.
+describe('el formulario no pierde lo tipeado cuando el guardado rebota', () => {
+  it('ningún campo usa defaultValue', async () => {
+    const { readFileSync } = await import('node:fs')
+    const fuente = readFileSync('app/(app)/facturacion/cuerpo.tsx', 'utf8')
+    expect(fuente).not.toMatch(/defaultValue=/)
+    expect(fuente).toMatch(/name="cuit"[\s\S]{0,200}value=\{cuit\}/)
+    expect(fuente).toMatch(/name="puntoDeVenta"[\s\S]{0,200}value=\{puntoDeVenta\}/)
+  })
+})
+
 describe('puedeGuardar', () => {
   it('sin condición elegida, no', () => {
     expect(puedeGuardar('', '')).toBe(false)

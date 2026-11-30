@@ -232,6 +232,19 @@ describe('avisarDelegacion', () => {
     expect((await configuracionFiscal(local))?.delegacionAvisadaEn).toBeInstanceOf(Date)
   })
 
+  // Hallazgo de la review final: el dueño toca Verificar antes de delegar y
+  // queda guardado "Falta que delegues…". Delega, toca "Ya delegué", y la
+  // pantalla le seguía mostrando ese error en rojo al lado de "recibimos tu
+  // aviso", en cada recarga, durante toda la espera.
+  it('borra el error de una verificación anterior: ya no dice la verdad', async () => {
+    await owner.query(
+      `UPDATE configuraciones_fiscales SET ultimo_error = 'Falta que delegues el servicio.' WHERE tenant_id = $1`,
+      [local],
+    )
+    await avisarDelegacion(local)
+    expect((await configuracionFiscal(local))?.ultimoError).toBeNull()
+  })
+
   it('sin configuración, no hay nada que avisar', async () => {
     expect(await codigoDe(avisarDelegacion(localVacio))).toBe('SIN_CONFIGURAR')
   })

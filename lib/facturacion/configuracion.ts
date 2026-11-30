@@ -173,7 +173,10 @@ export async function guardarConfiguracionFiscal(e: {
 export async function avisarDelegacion(tenantId: string): Promise<void> {
   await enTransaccionDeTenant(tenantId, async (tx) => {
     const { count } = await tx.configuracionFiscal.updateMany({
-      data: { delegacionAvisadaEn: new Date() },
+      // `ultimoError` se borra: si decía "falta que delegues", el dueño acaba
+      // de decir que ya delegó, y dejarlo en pantalla durante toda la espera
+      // es contradecirlo con un dato viejo.
+      data: { delegacionAvisadaEn: new Date(), ultimoError: null },
     })
     if (count === 0) {
       throw new ErrorFiscal('SIN_CONFIGURAR', 'Primero cargá los datos fiscales del local.')

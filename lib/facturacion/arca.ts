@@ -3,6 +3,7 @@ import {
   createPostgresStore,
   ArcaAuthenticationError,
   ArcaInvalidSoapResponseError,
+  ArcaLockTimeoutError,
   ArcaTransportError,
 } from 'facturas'
 import { pool } from '@/lib/db'
@@ -57,24 +58,42 @@ function cliente(): ClienteArca | null {
 }
 
 /**
- * Traduce un error de `facturas` a las tres fallas del puerto.
+ * Traduce un error de `facturas` a las tres fallas del puerto. Exportada sólo
+ * para test/facturacion-fallas.test.ts, que la recorre caso por caso.
  *
- * Medido contra homologación el 2026-11-30 con una sonda de sólo lectura:
- * pedir `lastAuthorized` representando a un CUIT que no autorizó a nuestro
- * certificado devuelve `ArcaAuthenticationError` (`reason: 'invalid_token'`,
- * `providerCode: '600'`).
+ * De esta función depende a quién se le echa la culpa, así que `NO_AUTORIZADO`
+ * quiere decir UNA sola cosa: ARCA rechazó la relación con ese CUIT.
+ *
+ * - `invalid_token` y `missing_relationship` son eso. Medido contra
+ *   homologación el 2026-11-30 con una sonda de sólo lectura: pedir
+ *   `lastAuthorized` representando a un CUIT que no autorizó a nuestro
+ *   certificado devuelve `ArcaAuthenticationError` con `reason:
+ *   'invalid_token'` y `providerCode: '600'`.
+ * - `unauthorized_computer` y `authentication_rejected` hablan del certificado
+ *   de ARÁNDANO (el computador fiscal sin asociar al servicio: el día que se
+ *   encienda producción, o después de renovar el certificado). No dicen nada
+ *   del local, así que van a `OTRA`, que no toca su fila. Tratarlos como
+ *   delegación faltante bajaría a "sin verificar" a cada local que toque
+ *   Verificar ese día. (Esto sale de leer la librería; sólo el 600 está medido.)
+ * - Quedarse sin tiempo esperando el lock del store es `NO_RESPONDE`: esa
+ *   llamada no llegó a preguntarle nada a ARCA. El tope de TOPE_MS llega como
+ *   `ArcaTransportError`: la librería envuelve el abort.
  *
  * Lo que NO se puede detectar así: un punto de venta que no existe. En
  * homologación `lastAuthorized` de un punto de venta inexistente contesta 0,
  * igual que uno recién dado de alta. Ese error recién aparece al emitir.
  */
-function fallaDe(e: unknown): FallaDeArca {
-  if (e instanceof ArcaAuthenticationError) return 'NO_AUTORIZADO'
-  if (e instanceof ArcaTransportError || e instanceof ArcaInvalidSoapResponseError) {
-    return 'NO_RESPONDE'
+export function fallaDe(e: unknown): FallaDeArca {
+  if (e instanceof ArcaAuthenticationError) {
+    return e.reason === 'invalid_token' || e.reason === 'missing_relationship'
+      ? 'NO_AUTORIZADO'
+      : 'OTRA'
   }
-  // El tope de TOPE_MS: `AbortSignal.timeout` aborta con un TimeoutError.
-  if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
+  if (
+    e instanceof ArcaTransportError ||
+    e instanceof ArcaInvalidSoapResponseError ||
+    e instanceof ArcaLockTimeoutError
+  ) {
     return 'NO_RESPONDE'
   }
   return 'OTRA'
@@ -96,10 +115,21 @@ export function puertoArca(): PuertoArca | null {
           { representedTaxId: cuitRepresentado, abortSignal: AbortSignal.timeout(TOPE_MS) },
         )
       } catch (e) {
-        // El mensaje de la librería no lleva credenciales (son errores
-        // "seguros" por diseño), pero igual no se le muestra al dueño: sólo
-        // viaja para el log.
-        throw new ErrorDeArca(fallaDe(e), e instanceof Error ? e.message : String(e))
+        const falla = fallaDe(e)
+        // Todo rechazo de autenticación queda en el log con su motivo: es la
+        // única forma de que Arándano vea si el problema es la delegación de
+        // un local (600/601) o su propio certificado. Los errores de la
+        // librería son "seguros" por diseño: no llevan credenciales.
+        if (e instanceof ArcaAuthenticationError) {
+          console.warn('[facturacion] ARCA rechazó la autenticación', {
+            falla,
+            reason: e.reason,
+            providerCode: e.providerCode,
+            operation: e.operation,
+          })
+        }
+        // El mensaje no se le muestra al dueño: sólo viaja para el log.
+        throw new ErrorDeArca(falla, e instanceof Error ? e.message : String(e))
       }
     },
   }
