@@ -250,36 +250,37 @@ model Tenant {
   creadoEn           DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn      DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  modulos            TenantModule[]
-  users              User[]
-  clientes           Cliente[]
-  articulos          Articulo[]
-  ventas             Venta[]
-  ventaItems         VentaItem[]
-  pagos              Pago[]
-  movimientos        MovimientoStock[]
-  sesiones           Session[]
-  cuentas            Account[]
-  verificaciones     Verification[]
-  ordenes            OrdenDeTrabajo[]
-  eventosOrden       EventoOrden[]
-  cajas              Caja[]
-  categorias         Categoria[]
-  usuarioPermisos    UsuarioPermiso[]
-  planesDePago       PlanDePago[]
-  bot                BotDeWhatsapp?
-  conversaciones     ConversacionBot[]
-  mensajesBot        MensajeBot[]
-  numerosDePruebaBot NumeroDePruebaBot[]
-  unidades           UnidadDeArticulo[]
-  edicionesDeVenta   EdicionDeVenta[]
-  pagosArchivados    PagoArchivado[]
-  rangosDeBateria    RangoDeBateria[]
-  modelosDeCanje     ModeloDeCanje[]
-  valoresDeCanje     ValorDeCanje[]
-  configuracionCanje ConfiguracionDeCanje?
-  cotizaciones       CotizacionDelDolar[]
-  movimientosDeCaja  MovimientoDeCaja[]
+  modulos             TenantModule[]
+  users               User[]
+  clientes            Cliente[]
+  articulos           Articulo[]
+  ventas              Venta[]
+  ventaItems          VentaItem[]
+  pagos               Pago[]
+  movimientos         MovimientoStock[]
+  sesiones            Session[]
+  cuentas             Account[]
+  verificaciones      Verification[]
+  ordenes             OrdenDeTrabajo[]
+  eventosOrden        EventoOrden[]
+  cajas               Caja[]
+  categorias          Categoria[]
+  usuarioPermisos     UsuarioPermiso[]
+  planesDePago        PlanDePago[]
+  bot                 BotDeWhatsapp?
+  conversaciones      ConversacionBot[]
+  mensajesBot         MensajeBot[]
+  numerosDePruebaBot  NumeroDePruebaBot[]
+  unidades            UnidadDeArticulo[]
+  edicionesDeVenta    EdicionDeVenta[]
+  pagosArchivados     PagoArchivado[]
+  rangosDeBateria     RangoDeBateria[]
+  modelosDeCanje      ModeloDeCanje[]
+  valoresDeCanje      ValorDeCanje[]
+  configuracionCanje  ConfiguracionDeCanje?
+  cotizaciones        CotizacionDelDolar[]
+  movimientosDeCaja   MovimientoDeCaja[]
+  configuracionFiscal ConfiguracionFiscal?
 
   @@map("tenants")
 }
@@ -789,6 +790,90 @@ model CotizacionDelDolar {
   @@map("cotizaciones_del_dolar")
 }
 
+/// La condición del local frente al IVA. Es una afirmación legal: se le
+/// pregunta al dueño, nunca se infiere. De ella sale la clase del comprobante
+/// (un responsable inscripto emite A o B; el resto, C), que deriva la librería
+/// y no este schema.
+enum CondicionFiscal {
+  MONOTRIBUTO
+  RESPONSABLE_INSCRIPTO
+  EXENTO
+  NO_ALCANZADO
+
+  @@map("condicion_fiscal")
+}
+
+/// Si ARCA ya confirmó que Arándano puede operar por el CUIT del local.
+/// "Sin configurar" no es un valor: es que la fila no existe.
+enum EstadoFiscal {
+  SIN_VERIFICAR
+  VERIFICADA
+
+  @@map("estado_fiscal")
+}
+
+// Los datos fiscales de un local: con qué CUIT, condición y punto de venta
+// factura. Una fila por tenant, o ninguna.
+//
+// Arándano emite con UN certificado propio y representa a cada local, que
+// delega el servicio en ARCA (docs/superpowers/specs/
+// 2026-11-29-facturacion-arca-design.md, decisiones 1 y 5). Por eso acá no hay
+// certificado ni clave privada de nadie: no guardar claves de clientes es un
+// anti-objetivo escrito del spec.
+model ConfiguracionFiscal {
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  tenantId            String          @unique @map("tenant_id") @db.Uuid
+  // 11 dígitos, sin guiones (lib/facturacion/cuit.ts). Único GLOBAL, no por
+  // tenant: dos locales escribiendo sobre la misma numeración de ARCA sería
+  // casi siempre un error de carga. Como RLS impide ver la fila ajena, la
+  // colisión llega como violación de este índice y se traduce a CUIT_EN_USO.
+  cuit                String          @unique
+  condicion           CondicionFiscal
+  // Tiene que estar dado de alta en ARCA como "Web Services". Uno por local:
+  // no hay sucursales en el schema.
+  puntoDeVenta        Int             @map("punto_de_venta")
+  // Sólo para RESPONSABLE_INSCRIPTO; NULL en el resto, que no discrimina IVA.
+  // Es la alícuota de un artículo que no declara la suya.
+  alicuotaPorDefecto  Decimal?        @map("alicuota_por_defecto") @db.Decimal(4, 2)
+  estado              EstadoFiscal    @default(SIN_VERIFICAR)
+  // El "Ya delegué" del dueño. Existe porque la delegación tiene un paso del
+  // lado de Arándano (aceptar la designación con su clave fiscal), y ARCA no
+  // deja distinguir "no delegó" de "delegó y falta nuestra parte": esta fecha
+  // es lo que arma la lista de `npm run delegaciones`.
+  delegacionAvisadaEn DateTime?       @map("delegacion_avisada_en") @db.Timestamptz(3)
+  verificadaEn        DateTime?       @map("verificada_en") @db.Timestamptz(3)
+  // El mensaje de la última verificación que ARCA rechazó, tal cual se le
+  // mostró al dueño. NULL si nunca falló o si la última pasó.
+  ultimoError         String?         @map("ultimo_error")
+  creadoEn            DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn       DateTime        @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("configuraciones_fiscales")
+}
+
+// El store de la librería `facturas`: reservas de número, tickets de acceso a
+// ARCA y el bloqueo de cada secuencia. La forma de la tabla la fija la
+// librería (node_modules/facturas/docs/guides/avoid-duplicates.md).
+//
+// SIN tenant_id y SIN RLS, a propósito: las claves llevan el entorno y el CUIT
+// dueño de la numeración, y el ticket de acceso es de Arándano, no de un
+// local. Sólo la toca lib/facturacion/arca.ts.
+//
+// NO es append-only: la librería reescribe y borra sus propias filas (el
+// bloqueo se toma con un INSERT y se libera con un DELETE). Revocarle UPDATE o
+// DELETE al rol de la app en setup-db-roles.sh rompería la numeración. Lo que
+// no se hace nunca es borrarla o vencerla DESDE la aplicación: las reservas
+// guardan el número que un reintento tiene que consultar.
+model ArcaStore {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("arca_store")
+}
+
 // Append-only: nada se edita ni se borra. Es lo que permite responder "por qué
 // tengo 3 y no 5", que es la pregunta que un dueño hace cuando el inventario no
 // le cierra.
@@ -1263,14 +1348,14 @@ model OrdenDeTrabajo {
   diagnostico   String?
   // En pesos. Un número, no un documento: alcanza para decirle un precio al
   // cliente y para que el estado PRESUPUESTADO signifique algo.
-  montoEstimado Decimal? @map("monto_estimado") @db.Decimal(12, 2)
+  montoEstimado Decimal?  @map("monto_estimado") @db.Decimal(12, 2)
   // Lo que le costó la reparación (repuestos), en pesos. null = nadie lo
   // cargó, que NO es lo mismo que cero: sin dato no se calcula ganancia en
   // vez de mostrar una ganancia inflada.
-  costo         Decimal? @map("costo") @db.Decimal(12, 2)
+  costo         Decimal?  @map("costo") @db.Decimal(12, 2)
   // Lo que efectivamente se cobró al entregar. Distinto de montoEstimado: el
   // presupuesto es lo prometido, esto es lo que entró.
-  montoCobrado  Decimal? @map("monto_cobrado") @db.Decimal(12, 2)
+  montoCobrado  Decimal?  @map("monto_cobrado") @db.Decimal(12, 2)
   // La ÚLTIMA vez que la orden pasó a ENTREGADO; la escribe cambiarEstado. No
   // se borra al reabrir por garantía: la ganancia se atribuye al mes en que se
   // cobró, y el tablero filtra Entregado por mes.

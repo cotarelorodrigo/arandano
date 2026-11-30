@@ -44,6 +44,11 @@ erDiagram
     timestamptz(3) creado_en
     timestamptz(3) actualizado_en
   }
+  arca_store {
+    text key PK
+    text value
+    timestamptz(6) updated_at
+  }
   articulos {
     uuid id PK
     uuid tenant_id FK "único junto a sku"
@@ -119,6 +124,20 @@ erDiagram
   configuraciones_de_canje {
     uuid tenant_id PK, FK
     moneda moneda
+    timestamptz(3) actualizado_en
+  }
+  configuraciones_fiscales {
+    uuid id PK
+    uuid tenant_id FK, UK
+    text cuit UK
+    condicion_fiscal condicion
+    integer punto_de_venta
+    decimal(4,2) alicuota_por_defecto "opcional"
+    estado_fiscal estado
+    timestamptz(3) delegacion_avisada_en "opcional"
+    timestamptz(3) verificada_en "opcional"
+    text ultimo_error "opcional"
+    timestamptz(3) creado_en
     timestamptz(3) actualizado_en
   }
   conversaciones_bot {
@@ -437,6 +456,7 @@ erDiagram
   tenants ||--o{ verifications : "ON DELETE CASCADE"
   tenants ||--o| bots_de_whatsapp : "ON DELETE CASCADE"
   tenants ||--o| configuraciones_de_canje : "ON DELETE CASCADE"
+  tenants ||--o| configuraciones_fiscales : "ON DELETE CASCADE"
   unidades_articulo |o--o{ movimientos_stock : "ON DELETE NO ACTION"
   users |o--o{ cajas : "ON DELETE RESTRICT"
   users |o--o{ ordenes_de_trabajo : "ON DELETE RESTRICT"
@@ -463,7 +483,9 @@ erDiagram
 
 ## Enums
 
+- **condicion_fiscal**: `MONOTRIBUTO`, `RESPONSABLE_INSCRIPTO`, `EXENTO`, `NO_ALCANZADO`
 - **direccion_mensaje**: `ENTRANTE`, `SALIENTE`
+- **estado_fiscal**: `SIN_VERIFICAR`, `VERIFICADA`
 - **estado_orden**: `RECIBIDO`, `EN_DIAGNOSTICO`, `PRESUPUESTADO`, `APROBADO`, `EN_REPARACION`, `LISTO`, `ENTREGADO`, `SIN_REPARACION`, `RECHAZADO`
 - **estado_tenant**: `TRIAL`, `ACTIVO`, `SUSPENDIDO`
 - **medio_pago**: `EFECTIVO`, `TRANSFERENCIA`, `TARJETA_DEBITO`, `TARJETA_CREDITO`
