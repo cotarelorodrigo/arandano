@@ -4013,7 +4013,7 @@ Y del producto:
   del dueño, pero deja dos fuentes de verdad (la columna y los ingresos, con
   moneda) y es el ciclo más grande.
 
-  **Qué entró**, en ocho tareas. El valor de enum `COSTO` en `MotivoMovimiento`
+  **Qué entró**, en nueve tareas. El valor de enum `COSTO` en `MotivoMovimiento`
   (migración `20261130120000_motivo_costo`); `cargarCosto` en
   `lib/inventario/stock.ts`; **`ultimosCostos`** en
   `lib/inventario/ultimo-costo.ts`, el único lector de "último costo" —eran tres
@@ -4029,22 +4029,76 @@ Y del producto:
   (`ArticuloVendible.sinCosto`); y el filtro `?costo=sin` en `/inventario`,
   al que linkea el pie del dashboard.
 
+  **La ola de arreglos de la review de la rama entera** sumó dos cambios de
+  comportamiento. (1) La búsqueda (`buscarArticulosVendibles`) dejó de usar
+  `ultimosCostos` para calcular `sinCosto` y usa `articulosConCosto`
+  (`lib/inventario/tiene-costo.ts`), que pone el costo en el `where` y nunca
+  en el `select`: esa búsqueda es la superficie de datos del bot, y con
+  `ultimosCostos` el monto llegaba a la memoria del proceso en cada búsqueda de
+  WhatsApp aunque nadie lo mapeara. `test/tiene-costo.test.ts` fija que ni la
+  búsqueda ni esa función importen `ultimo-costo` ni seleccionen el costo, y el
+  docblock de `lib/bot/catalogo.ts` vuelve a decir la verdad. (2) La fila del
+  buscador de un producto sin costo pasó de `disabled` a `aria-disabled`: con
+  `disabled` el toque nunca llegaba a `agregar()`, así que el aviso —y con él
+  el link a la ficha para quien tiene `COSTOS`— sólo salía con Enter, y en el
+  teléfono la fila quedaba muerta. Además: el pie del tile dice "nadie cargó el
+  costo todavía" (ya no lo carga sólo un ingreso), y el docblock de
+  `ultimosCostos` dejó de afirmar que `distinct` compila a `DISTINCT ON` —con
+  Prisma 7.9 no lo hace: trae todas las filas con costo y deduplica en memoria,
+  verificado con el log de queries—.
+
+  **Deuda de proceso**: la parte de `buscar.ts` de la Task 7 y la Task 8 se
+  escribieron con la implementación antes que los tests, sin una corrida en
+  rojo. Los tests existen y pasan, pero nadie los vio fallar por la razón
+  correcta.
+
   **Dos deploys, en este orden, y no es un detalle.** La migración viaja **sola
-  en un primer deploy** (un patch) y el código en el segundo (el minor): si el
-  valor de enum y el código salieran juntos y hubiera un rollback con filas
-  `COSTO` ya escritas, la imagen anterior no sabría leerlas. El commit
-  `1c392f8` de esta rama es ese primer deploy. Es el mismo expand/contract de
+  en un primer deploy** (un patch) y el código en el segundo (el minor). La
+  Task 1 vive en su propia rama, `worktree-costo-1-enum` (commit `1c392f8`), y
+  es su propio deploy. El orden: **mergear `worktree-costo-1-enum`, deployar y
+  esperar su tag; recién entonces mergear `costo-2-bloqueo`** (que también
+  contiene `1c392f8`, pero ya mergeado no viaja de nuevo). Mergeadas juntas
+  serían un solo deploy, y un rollback caería sobre una imagen cuyo cliente de
+  Prisma no conoce `COSTO`: cualquier lectura del `motivo` de una fila así
+  —el historial de la ficha, el CSV— tiraría. Es el mismo expand/contract de
   *Entorno de trabajo y deploy*.
+
+  **Lo que cuesta un rollback del segundo deploy al primero**, mientras dure:
+  la imagen del primero ya conoce `COSTO` (no tira), pero lee el último costo
+  con las consultas viejas: `crearVenta` y la valuación filtran por
+  `motivo: 'INGRESO'` y el tile de la ficha no. Entonces un producto cuyo
+  único costo es una fila `COSTO` se vende con costo `NULL` (y esa venta lo
+  congela así para siempre); el historial muestra esas filas con el detalle
+  vacío y un "0" en el cambio; y el tile de la ficha, que sí ve el `COSTO`, no
+  coincide con la valuación del dashboard, que no lo ve. Nada se pierde —las filas `COSTO` quedan—, pero
+  las ventas hechas durante el rollback quedan sin costo.
 
   **Antes del segundo deploy hay que correr el conteo.** Sin feature flags el
   bloqueo llega a todos los locales a la vez, y un producto que hoy se vende
   mañana no. `scripts/contar-sin-costo.sql` (un `SELECT` de sólo lectura, con
   el comando en su encabezado) devuelve por local cuántos productos activos no
   tienen costo y cuántos de esos tienen stock. **Lo corre el dueño, a mano,
-  contra producción**, y decide con ese número: avisar a cada local, o cargar
-  los costos antes de deployar. Y revisar que los datos demo y
-  `sembrar-catalogo-dev.mts` dejen todo producto con costo, para que un tenant
-  nuevo venda desde el primer minuto.
+  contra producción**, y decide con ese número.
+
+  Ojo con lo que el plan (y una versión anterior de esta entrada) ofrecía como
+  opción, "cargar los costos antes de deployar": **con esta rama deployada como
+  una sola unidad, esa opción no existe para los locales**. El formulario para
+  cargar el costo, el filtro "Sin costo" y el link del dashboard llegan en el
+  mismo deploy que el bloqueo, así que ningún local tiene con qué cargar los
+  costos antes de que el bloqueo lo alcance. **Queda abierta la decisión del
+  dueño**, con la salida de `scripts/contar-sin-costo.sql` en la mano:
+
+  - deployar tal cual y avisar a cada local antes, o
+  - partir el segundo deploy en dos: primero las herramientas (commits
+    `b949a90`, `453a881`, `2d3e499`, `74d2096`, `700da15`), dejar que los
+    locales carguen los costos, y después el bloqueo (`10866e4`, `5e20b87`).
+
+  No se decidió en este ciclo ni se reordenaron los commits.
+
+  Los datos de arranque ya están verificados: todo `PRODUCTO` de
+  `scripts/sembrar-catalogo-dev.mts` lleva costo, y `sembrar-ventas-dev.mts` y
+  `sembrar-dashboard-dev.mts` no crean artículos, así que un tenant sembrado
+  vende desde el primer minuto.
 
   **Quedó afuera**: el costo por tanda o el promedio ponderado; completar el
   costo de las ventas viejas que ya congelaron `NULL`; congelar en la venta un
