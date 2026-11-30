@@ -3970,8 +3970,8 @@ Y del producto:
   servidor (`useReducedMotion()` vale `null` del lado del servidor). React
   regenera el árbol y la página se ve bien, pero el error está.
 - ~~Poder cargar o corregir el costo de un producto ya ingresado, sin tocar el
-  stock, y no vender lo que no tiene costo.~~ **Hecho en la rama
-  `costo-2-bloqueo`, sin mergear ni deployar todavía** (2026-11-30). Sale de
+  stock, y no vender lo que no tiene costo.~~ **Hecho y mergeado a `main`, sin
+  deployar todavía** (2026-11-30). Sale de
   un audio de un dueño de local (2026-11-29): *"¿podremos poner para que yo
   pueda modificar el costo de algún producto que ya haya sido cargado? Hay
   veces que cargamos productos sin el costo porque los chicos no lo tienen o no
@@ -4052,28 +4052,25 @@ Y del producto:
   rojo. Los tests existen y pasan, pero nadie los vio fallar por la razón
   correcta.
 
-  **Dos deploys, en este orden, y no es un detalle.** La migración viaja **sola
-  en un primer deploy** (un patch) y el código en el segundo (el minor). La
-  Task 1 vive en su propia rama, `worktree-costo-1-enum` (commit `1c392f8`), y
-  es su propio deploy. El orden: **mergear `worktree-costo-1-enum`, deployar y
-  esperar su tag; recién entonces mergear `costo-2-bloqueo`** (que también
-  contiene `1c392f8`, pero ya mergeado no viaja de nuevo). Mergeadas juntas
-  serían un solo deploy, y un rollback caería sobre una imagen cuyo cliente de
-  Prisma no conoce `COSTO`: cualquier lectura del `motivo` de una fila así
-  —el historial de la ficha, el CSV— tiraría. Es el mismo expand/contract de
-  *Entorno de trabajo y deploy*.
+  **Un solo deploy, por decisión del dueño, y con un costo aceptado.** El
+  spec y el plan pedían dos: la migración **sola en un primer deploy** (la
+  Task 1, commit `1c392f8`, rama `worktree-costo-1-enum`) y el código en el
+  segundo, que es el expand/contract de *Entorno de trabajo y deploy*. El
+  2026-11-30 el dueño decidió mergear las dos ramas a `main` (`b273a8f` y
+  `fd178ed`) y deployarlas juntas, con el riesgo dicho antes de decidir.
 
-  **Lo que cuesta un rollback del segundo deploy al primero**, mientras dure:
-  la imagen del primero ya conoce `COSTO` (no tira), pero lee el último costo
-  con las consultas viejas: `crearVenta` y la valuación filtran por
-  `motivo: 'INGRESO'` y el tile de la ficha no. Entonces un producto cuyo
-  único costo es una fila `COSTO` se vende con costo `NULL` (y esa venta lo
-  congela así para siempre); el historial muestra esas filas con el detalle
-  vacío y un "0" en el cambio; y el tile de la ficha, que sí ve el `COSTO`, no
-  coincide con la valuación del dashboard, que no lo ve. Nada se pierde —las filas `COSTO` quedan—, pero
-  las ventas hechas durante el rollback quedan sin costo.
+  **Lo que se aceptó: el rollback de ese deploy no es limpio.** Cae sobre la
+  imagen de `v1.36.0`, cuyo cliente de Prisma no conoce `COSTO`: cualquier
+  lectura del `motivo` de una fila así —el historial de la ficha, el CSV—
+  tira. El rollback automático del healthcheck ocurre a segundos de la
+  promoción, cuando casi no hay filas `COSTO`, así que el caso que duele es
+  el **rollback manual horas después**, con costos ya cargados: esas fichas
+  quedan sin poder abrir el historial hasta volver a deployar hacia adelante.
+  Nada se pierde —las filas quedan—, y la salida es un deploy nuevo, no un
+  rollback. **Si hay que revertir después de la primera hora, conviene un fix
+  hacia adelante.**
 
-  **Antes del segundo deploy hay que correr el conteo.** Sin feature flags el
+  **Antes del deploy hay que correr el conteo.** Sin feature flags el
   bloqueo llega a todos los locales a la vez, y un producto que hoy se vende
   mañana no. `scripts/contar-sin-costo.sql` (un `SELECT` de sólo lectura, con
   el comando en su encabezado) devuelve por local cuántos productos activos no
@@ -4081,19 +4078,16 @@ Y del producto:
   contra producción**, y decide con ese número.
 
   Ojo con lo que el plan (y una versión anterior de esta entrada) ofrecía como
-  opción, "cargar los costos antes de deployar": **con esta rama deployada como
-  una sola unidad, esa opción no existe para los locales**. El formulario para
-  cargar el costo, el filtro "Sin costo" y el link del dashboard llegan en el
-  mismo deploy que el bloqueo, así que ningún local tiene con qué cargar los
-  costos antes de que el bloqueo lo alcance. **Queda abierta la decisión del
-  dueño**, con la salida de `scripts/contar-sin-costo.sql` en la mano:
-
-  - deployar tal cual y avisar a cada local antes, o
-  - partir el segundo deploy en dos: primero las herramientas (commits
-    `b949a90`, `453a881`, `2d3e499`, `74d2096`, `700da15`), dejar que los
-    locales carguen los costos, y después el bloqueo (`10866e4`, `5e20b87`).
-
-  No se decidió en este ciclo ni se reordenaron los commits.
+  opción, "cargar los costos antes de deployar": **con todo en un solo deploy,
+  esa opción no existe para los locales**. El formulario para cargar el costo,
+  el filtro "Sin costo" y el link del dashboard llegan en el mismo deploy que
+  el bloqueo, así que ningún local tiene con qué cargar los costos antes de
+  que el bloqueo lo alcance. La alternativa evaluada —deployar primero las
+  herramientas (`b949a90`, `453a881`, `2d3e499`, `74d2096`, `700da15`) y
+  después el bloqueo (`10866e4`, `5e20b87`)— se descartó al elegir un solo
+  deploy. Lo que queda es **avisar a cada local antes**, con la salida del
+  conteo: qué productos van a quedar sin poder venderse hasta que el dueño les
+  cargue el costo desde la ficha.
 
   Los datos de arranque ya están verificados: todo `PRODUCTO` de
   `scripts/sembrar-catalogo-dev.mts` lleva costo, y `sembrar-ventas-dev.mts` y
