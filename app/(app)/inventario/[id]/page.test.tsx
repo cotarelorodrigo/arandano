@@ -201,15 +201,14 @@ describe('los tiles de la ficha (Task 4 del rediseño)', () => {
   // costo más VIEJO) seguía en verde. La aserción ahora ata el `orderBy` al
   // mismo bloque `findFirst` que trae `costoUnitario: { not: null } }`, así
   // que sólo esa consulta puede satisfacerla.
-  it('la consulta de "Último costo" filtra por costoUnitario no nulo y ordena por fecha descendente', () => {
-    const desde = FUENTE.indexOf('where: { articuloId: id, costoUnitario: { not: null } },')
-    expect(desde).toBeGreaterThan(-1)
-    const bloque = FUENTE.slice(desde, desde + 300)
-    // El `orderBy` de ESTE bloque en particular (no el de la consulta de
-    // "movimientos" de más abajo, que también ordena por `creadoEn: 'desc'`):
-    // por eso se recorta un bloque acotado desde el `where` de arriba en vez
-    // de buscar el string en todo el FUENTE.
-    expect(bloque).toContain("orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }]")
+  it('la consulta de "Último costo" es la compartida, acotada a este artículo', () => {
+    // El filtro por costo no nulo y el orden por fecha descendente ya no viven
+    // acá sino en lib/inventario/ultimo-costo.ts (una sola consulta para la
+    // ficha, la valuación y la venta); lo que se ata es que la ficha la use.
+    expect(FUENTE).toContain('ultimosCostos(prisma, [id])')
+    const compartida = readFileSync('lib/inventario/ultimo-costo.ts', 'utf8')
+    expect(compartida).toContain('costoUnitario: { not: null }')
+    expect(compartida).toContain("orderBy: [{ articuloId: 'asc' }, { creadoEn: 'desc' }, { id: 'desc' }]")
   })
 
   // Ciclo del costo en dólares (2026-10-18): el costo se muestra en SU
@@ -223,10 +222,8 @@ describe('los tiles de la ficha (Task 4 del rediseño)', () => {
   // La moneda sale de la MISMA fila que el costo: la consulta del último
   // costo la trae en su `select`, y `monedaDelCosto` se lee de ahí.
   it('la consulta de "Último costo" trae la moneda del costo', () => {
-    const desde = FUENTE.indexOf('where: { articuloId: id, costoUnitario: { not: null } },')
-    expect(desde).toBeGreaterThan(-1)
-    const bloque = FUENTE.slice(desde, desde + 700)
-    expect(bloque).toContain('select: { costoUnitario: true, monedaCosto: true }')
+    const compartida = readFileSync('lib/inventario/ultimo-costo.ts', 'utf8')
+    expect(compartida).toContain('select: { articuloId: true, costoUnitario: true, monedaCosto: true }')
     expect(FUENTE).toContain("const monedaDelCosto = ultimoConCosto?.monedaCosto ?? 'ARS'")
   })
 

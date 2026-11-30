@@ -14,6 +14,7 @@ import { planesDelTenant, type PlanVisible } from '@/lib/planes/consultar'
 import { arbolDeCategorias } from '@/lib/inventario/categorias'
 import { unidadesLibres } from '@/lib/inventario/unidades'
 import { costoTotalDeArticulo } from '@/lib/inventario/valuacion'
+import { ultimosCostos } from '@/lib/inventario/ultimo-costo'
 import { resumenDeBorrado } from '@/lib/inventario/articulos'
 import { precioConPlan } from '@/lib/planes/precio'
 import { ROTULO_MEDIO } from '@/lib/ventas/medios'
@@ -344,19 +345,10 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
     // tile no se renderea (ver más abajo), así que el resultado nunca se usa
     // — no es una fuga, es un round-trip de más a Postgres.
     esProducto && puedeCostos
-      ? prisma.movimientoStock.findFirst({
-          // El ingreso más reciente puede no tener costo cargado —es opcional,
-          // CLAUDE.md— así que el filtro es explícito: el primero CON costo,
-          // no el primero a secas.
-          where: { articuloId: id, costoUnitario: { not: null } },
-          // Mismo desempate que la consulta de movimientos de arriba: dos
-          // ingresos de la misma transacción comparten `creadoEn`.
-          orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
-          // La moneda viaja con el costo, de la MISMA fila: el último costo es
-          // el ingreso más reciente con costo, sea cual sea su moneda (ciclo
-          // del costo en dólares), así que no se filtra por ella.
-          select: { costoUnitario: true, monedaCosto: true },
-        })
+      ? // La misma consulta que la valuación y la venta (ultimo-costo.ts): el
+        // movimiento más reciente CON costo, sea ingreso o costo tardío, y con
+        // la moneda de esa misma fila.
+        ultimosCostos(prisma, [id]).then((m) => m.get(id) ?? null)
       : null,
     // Mismo motivo que el de arriba: un servicio no vende con movimiento de
     // stock (no tiene), así que "Cómo se movió" no tiene nada que graficar.

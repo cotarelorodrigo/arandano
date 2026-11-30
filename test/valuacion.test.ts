@@ -8,9 +8,11 @@ import { crearTenant } from './datos'
 // Pool AL IMPORTARSE, leyendo DATABASE_URL, que no está seteada globalmente.
 // Mismo patrón que test/inventario.test.ts y test/ventas.test.ts.
 let ingresarStock: typeof import('@/lib/inventario/stock').ingresarStock
+let cargarCosto: typeof import('@/lib/inventario/stock').cargarCosto
 let desactivarArticulo: typeof import('@/lib/inventario/articulos').desactivarArticulo
 let prismaParaTenant: typeof import('@/lib/tenant/prisma').prismaParaTenant
 let valuacionDelTenant: typeof import('@/lib/inventario/valuacion').valuacionDelTenant
+let ultimosCostos: typeof import('@/lib/inventario/ultimo-costo').ultimosCostos
 
 const d = (v: string) => new Prisma.Decimal(v)
 
@@ -53,10 +55,11 @@ async function crearArticulo(
 
 beforeAll(async () => {
   process.env.DATABASE_URL = urlApp()
-  ;({ ingresarStock } = await import('@/lib/inventario/stock'))
+  ;({ ingresarStock, cargarCosto } = await import('@/lib/inventario/stock'))
   ;({ desactivarArticulo } = await import('@/lib/inventario/articulos'))
   ;({ prismaParaTenant } = await import('@/lib/tenant/prisma'))
   ;({ valuacionDelTenant } = await import('@/lib/inventario/valuacion'))
+  ;({ ultimosCostos } = await import('@/lib/inventario/ultimo-costo'))
 
   owner = new Client({ connectionString: urlOwner() })
   await owner.connect()
@@ -203,5 +206,81 @@ describe('valuacionDelTenant', () => {
     const { total } = await valuacionDelTenant(prismaParaTenant(tenantId))
     // 10 × 1.000, y el negativo aporta CERO — no −10.000.
     expect(total.toString()).toBe('10000')
+  })
+})
+
+// Un costo tardío (`COSTO`) y un ingreso con costo son la misma cosa para
+// "cuánto costó": gana el más reciente, sea cual sea su motivo y su moneda.
+describe('ultimosCostos', () => {
+  it('INGRESO a 100 y después COSTO a 180: vale 180', async () => {
+    const { tenantId, usuarioId } = await localNuevo()
+    const a = await crearArticulo(tenantId, 'A')
+    await ingresarStock({ tenantId, articuloId: a, cantidad: d('1'), usuarioId, costoUnitario: d('100') })
+    await cargarCosto({ tenantId, articuloId: a, usuarioId, costoUnitario: d('180'), monedaCosto: 'ARS' })
+
+    const mapa = await ultimosCostos(prismaParaTenant(tenantId))
+    expect(mapa.get(a)?.costoUnitario.toString()).toBe('180')
+  })
+
+  it('COSTO a 180 y después INGRESO a 100: vale 100', async () => {
+    const { tenantId, usuarioId } = await localNuevo()
+    const a = await crearArticulo(tenantId, 'A')
+    await cargarCosto({ tenantId, articuloId: a, usuarioId, costoUnitario: d('180'), monedaCosto: 'ARS' })
+    await ingresarStock({ tenantId, articuloId: a, cantidad: d('1'), usuarioId, costoUnitario: d('100') })
+
+    const mapa = await ultimosCostos(prismaParaTenant(tenantId))
+    expect(mapa.get(a)?.costoUnitario.toString()).toBe('100')
+  })
+
+  it('INGRESO a 100 y después INGRESO sin costo: sigue valiendo 100', async () => {
+    const { tenantId, usuarioId } = await localNuevo()
+    const a = await crearArticulo(tenantId, 'A')
+    await ingresarStock({ tenantId, articuloId: a, cantidad: d('1'), usuarioId, costoUnitario: d('100') })
+    await ingresarStock({ tenantId, articuloId: a, cantidad: d('1'), usuarioId })
+
+    const mapa = await ultimosCostos(prismaParaTenant(tenantId))
+    expect(mapa.get(a)?.costoUnitario.toString()).toBe('100')
+  })
+
+  it('INGRESO en ARS y después COSTO en USD: la moneda es USD', async () => {
+    const { tenantId, usuarioId } = await localNuevo()
+    const a = await crearArticulo(tenantId, 'A')
+    await ingresarStock({ tenantId, articuloId: a, cantidad: d('1'), usuarioId, costoUnitario: d('100') })
+    await cargarCosto({ tenantId, articuloId: a, usuarioId, costoUnitario: d('5'), monedaCosto: 'USD' })
+
+    const mapa = await ultimosCostos(prismaParaTenant(tenantId))
+    expect(mapa.get(a)?.monedaCosto).toBe('USD')
+    expect(mapa.get(a)?.costoUnitario.toString()).toBe('5')
+  })
+
+  it('un artículo sin ningún costo no está en el Map', async () => {
+    const { tenantId, usuarioId } = await localNuevo()
+    const a = await crearArticulo(tenantId, 'A')
+    await ingresarStock({ tenantId, articuloId: a, cantidad: d('1'), usuarioId })
+
+    const mapa = await ultimosCostos(prismaParaTenant(tenantId))
+    expect(mapa.has(a)).toBe(false)
+  })
+
+  it('con articuloIds no devuelve otros artículos', async () => {
+    const { tenantId, usuarioId } = await localNuevo()
+    const a = await crearArticulo(tenantId, 'A')
+    const b = await crearArticulo(tenantId, 'B')
+    await ingresarStock({ tenantId, articuloId: a, cantidad: d('1'), usuarioId, costoUnitario: d('100') })
+    await ingresarStock({ tenantId, articuloId: b, cantidad: d('1'), usuarioId, costoUnitario: d('200') })
+
+    const mapa = await ultimosCostos(prismaParaTenant(tenantId), [a])
+    expect([...mapa.keys()]).toEqual([a])
+  })
+
+  it('valuacionDelTenant suma un producto con costo tardío y no lo cuenta como faltante', async () => {
+    const { tenantId, usuarioId } = await localNuevo()
+    const a = await crearArticulo(tenantId, 'A')
+    await ingresarStock({ tenantId, articuloId: a, cantidad: d('5'), usuarioId })
+    await cargarCosto({ tenantId, articuloId: a, usuarioId, costoUnitario: d('7400'), monedaCosto: 'ARS' })
+
+    const { total, sinCosto } = await valuacionDelTenant(prismaParaTenant(tenantId))
+    expect(total.toString()).toBe('37000')
+    expect(sinCosto).toBe(0)
   })
 })
