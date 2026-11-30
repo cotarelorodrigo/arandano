@@ -14,6 +14,7 @@ vi.mock('./acciones', () => ({
   reactivarArticuloAccion: vi.fn(),
   ingresarMercaderia: vi.fn(),
   corregirPorConteo: vi.fn(),
+  cargarCostoAccion: vi.fn(),
   exportarHistorialCsv: vi.fn(),
   borrarArticuloAccion: vi.fn(),
 }))
@@ -509,6 +510,41 @@ describe('MoverStock', () => {
 // dependencia muerta)—, así que el render estático cubre lo que sí se puede
 // (que exista, con su texto inicial) y el resto se ata leyendo el FUENTE,
 // mismo criterio que ya usa este archivo para "ocultar el stock inicial".
+// "Cargar costo" de la ficha: el costo sin mover stock. El rótulo del botón
+// dice si es la primera carga o una corrección.
+describe('CargarCosto', () => {
+  async function renderCargarCosto(costoActual: string | null, monedaPropuesta: 'ARS' | 'USD' = 'ARS') {
+    const { CargarCosto } = await import('./formularios')
+    return renderToStaticMarkup(
+      <CargarCosto articuloId="a1" costoActual={costoActual} monedaPropuesta={monedaPropuesta} />,
+    )
+  }
+
+  it('sin costo todavía, el botón dice "Cargar costo"', async () => {
+    const html = await renderCargarCosto(null)
+    expect(html).toContain('Cargar costo')
+    expect(html).not.toContain('Corregir costo')
+  })
+
+  it('con un costo ya cargado, el botón dice "Corregir costo"', async () => {
+    const html = await renderCargarCosto('7400')
+    expect(html).toContain('Corregir costo')
+    expect(html).not.toContain('Cargar costo')
+  })
+
+  it('manda el artículo y el costo, y el selector propone la moneda pedida', async () => {
+    const usd = await renderCargarCosto(null, 'USD')
+    expect(valorDeHidden(usd, 'articuloId')).toBe('a1')
+    expect(valorDeHidden(usd, 'monedaCosto')).toBe('USD')
+    expect(usd).toContain('name="costoUnitario"')
+    expect(valorDeHidden(await renderCargarCosto(null, 'ARS'), 'monedaCosto')).toBe('ARS')
+  })
+
+  it('se rotula como moneda del costo', async () => {
+    expect(await renderCargarCosto(null, 'USD')).toContain('Moneda del costo')
+  })
+})
+
 describe('BotonExportarCsv', () => {
   it('se renderiza con su texto inicial, sin disparar la exportación', async () => {
     const { BotonExportarCsv } = await import('./formularios')
@@ -719,10 +755,11 @@ describe('el selector de moneda está en las DOS pantallas', () => {
   //
   // Desde el ciclo del costo en dólares (2026-10-18) son CUATRO: la del precio
   // en el alta y en la ficha, y la del costo en el alta y en "Ingresar
-  // mercadería". Las cuatro son el mismo componente, que es el punto.
+  // mercadería". Con "Cargar costo" (ciclo cargar costo) son CINCO. Todas son
+  // el mismo componente, que es el punto.
   it('lo instancian el alta y la ficha (precio y costo), y ninguna arma su propio Select', () => {
     const apariciones = fuente.match(/<SelectorDeMoneda/g) ?? []
-    expect(apariciones).toHaveLength(4)
+    expect(apariciones).toHaveLength(5)
   })
 
   // Separado del caso de arriba a propósito: congelar el ORDEN de atributos en
@@ -797,10 +834,10 @@ describe('SelectorDeMoneda', () => {
 
     const fuente = readFileSync('app/(app)/inventario/formularios.tsx', 'utf8')
     const derechos = fuente.match(/rounded-l-none rounded-r-\[9px\]/g) ?? []
-    // Las CUATRO copias —precio y costo, en el alta y en la ficha—: la lección
-    // del ciclo del 2026-08-28 es que este campo ya divergió una vez entre las
-    // dos pantallas.
-    expect(derechos).toHaveLength(4)
+    // Las CINCO copias —precio y costo, en el alta y en la ficha, y el costo
+    // de "Cargar costo"—: la lección del ciclo del 2026-08-28 es que este
+    // campo ya divergió una vez entre las dos pantallas.
+    expect(derechos).toHaveLength(5)
   })
 })
 

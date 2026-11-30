@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { puedeConSesion } from '@/lib/permisos/guarda'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
-import { FichaDeArticulo, MoverStock, BotonExportarCsv } from '../formularios'
+import { FichaDeArticulo, MoverStock, CargarCosto, BotonExportarCsv } from '../formularios'
 import { CardDeUnidades, SwitchDeSerie } from '../unidades'
 import { calcularSaldos, filaDeMovimiento, HistorialDeMovimientos } from '../historial'
 import { GraficoDeRotacion, agregarVentasPorMes } from '../rotacion'
@@ -565,6 +565,19 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
           )}
         </div>
       </div>
+
+      {/* Debajo de los tiles, que es donde se lee el costo que esto cambia.
+          Va también en un producto desactivado: corregir el costo de algo que
+          ya no se vende sigue teniendo sentido, el historial lo lee. */}
+      {esProducto && puedeCostos && (
+        <div className="order-2 lg:order-none">
+          <CargarCosto
+            articuloId={articulo.id}
+            costoActual={ultimoCosto ? ultimoCosto.toString() : null}
+            monedaPropuesta={ultimoCosto ? monedaDelCosto : articulo.moneda}
+          />
+        </div>
+      )}
 
       {esProducto && !articulo.desactivadoEn && (
         <div className="order-3 lg:order-none">

@@ -324,3 +324,50 @@ describe('HistorialDeMovimientos (Task 7 del ciclo móvil)', () => {
     expect(html).not.toMatch(/max-lg:/)
   })
 })
+
+// Cargar el costo sin mover stock (ciclo "cargar costo"): el movimiento COSTO,
+// delta 0. No tiene saldo propio ni signo, y el costo se esconde sin COSTOS.
+describe('el motivo COSTO', () => {
+  const fila = {
+    motivo: 'COSTO',
+    nota: null,
+    costoUnitario: d('7400'),
+    monedaCosto: 'ARS' as const,
+    usuario: { nombre: 'Rodrigo' },
+    venta: null,
+  }
+
+  it('el detalle lleva el costo con permiso', () => {
+    expect(detalleDeMovimiento(fila, true)).toBe(`Costo cargado: ${formatearPrecio('7400')} c/u · Rodrigo`)
+  })
+
+  it('el detalle lo esconde sin permiso, sin revelar que hay uno', () => {
+    expect(detalleDeMovimiento(fila, false)).toBe('Costo cargado · Rodrigo')
+  })
+
+  it('en dólares lo dice en dólares', () => {
+    expect(detalleDeMovimiento({ ...fila, monedaCosto: 'USD' }, true)).toBe(
+      `Costo cargado: ${formatearDolares('7400')} c/u · Rodrigo`,
+    )
+  })
+
+  it("el texto del chip es 'Costo' y el chip se dibuja con ese texto", () => {
+    expect(textoDeMotivo('COSTO')).toBe('Costo')
+    expect(renderToStaticMarkup(<ChipMotivo motivo="COSTO" />)).toContain('Costo')
+  })
+
+  it('la fila armada no lleva cambio ni signo', () => {
+    const f = filaDeMovimiento(
+      { ...fila, id: 'm1', delta: d('0'), creadoEn: new Date('2026-11-30T15:00:00Z') },
+      d('5'),
+      true,
+    )
+    expect(f.cambioTexto).toBe('—')
+    expect(f.negativo).toBe(false)
+    expect(f.quedaTexto).toBe('5')
+  })
+
+  it('un delta 0 deja el saldo como está en calcularSaldos', () => {
+    expect(calcularSaldos([d('2'), d('0'), d('5')], d('7')).map((s) => s.toString())).toEqual(['7', '5', '5'])
+  })
+})

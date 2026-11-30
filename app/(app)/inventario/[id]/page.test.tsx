@@ -516,6 +516,25 @@ describe('el grupo de tiles se apila en el teléfono (Task 7 del ciclo móvil)',
   })
 })
 
+// "Cargar costo": el formulario del costo sin mover stock. Whitebox como el
+// resto del archivo: el permiso y el tipo se atan en el fuente.
+describe('la ficha ofrece "Cargar costo" (ciclo cargar costo)', () => {
+  it('sólo con COSTOS y en un producto', () => {
+    expect(FUENTE).toMatch(/esProducto && puedeCostos && \(\s*<div className="order-2 lg:order-none">\s*<CargarCosto/)
+  })
+
+  it('le pasa el último costo para rotular "Cargar" o "Corregir"', () => {
+    expect(FUENTE).toContain('costoActual={ultimoCosto ? ultimoCosto.toString() : null}')
+  })
+
+  // La moneda del último costo si hay, si no la del artículo. `monedaDelCosto`
+  // cae a 'ARS' sin costo, que NO es la del artículo: la propuesta tiene que
+  // mirar si hay costo antes de usarla.
+  it('sin costo cargado propone la moneda del artículo, no el ARS de relleno', () => {
+    expect(FUENTE).toContain('monedaPropuesta={ultimoCosto ? monedaDelCosto : articulo.moneda}')
+  })
+})
+
 describe('MoverStock, Unidades y el historial se ordenan junto a Datos/Gráfico en el teléfono (Task 7)', () => {
   it('MoverStock lleva order-3, entre las tiles (order-1) y Unidades (order-4)', () => {
     expect(FUENTE).toContain('<div className="order-3 lg:order-none">')

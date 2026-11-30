@@ -1852,6 +1852,37 @@ Detectado al construir la sección Video (2026-11-13).
 
 ---
 
+## 45. `App / Artículo ficha`: la maqueta no dibuja "Cargar costo" ni el chip `Costo` del historial
+
+- **Frames**: `y4tEb` (`App / Artículo ficha`) y `T5gME` (su par del teléfono).
+
+**Qué tiene el código y la maqueta no.** Cargar o corregir el costo sin mover
+stock (ciclo "cargar costo", 2026-11-30):
+
+1. **El formulario "Cargar costo".** En la ficha de un producto, para quien tiene
+   el permiso `COSTOS`, debajo de los tiles y antes de "Ingresar mercadería": una
+   card con el rótulo "Costo unitario", el campo compuesto moneda + monto (el
+   mismo `SelectorDeMoneda` del ingreso, en la moneda del último costo o, si no
+   hay, la del artículo) y un botón secundario. El botón dice **"Cargar costo"**
+   si el artículo todavía no tiene ninguno y **"Corregir costo"** si ya lo tiene
+   (entonces el rótulo del campo pasa a "Costo correcto"). Componente: `CargarCosto`
+   en `app/(app)/inventario/formularios.tsx`.
+2. **El chip `Costo` del historial.** Un quinto motivo junto a Venta, Ingreso,
+   Ajuste y Anulación: ícono `banknote`, par neutro `bg-muted` /
+   `text-foreground-soft` (el de Anulación, porque no es una entrada ni un
+   faltante). Su detalle dice "Costo cargado: $ 7.400 c/u · <usuario>" (sin
+   `COSTOS`, "Costo cargado · <usuario>"), y su columna "Cambio" muestra una
+   raya `—` en vez de un `0`, también en el CSV. "Queda" repite el saldo de la
+   fila anterior.
+
+Qué haría falta: la card en los dos frames de la ficha, en sus dos estados del
+botón, y la fila `COSTO` en la tabla del historial de `y4tEb` y la tarjeta
+equivalente de `T5gME`.
+
+Detectado al construir "Cargar costo" (2026-11-30).
+
+---
+
 ## Cómo agregar una entrada
 
 Cuando un ciclo decida que la maqueta se equivocó, la entrada va acá **y** en el
