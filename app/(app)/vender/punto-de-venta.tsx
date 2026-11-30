@@ -968,11 +968,89 @@ function hayOverlayDeRadixAbierto(): boolean {
   return document.querySelector('[role="listbox"], [role="dialog"], [role="menu"]') !== null
 }
 
+/**
+ * El aviso de un artículo sin costo, con el link a su ficha sólo si quien vende
+ * puede cargar costos. El permiso `COSTOS` lo resuelve el servidor (page.tsx):
+ * el cliente no lo infiere. Sin el permiso no podría cargarlo
+ * al llegar, así que el link sería una puerta que no abre y el aviso se queda
+ * en texto.
+ *
+ * El link abre en otra pestaña: navegar en la misma desmontaría esta pantalla
+ * con el carrito de la venta en curso adentro.
+ */
+function AvisoSinCosto({ a, puedeCargarCosto }: { a: ArticuloVendible; puedeCargarCosto: boolean }) {
+  return (
+    <span>
+      {a.nombre} no tiene costo cargado y no se puede vender.
+      {puedeCargarCosto && (
+        <>
+          {' '}
+          <Link href={`/inventario/${a.id}`} target="_blank" className="underline">
+            Cargar el costo
+          </Link>
+        </>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Una fila del desplegable del buscador. Un producto sin costo se muestra, pero
+ * apagado y con el motivo a la vista: `crearVenta` lo rechaza (ARTICULO_SIN_COSTO)
+ * y es mejor enterarse acá que en la caja, con el cliente esperando. Se rotula
+ * para todos —el rótulo no revela ningún monto—. Exportada para que un test la
+ * renderice sola: abrir el desplegable de verdad pide el debounce y una
+ * respuesta del server action.
+ */
+export function FilaDeResultado({
+  a,
+  onAgregar,
+}: {
+  a: ArticuloVendible
+  onAgregar: (a: ArticuloVendible) => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onAgregar(a)}
+      disabled={a.sinCosto}
+      className="flex w-full items-center justify-between px-3 py-2 text-left text-sm enabled:hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <span>
+        {a.nombre} <span className="text-muted-foreground">· {a.sku}</span>
+        {a.sinCosto && (
+          <span className="ml-2 text-xs font-semibold text-muted-foreground">
+            sin costo · no se puede vender
+          </span>
+        )}
+      </span>
+      <span>
+        {/* `precioEnSuMoneda` y no `formatearPrecio`: el precio
+            del artículo está en SU moneda (`Articulo.moneda`), y
+            un iPhone de lista US$ 300 mostrado como "$ 300,00"
+            se lee tres órdenes de magnitud abajo. Es el primer
+            número que ve quien busca el artículo, así que es
+            donde más caro sale equivocarse. */}
+        <span className={estilos.importe}>{precioEnSuMoneda(a.precio, a.moneda)}</span>
+        {/* El stock no es plata, así que no lleva estilos.importe —
+            pero sigue siendo una cifra que se compara de un
+            vistazo, así que conserva tabular-nums. Un servicio
+            muestra —, nunca 0: el motor no le descuenta stock, y
+            un cero ahí se leería como faltante. */}
+        <span className="ml-3 tabular-nums text-muted-foreground">
+          {a.esProducto ? formatearCantidad(a.stock) : '—'}
+        </span>
+      </span>
+    </button>
+  )
+}
+
 export function PuntoDeVenta({
   planes,
   caja,
   aperturaSugerida = null,
   cotizacion,
+  puedeCargarCosto = false,
   lineasIniciales,
 }: {
   // `cotizacionInicial` se borró en el ciclo del precio en dólares
@@ -1002,6 +1080,10 @@ export function PuntoDeVenta({
   // usan el chip del header, el del cuerpo, la hoja del Topbar y cada fila de
   // pago que cruza monedas.
   cotizacion: CotizacionDeVender
+  // Si esta persona tiene el permiso COSTOS, resuelto en el servidor
+  // (page.tsx): decide si el aviso de "sin costo" linkea a la ficha para
+  // cargarlo. Opcional y `false` por omisión: sin dato, no se ofrece el link.
+  puedeCargarCosto?: boolean
   // SÓLO PARA TESTS: seedea el carrito ya armado. `page.tsx`, el único
   // llamador real, nunca lo pasa —ahí el carrito siempre arranca vacío—; es
   // lo que le permite a `punto-de-venta.test.tsx` (`renderConCarrito`)
@@ -1449,6 +1531,19 @@ export function PuntoDeVenta({
   }
 
   function agregar(a: ArticuloVendible) {
+    // Un producto sin costo no entra al carrito: `crearVenta` lo rechazaría al
+    // cobrar. Va ACÁ y no sólo en el `disabled` del botón porque el escaneo
+    // (Enter en el buscador) también llega a esta función sin pasar por la
+    // fila. No limpia el buscador: lo escrito sigue a la vista junto al aviso.
+    if (a.sinCosto) {
+      toast.warning(<AvisoSinCosto a={a} puedeCargarCosto={puedeCargarCosto} />, {
+        // Mismo id por artículo: re-escanear el mismo código actualiza el
+        // aviso en vez de apilar uno por cada pasada del lector.
+        id: `sin-costo-${a.id}`,
+      })
+      return
+    }
+
     // Con serie: si el escaneo ya trajo la unidad, se agrega directo; si se
     // agregó por nombre, hay que preguntar cuál — el buscador no sabe cuál
     // unidad sin abrir el selector.
@@ -1846,32 +1941,7 @@ export function PuntoDeVenta({
               <ul className="absolute z-10 mt-2 w-full divide-y rounded-md border bg-card shadow-md">
                 {resultados.map((a) => (
                   <li key={a.id}>
-                    <button
-                      type="button"
-                      onClick={() => agregar(a)}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-accent"
-                    >
-                      <span>
-                        {a.nombre} <span className="text-muted-foreground">· {a.sku}</span>
-                      </span>
-                      <span>
-                        {/* `precioEnSuMoneda` y no `formatearPrecio`: el precio
-                            del artículo está en SU moneda (`Articulo.moneda`), y
-                            un iPhone de lista US$ 300 mostrado como "$ 300,00"
-                            se lee tres órdenes de magnitud abajo. Es el primer
-                            número que ve quien busca el artículo, así que es
-                            donde más caro sale equivocarse. */}
-                        <span className={estilos.importe}>{precioEnSuMoneda(a.precio, a.moneda)}</span>
-                        {/* El stock no es plata, así que no lleva estilos.importe —
-                            pero sigue siendo una cifra que se compara de un
-                            vistazo, así que conserva tabular-nums. Un servicio
-                            muestra —, nunca 0: el motor no le descuenta stock, y
-                            un cero ahí se leería como faltante. */}
-                        <span className="ml-3 tabular-nums text-muted-foreground">
-                          {a.esProducto ? formatearCantidad(a.stock) : '—'}
-                        </span>
-                      </span>
-                    </button>
+                    <FilaDeResultado a={a} onAgregar={agregar} />
                   </li>
                 ))}
               </ul>

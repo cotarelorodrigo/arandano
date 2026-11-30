@@ -1,6 +1,7 @@
 // lib/ventas/buscar.ts
 import { Prisma } from '@/generated/prisma/client'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
+import { ultimosCostos } from '@/lib/inventario/ultimo-costo'
 
 /**
  * Un artículo tal como lo necesita el punto de venta.
@@ -31,6 +32,13 @@ export type ArticuloVendible = {
   // Para que el carrito sepa que tiene que pedir una unidad cuando el
   // artículo se agregó por nombre y no por escaneo.
   llevaSerie: boolean
+  // `true` sólo para un PRODUCTO que nunca tuvo un costo cargado: `crearVenta`
+  // lo rechaza (ARTICULO_SIN_COSTO), así que el mostrador lo avisa en el
+  // buscador en vez de dejar que el error aparezca recién al cobrar, con el
+  // cliente en la caja. Un servicio nunca es `true` (no tiene costo de
+  // reposición), y un costo 0 o en USD cuenta como cargado. Es un booleano y no
+  // el monto: lo ve todo el que vende, tenga o no el permiso COSTOS.
+  sinCosto: boolean
 }
 
 // Suficientes para elegir de un vistazo y pocas para que la lista no tape la
@@ -181,16 +189,19 @@ export async function buscarArticulosVendibles(
    *  que necesita el punto de venta. Una sola función para las dos salidas
    *  —el escaneo por IMEI y la búsqueda por texto— así que no hay dos
    *  conversiones que puedan divergir. */
-  function aVendible(a: {
-    id: string
-    sku: string
-    nombre: string
-    precio: Prisma.Decimal
-    moneda: 'ARS' | 'USD'
-    stock: Prisma.Decimal
-    tipo: string
-    llevaSerie: boolean
-  }): ArticuloVendible {
+  function aVendible(
+    a: {
+      id: string
+      sku: string
+      nombre: string
+      precio: Prisma.Decimal
+      moneda: 'ARS' | 'USD'
+      stock: Prisma.Decimal
+      tipo: string
+      llevaSerie: boolean
+    },
+    costos: Awaited<ReturnType<typeof ultimosCostos>>,
+  ): ArticuloVendible {
     return {
       id: a.id,
       sku: a.sku,
@@ -200,6 +211,9 @@ export async function buscarArticulosVendibles(
       stock: a.stock.toString(),
       esProducto: a.tipo === 'PRODUCTO',
       llevaSerie: a.llevaSerie,
+      // Ausente del Map = ningún movimiento con costo. Sólo un PRODUCTO se
+      // bloquea: un servicio se vende siempre.
+      sinCosto: a.tipo === 'PRODUCTO' && !costos.has(a.id),
     }
   }
 
@@ -258,7 +272,9 @@ export async function buscarArticulosVendibles(
       select: { id: true, imei: true, articulo: { select: SELECT } },
     })
     if (unidad) {
-      return [{ ...aVendible(unidad.articulo), unidad: { id: unidad.id, imei: unidad.imei } }]
+      // Una sola consulta de costos por búsqueda, no una por artículo.
+      const costos = await ultimosCostos(prisma, [unidad.articulo.id])
+      return [{ ...aVendible(unidad.articulo, costos), unidad: { id: unidad.id, imei: unidad.imei } }]
     }
 
     articulos = await prisma.articulo.findMany({
@@ -275,5 +291,6 @@ export async function buscarArticulosVendibles(
     })
   }
 
-  return articulos.map(aVendible)
+  const costos = await ultimosCostos(prisma, articulos.map((a) => a.id))
+  return articulos.map((a) => aVendible(a, costos))
 }

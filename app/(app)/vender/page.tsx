@@ -67,11 +67,12 @@ export default async function Vender() {
   // apertura sugerida para cuando no hay ninguna abierta (lo que quedó en el
   // último cierre). Las dos van en la misma tanda: la sugerida es una lectura
   // de una fila, y pedirla sólo "si no hay caja" serializaría dos viajes.
-  const [turno, sugerida, historial, puedeCargar, planes] = await Promise.all([
+  const [turno, sugerida, historial, puedeCargar, puedeCargarCosto, planes] = await Promise.all([
     turnoEnCurso(sesion.tenant.id),
     aperturaSugerida(sesion.tenant.id),
     historialDeCotizaciones(sesion.tenant.id),
     puedeConSesion(sesion, 'COTIZACION'),
+    puedeConSesion(sesion, 'COSTOS'),
     planesDelTenant(sesion.tenant.id),
   ])
 
@@ -86,6 +87,7 @@ export default async function Vender() {
       planes={planes}
       caja={turno ? cajaDelChip(turno) : null}
       aperturaSugerida={sugerida}
+      puedeCargarCosto={puedeCargarCosto}
       // `vieja` se decide ACÁ, con el reloj del servidor al armar la página,
       // para que el HTML del servidor y el del navegador pinten lo mismo; ver
       // el comentario de `CotizacionDeVender` (dolar.tsx) para lo que decide
