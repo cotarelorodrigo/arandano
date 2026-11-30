@@ -1,6 +1,7 @@
 import { Prisma } from '@/generated/prisma/client'
 import type { CondicionFiscal, EstadoFiscal } from '@/generated/prisma/client'
 import { enTransaccionDeTenant } from '@/lib/tenant/transaccion'
+import { ALICUOTAS } from './alicuotas'
 import { normalizarCuit } from './cuit'
 import { ErrorFiscal } from './errores'
 
@@ -21,10 +22,6 @@ export type ConfiguracionFiscalDelLocal = {
   verificadaEn: Date | null
   ultimoError: string | null
 }
-
-/** Las alícuotas de IVA que ARCA acepta. La misma lista está en el CHECK de la
- *  migración `20261201120000_configuracion_fiscal`: si cambia una, cambia la otra. */
-export const ALICUOTAS = ['0', '2.5', '5', '10.5', '21', '27'] as const
 
 const CAMPOS = {
   cuit: true,

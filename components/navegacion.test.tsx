@@ -19,6 +19,7 @@ async function render(
   rol: 'DUENO' | 'EMPLEADO',
   ruta: string,
   permisos: readonly Permiso[] = CLAVES_DE_PERMISO,
+  facturacion = false,
 ) {
   usePathname.mockReturnValue(ruta)
   const { Navegacion } = await import('@/components/navegacion')
@@ -40,7 +41,7 @@ async function render(
   const { SidebarProvider } = await import('@/components/ui/sidebar')
   return renderToStaticMarkup(
     <SidebarProvider>
-      <Navegacion rol={rol} permisos={permisos} />
+      <Navegacion rol={rol} permisos={permisos} facturacion={facturacion} />
     </SidebarProvider>,
   )
 }
@@ -108,6 +109,27 @@ describe('Navegacion', () => {
     const vender = html.match(/<a[^>]*href="\/vender"[^>]*>/)?.[0] ?? ''
     expect(inventario).toContain('aria-current="page"')
     expect(vender).not.toContain('aria-current="page"')
+  })
+
+  // La pestaña de Facturación tiene DOS puertas, y hacen falta las dos: es del
+  // dueño (los datos fiscales son una declaración legal, no se delegan) y sólo
+  // existe si Arándano tiene encendida la facturación. En producción queda
+  // apagada hasta que haya certificado de producción (spec 2026-11-29,
+  // decisión 15), y un ítem que lleva a "todavía no está disponible" sería
+  // ruido en el menú de todos los locales.
+  it('con la facturación encendida, un dueño ve Facturación', async () => {
+    const html = await render('DUENO', '/vender', CLAVES_DE_PERMISO, true)
+    expect(html).toContain('href="/facturacion"')
+  })
+
+  it('con la facturación apagada, ni el dueño la ve', async () => {
+    const html = await render('DUENO', '/vender', CLAVES_DE_PERMISO, false)
+    expect(html).not.toContain('href="/facturacion"')
+  })
+
+  it('un empleado no ve Facturación ni con la facturación encendida', async () => {
+    const html = await render('EMPLEADO', '/vender', CLAVES_DE_PERMISO, true)
+    expect(html).not.toContain('href="/facturacion"')
   })
 
   it('un dueño ve Usuarios', async () => {
@@ -225,7 +247,7 @@ describe('Navegacion', () => {
   // estilos sin que nada se queje. Si cambia el nombre de la utilidad de
   // Tailwind, se actualiza acá: ése es el costo y se paga.
   it('cada pestaña lleva anillo de foco propio', async () => {
-    const html = await render('DUENO', '/vender')
+    const html = await render('DUENO', '/vender', CLAVES_DE_PERMISO, true)
     const anclas = html.match(/<a\b[^>]*>/g) ?? []
     // Derivado de PESTANAS y no un número a mano: un dueño ve TODAS, así que
     // el conteo esperado es la longitud del array. Un número acá queda viejo el
@@ -252,7 +274,7 @@ describe('Navegacion', () => {
     usePathname.mockReturnValue('/vender')
     const html = renderToStaticMarkup(
       <SidebarProvider>
-        <Navegacion rol="DUENO" permisos={CLAVES_DE_PERMISO} />
+        <Navegacion rol="DUENO" permisos={CLAVES_DE_PERMISO} facturacion />
       </SidebarProvider>,
     )
     const svgs = html.match(/<svg[^>]*aria-hidden="true"[^>]*>/g) ?? []

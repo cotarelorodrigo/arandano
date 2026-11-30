@@ -1,0 +1,147 @@
+import { describe, it, expect, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { CuerpoFacturacion, puedeGuardar, PASOS_DE_DELEGACION } from './cuerpo'
+import type { ConfiguracionFiscalDelLocal } from '@/lib/facturacion/configuracion'
+
+// Las actions son 'use server' y arrastran la base: acá sólo importa qué se
+// dibuja, así que se reemplazan por funciones vacías.
+vi.mock('./acciones', () => ({
+  guardar: async () => ({ error: null, aviso: null }),
+  yaDelegue: async () => ({ error: null, aviso: null }),
+  verificar: async () => ({ error: null, aviso: null }),
+}))
+
+const CUIT_DE_ARANDANO = '20123456786'
+
+function config(c: Partial<ConfiguracionFiscalDelLocal> = {}): ConfiguracionFiscalDelLocal {
+  return {
+    cuit: '20222222223',
+    condicion: 'MONOTRIBUTO',
+    puntoDeVenta: 5,
+    alicuotaPorDefecto: null,
+    estado: 'SIN_VERIFICAR',
+    delegacionAvisadaEn: null,
+    verificadaEn: null,
+    ultimoError: null,
+    ...c,
+  }
+}
+
+function html(props: Partial<Parameters<typeof CuerpoFacturacion>[0]> = {}) {
+  return renderToStaticMarkup(
+    <CuerpoFacturacion
+      disponible
+      configuracion={null}
+      cuitDeArandano={CUIT_DE_ARANDANO}
+      enHomologacion={false}
+      {...props}
+    />,
+  )
+}
+
+describe('con la facturación apagada', () => {
+  it('dice que no está disponible y no dibuja ni un campo ni un paso', () => {
+    const h = html({ disponible: false, cuitDeArandano: null, configuracion: config() })
+    expect(h).toContain('La facturación electrónica todavía no está disponible en Arándano.')
+    expect(h).not.toContain('<input')
+    expect(h).not.toContain('<button')
+    expect(h).not.toContain('Administrador de Relaciones')
+  })
+})
+
+describe('un local sin configurar', () => {
+  it('ve el formulario y el chip "Sin configurar", pero no los pasos de la delegación', () => {
+    const h = html()
+    expect(h).toContain('Sin configurar')
+    expect(h).toContain('name="cuit"')
+    expect(h).toContain('name="puntoDeVenta"')
+    expect(h).not.toContain('Administrador de Relaciones')
+    expect(h).not.toContain('Ya delegué')
+  })
+
+  it('no trae ninguna condición fiscal elegida: se pregunta, no se infiere', () => {
+    const h = html()
+    expect(h).toContain('name="condicion" value=""')
+  })
+})
+
+describe('un local configurado y sin verificar', () => {
+  it('ve los cinco pasos, con el CUIT de Arándano escrito con guiones', () => {
+    const h = html({ configuracion: config() })
+    expect(h).toContain('Sin verificar')
+    expect(PASOS_DE_DELEGACION).toHaveLength(5)
+    expect(h.match(/<li/g)).toHaveLength(5)
+    expect(h).toContain('20-12345678-6')
+    expect(h).toContain('Administrador de Relaciones')
+    expect(h).toContain('Ya delegué')
+    expect(h).toContain('Verificar')
+  })
+
+  it('trae sus datos cargados en el formulario', () => {
+    const h = html({ configuracion: config() })
+    expect(h).toContain('value="20-22222222-3"')
+    expect(h).toContain('name="condicion" value="MONOTRIBUTO"')
+  })
+
+  it('muestra el último error de la verificación', () => {
+    const h = html({ configuracion: config({ ultimoError: 'Falta que delegues el servicio.' }) })
+    expect(h).toContain('Falta que delegues el servicio.')
+  })
+
+  it('aclara qué tipo de punto de venta sirve', () => {
+    const h = html({ configuracion: config() })
+    expect(h).toContain('Web Services')
+    expect(h).toContain('Comprobantes en línea')
+  })
+
+  it('en homologación avisa que no se delega: se autoriza en WSASS', () => {
+    expect(html({ configuracion: config(), enHomologacion: true })).toContain('WSASS')
+    expect(html({ configuracion: config(), enHomologacion: false })).not.toContain('WSASS')
+  })
+})
+
+describe('un local verificado', () => {
+  it('lo dice, y ya no le pide delegar', () => {
+    const h = html({
+      configuracion: config({ estado: 'VERIFICADA', verificadaEn: new Date('2026-11-30T15:00:00Z') }),
+    })
+    expect(h).toContain('Verificada')
+    expect(h).not.toContain('Ya delegué')
+    // Puede volver a verificar: es como se entera de que algo se rompió.
+    expect(h).toContain('Verificar')
+  })
+})
+
+describe('los campos de responsable inscripto', () => {
+  it('un monotributista no ve alícuota ni la pregunta de Factura A', () => {
+    const h = html({ configuracion: config() })
+    expect(h).not.toContain('name="alicuotaPorDefecto"')
+    expect(h).not.toContain('Factura A común')
+  })
+
+  it('un responsable inscripto ve las dos, con su alícuota', () => {
+    const h = html({
+      configuracion: config({ condicion: 'RESPONSABLE_INSCRIPTO', alicuotaPorDefecto: '10.5' }),
+    })
+    expect(h).toContain('name="alicuotaPorDefecto" value="10.5"')
+    expect(h).toContain('Factura A común')
+  })
+})
+
+describe('puedeGuardar', () => {
+  it('sin condición elegida, no', () => {
+    expect(puedeGuardar('', '')).toBe(false)
+  })
+
+  it('quien no es responsable inscripto no necesita contestar lo de Factura A', () => {
+    expect(puedeGuardar('MONOTRIBUTO', '')).toBe(true)
+    expect(puedeGuardar('EXENTO', '')).toBe(true)
+    expect(puedeGuardar('NO_ALCANZADO', '')).toBe(true)
+  })
+
+  it('un responsable inscripto sólo con "Sí"', () => {
+    expect(puedeGuardar('RESPONSABLE_INSCRIPTO', 'si')).toBe(true)
+    expect(puedeGuardar('RESPONSABLE_INSCRIPTO', 'no')).toBe(false)
+    expect(puedeGuardar('RESPONSABLE_INSCRIPTO', '')).toBe(false)
+  })
+})

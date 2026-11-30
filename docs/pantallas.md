@@ -3212,6 +3212,64 @@ Abrir, cerrar y registrar movimientos NO viven acá: viven en el chip de caja de
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 42 de
   `docs/correcciones-pendientes-del-pen.md`.
 
+## `/facturacion`
+
+Los datos fiscales del local y la delegación de la facturación en ARCA. Ciclo
+de facturación ARCA, plan 1 (2026-11-30); spec en
+`docs/superpowers/specs/2026-11-29-facturacion-arca-design.md`. **Todavía no se
+emite ningún comprobante**: eso es el plan 2.
+
+No está dibujada en `design/arandano.pen`: reusa las cards, el control
+segmentado y los chips de `/usuarios`.
+
+**Acciones**: `guardar`, `yaDelegue`, `verificar`.
+
+**Qué se puede hacer**
+
+- Cargar el CUIT, la condición fiscal y el punto de venta del local. Un
+  responsable inscripto carga además su IVA por defecto y declara que emite
+  Factura A común.
+- Ver los cinco pasos para delegar el servicio Facturación Electrónica a
+  Arándano en ARCA, con el CUIT de Arándano para copiar.
+- Avisar que ya delegó ("Ya delegué").
+- Verificar: Arándano le pregunta a ARCA, representando al local, por el
+  último comprobante de su punto de venta. Sólo lee; nunca emite.
+
+**Decisiones**
+
+- **Arándano factura con un solo certificado y representa a cada local.** No se
+  le pide a nadie un certificado ni una clave privada (spec, decisión 1).
+- **Sólo el dueño.** Es una declaración legal: misma regla por la que
+  `/usuarios` no se delega. La página usa `exigirDuenio()` y cada action
+  también, porque una action se invoca sin pasar por la pantalla.
+- **La pestaña sólo existe con la facturación encendida.** Sin las cuatro
+  variables `ARCA_*` la facturación está apagada: el menú no muestra la
+  pestaña y la página, si se tipea la URL, dice "todavía no está disponible"
+  sin dibujar ni un campo. Es el estado de producción hasta que Arándano tenga
+  su certificado de producción (spec, decisiones 14 y 15).
+- **La condición fiscal no viene preseleccionada.** Se pregunta, no se infiere.
+- **El alta no es autoservicio.** Después de que el local delega, Arándano
+  tiene que aceptar la designación con su propia clave fiscal. ARCA contesta
+  lo mismo en los dos casos, así que lo único que los distingue es el aviso
+  "Ya delegué": cambia el mensaje de una verificación fallida y pone al local
+  en la lista de `npm run delegaciones`.
+- **Tres estados**: sin configurar (no hay fila), sin verificar, verificada.
+  Cambiar el CUIT o el punto de venta vuelve a "sin verificar"; cambiar la
+  condición o el IVA, no.
+- **Que ARCA no conteste no le cuesta la verificación a nadie.** Sólo un "no
+  autorizado" explícito saca a un local de "verificada". Una caída de ARCA, o
+  un error que no se sabe clasificar, deja la fila como estaba y se lo dice al
+  dueño sin hablarle de la delegación.
+- **Factura M y A con leyenda quedan afuera.** Un responsable inscripto que
+  contesta que no emite Factura A común no puede guardar.
+- **Un CUIT, un local.** Si otro local ya lo tiene cargado, se rechaza sin
+  decir de quién es.
+
+**Lo que la verificación no prueba**: que el punto de venta exista. Medido
+contra homologación el 2026-11-30, ARCA contesta "último comprobante: 0" tanto
+para un punto de venta recién dado de alta como para uno inexistente. Ese error
+recién aparece al emitir.
+
 <!-- pantallas:fin -->
 
 ## Lo que hereda toda pantalla de la aplicación

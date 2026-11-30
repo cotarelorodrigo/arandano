@@ -1,0 +1,20 @@
+/*
+ * Archivo sin font-stretch propio, mismo caso que
+ * app/(app)/usuarios/tipografia.module.css: los títulos de card de esta
+ * pantalla piden la misma cara que los de /usuarios, y ninguno le pide un
+ * ancho propio al eje `wdth`.
+ *
+ * Un módulo CSS y no `style={{ fontFamily: ... }}` a mano, por lo mismo que en
+ * las otras pantallas: test/tipografia.test.ts sólo vigila archivos
+ * `.module.css`.
+ */
+.archivo {
+  font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Título de card: mismo tamaño y peso que .tituloDeCard de /usuarios. */
+.tituloDeCard {
+  composes: archivo;
+  font-weight: 600;
+  font-size: 0.9375rem; /* 15px */
+}

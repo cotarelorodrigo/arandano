@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import {
-  ArrowLeftRight, Bot, Contact, CreditCard, LayoutDashboard, Package, ReceiptText, ShoppingCart, Users, Wallet,
+  ArrowLeftRight, Bot, Contact, CreditCard, FileCheck, LayoutDashboard, Package, ReceiptText, ShoppingCart, Users, Wallet,
   Wrench,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -26,6 +26,13 @@ type Pestana = {
    * que el dueño PUEDE repartir, y aquello una que no.
    */
   permiso?: Permiso
+  /**
+   * La pestaña sólo existe si Arándano tiene encendida la facturación
+   * electrónica (`facturacionDisponible()`, que el layout de servidor le pasa
+   * a `<Navegacion>` porque sólo él puede leer `process.env`). No es un permiso
+   * ni un rol: es si la capacidad existe en este entorno.
+   */
+  soloConFacturacion?: boolean
 }
 
 /**
@@ -81,6 +88,20 @@ export const PESTANAS: Pestana[] = [
   // sí nombra WhatsApp, que es lo que hoy hace.
   { href: '/bot', texto: 'Bot de WhatsApp', icono: Bot, permiso: 'BOT' },
   { href: '/usuarios', texto: 'Usuarios', icono: Users, soloDueno: true },
+  // Los datos fiscales del local y la delegación en ARCA (spec
+  // 2026-11-29-facturacion-arca-design.md, decisión 5). `soloDueno` porque es
+  // una declaración legal: misma regla que /usuarios, no se delega.
+  // `soloConFacturacion` porque en producción la facturación queda apagada
+  // hasta que Arándano tenga su certificado, y un ítem que lleva a "todavía
+  // no está disponible" es ruido en el menú de todos los locales. La página
+  // repite las dos puertas: la URL se tipea.
+  {
+    href: '/facturacion',
+    texto: 'Facturación',
+    icono: FileCheck,
+    soloDueno: true,
+    soloConFacturacion: true,
+  },
 ]
 
 /**
@@ -110,7 +131,17 @@ export function estaActiva(href: string, ruta: string): boolean {
  * extensión que CLAUDE.md promete para el registry de módulos. Cuando exista
  * Órdenes de Trabajo, sus pestañas entran por esta lista.
  */
-export function Navegacion({ rol, permisos }: { rol: RolUsuario; permisos: readonly Permiso[] }) {
+export function Navegacion({
+  rol,
+  permisos,
+  facturacion = false,
+}: {
+  rol: RolUsuario
+  permisos: readonly Permiso[]
+  /** Si la facturación electrónica está encendida. `false` por defecto: falla
+   *  cerrado, igual que el módulo. */
+  facturacion?: boolean
+}) {
   const ruta = usePathname()
 
   return (
@@ -120,7 +151,9 @@ export function Navegacion({ rol, permisos }: { rol: RolUsuario; permisos: reado
     <SidebarMenu className="gap-0.5">
       {PESTANAS.filter(
         (p) =>
-          (!p.soloDueno || rol === 'DUENO') && (!p.permiso || permisos.includes(p.permiso)),
+          (!p.soloDueno || rol === 'DUENO') &&
+          (!p.permiso || permisos.includes(p.permiso)) &&
+          (!p.soloConFacturacion || facturacion),
       ).map((p) => {
         const activa = estaActiva(p.href, ruta)
         return (
