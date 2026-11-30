@@ -16,6 +16,8 @@ let desactivarArticulo: typeof import('@/lib/inventario/articulos').desactivarAr
 // Task 4: para dejar unidades SIN identificar por el camino real —prender el
 // switch, que hoy sólo crea unidades sin IMEI.
 let prenderSerie: typeof import('@/lib/inventario/unidades').prenderSerie
+// Task 7: para darle costo a un producto por el camino real.
+let cargarCosto: typeof import('@/lib/inventario/stock').cargarCosto
 
 const d = (v: string) => new Prisma.Decimal(v)
 
@@ -33,6 +35,7 @@ beforeAll(async () => {
   ;({ enTransaccionDeTenant } = await import('@/lib/tenant/transaccion'))
   ;({ unidadesLibres, crearUnidadesEnTx, prenderSerie } = await import('@/lib/inventario/unidades'))
   ;({ desactivarArticulo } = await import('@/lib/inventario/articulos'))
+  ;({ cargarCosto } = await import('@/lib/inventario/stock'))
 
   owner = new Client({ connectionString: urlOwner() })
   await owner.connect()
@@ -179,5 +182,73 @@ describe('buscarArticulosVendibles: búsqueda por IMEI', () => {
     // cadena vacía tampoco.
     await crearArticuloConStockSinIdentificar('iPhone 12', 3, '500000')
     expect(await buscarArticulosVendibles(tenantId, '')).toHaveLength(0)
+  })
+})
+
+// Task 7 del ciclo "cargar el costo": el buscador marca lo que `crearVenta`
+// rechazaría (ARTICULO_SIN_COSTO), para avisarlo antes de llegar a la caja.
+describe('buscarArticulosVendibles: sinCosto', () => {
+  it('un producto sin costo sale con sinCosto: true', async () => {
+    const a = await crearArticulo('Funda sin costo alfa', '5', '1000')
+    const [r] = await buscarArticulosVendibles(tenantId, 'Funda sin costo alfa')
+    expect(r?.id).toBe(a.id)
+    expect(r?.sinCosto).toBe(true)
+  })
+
+  it('después de cargarCosto sale con sinCosto: false', async () => {
+    const a = await crearArticulo('Funda con costo beta', '5', '1000')
+    await cargarCosto({
+      tenantId, articuloId: a.id, usuarioId, costoUnitario: d('300'), monedaCosto: 'ARS',
+    })
+    const [r] = await buscarArticulosVendibles(tenantId, 'Funda con costo beta')
+    expect(r?.sinCosto).toBe(false)
+  })
+
+  it('un costo 0 o en USD cuenta como cargado', async () => {
+    const cero = await crearArticulo('Funda costo cero gamma', '5', '1000')
+    await cargarCosto({
+      tenantId, articuloId: cero.id, usuarioId, costoUnitario: d('0'), monedaCosto: 'ARS',
+    })
+    const usd = await crearArticulo('Funda costo usd delta', '5', '1000')
+    await cargarCosto({
+      tenantId, articuloId: usd.id, usuarioId, costoUnitario: d('3'), monedaCosto: 'USD',
+    })
+    const [rc] = await buscarArticulosVendibles(tenantId, 'Funda costo cero gamma')
+    const [ru] = await buscarArticulosVendibles(tenantId, 'Funda costo usd delta')
+    expect(rc?.sinCosto).toBe(false)
+    expect(ru?.sinCosto).toBe(false)
+  })
+
+  it('un servicio nunca sale sinCosto', async () => {
+    await enTransaccionDeTenant(tenantId, (tx) =>
+      tx.articulo.create({
+        data: {
+          tenantId, sku: `SKU-${crypto.randomUUID()}`, nombre: 'Cambio de módulo epsilon',
+          tipo: 'SERVICIO', precio: d('5000'), stock: d('0'),
+        },
+      }),
+    )
+    const [r] = await buscarArticulosVendibles(tenantId, 'Cambio de módulo epsilon')
+    expect(r?.esProducto).toBe(false)
+    expect(r?.sinCosto).toBe(false)
+  })
+
+  it('por palabras (el camino del bot) también lo marca', async () => {
+    await crearArticulo('Cargador zeta rapido', '5', '1000')
+    const [r] = await buscarArticulosVendibles(tenantId, 'cargador zeta', { porPalabras: true })
+    expect(r?.sinCosto).toBe(true)
+  })
+
+  it('por IMEI también: sin costo true, y false después de cargarCosto', async () => {
+    const a = await crearArticuloConSerie('iPhone eta sin costo', ['355000111222333'], '500000')
+    const [antes] = await buscarArticulosVendibles(tenantId, '355000111222333')
+    expect(antes?.unidad?.imei).toBe('355000111222333')
+    expect(antes?.sinCosto).toBe(true)
+
+    await cargarCosto({
+      tenantId, articuloId: a.id, usuarioId, costoUnitario: d('400000'), monedaCosto: 'ARS',
+    })
+    const [despues] = await buscarArticulosVendibles(tenantId, '355000111222333')
+    expect(despues?.sinCosto).toBe(false)
   })
 })

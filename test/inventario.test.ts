@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Client } from 'pg'
 import { Prisma } from '@/generated/prisma/client'
 import { urlOwner, urlApp } from './postgres-efimero'
-import { crearTenant } from './datos'
+import { crearTenant, crearUsuario } from './datos'
 import { ErrorDeInventario } from '@/lib/inventario/errores'
 
 // Import DINÁMICO de todo lo que arrastre lib/db.ts: ese módulo construye su
@@ -11,6 +13,7 @@ import { ErrorDeInventario } from '@/lib/inventario/errores'
 let enTransaccionDeTenant: typeof import('@/lib/tenant/transaccion').enTransaccionDeTenant
 let ajustarStock: typeof import('@/lib/inventario/stock').ajustarStock
 let ingresarStock: typeof import('@/lib/inventario/stock').ingresarStock
+let cargarCosto: typeof import('@/lib/inventario/stock').cargarCosto
 let corregirStock: typeof import('@/lib/inventario/stock').corregirStock
 let crearArticulo: typeof import('@/lib/inventario/articulos').crearArticulo
 let editarArticulo: typeof import('@/lib/inventario/articulos').editarArticulo
@@ -18,6 +21,7 @@ let desactivarArticulo: typeof import('@/lib/inventario/articulos').desactivarAr
 let reactivarArticulo: typeof import('@/lib/inventario/articulos').reactivarArticulo
 let borrarArticulo: typeof import('@/lib/inventario/articulos').borrarArticulo
 let resumenDeBorrado: typeof import('@/lib/inventario/articulos').resumenDeBorrado
+let ultimosCostos: typeof import('@/lib/inventario/ultimo-costo').ultimosCostos
 let unidadesLibres: typeof import('@/lib/inventario/unidades').unidadesLibres
 let darDeBajaUnidad: typeof import('@/lib/inventario/stock').darDeBajaUnidad
 
@@ -112,7 +116,7 @@ async function crearArticuloConSerie(nombre: string, imeis: string[]) {
 beforeAll(async () => {
   process.env.DATABASE_URL = urlApp()
   ;({ enTransaccionDeTenant } = await import('@/lib/tenant/transaccion'))
-  ;({ ajustarStock, ingresarStock, corregirStock, darDeBajaUnidad } = await import(
+  ;({ ajustarStock, ingresarStock, cargarCosto, corregirStock, darDeBajaUnidad } = await import(
     '@/lib/inventario/stock'
   ))
   ;({
@@ -120,6 +124,7 @@ beforeAll(async () => {
     borrarArticulo, resumenDeBorrado,
   } = await import('@/lib/inventario/articulos'))
   ;({ unidadesLibres } = await import('@/lib/inventario/unidades'))
+  ;({ ultimosCostos } = await import('@/lib/inventario/ultimo-costo'))
 
   owner = new Client({ connectionString: urlOwner() })
   await owner.connect()
@@ -473,6 +478,97 @@ describe('ingresarStock', () => {
     await expect(
       ingresarStock({ tenantId, articuloId: 'no-es-uuid', cantidad: d('1'), usuarioId }),
     ).rejects.toMatchObject({ codigo: 'ARTICULO_INEXISTENTE' })
+  })
+})
+
+describe('cargarCosto', () => {
+  /** Un producto nuevo, sin movimientos: cada test parte de un stock conocido. */
+  async function productoNuevo(nombre: string): Promise<string> {
+    const { rows } = await owner.query(
+      `INSERT INTO articulos
+         (id, tenant_id, sku, nombre, tipo, precio, stock, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, $3, 'PRODUCTO', 1000.00, 0, now(), now())
+       RETURNING id`,
+      [tenantId, `SKU-${crypto.randomUUID()}`, nombre],
+    )
+    return rows[0].id
+  }
+
+  const movimientosDeCosto = (articuloId: string) =>
+    enTransaccionDeTenant(tenantId, (tx) =>
+      tx.movimientoStock.findMany({ where: { articuloId, motivo: 'COSTO' } }),
+    )
+
+  it('deja un movimiento COSTO con delta 0 y no toca el stock', async () => {
+    const id = await productoNuevo('Cable con stock')
+    await ingresarStock({ tenantId, articuloId: id, cantidad: d('5'), usuarioId })
+
+    await cargarCosto({
+      tenantId, articuloId: id, usuarioId, costoUnitario: d('7400'), monedaCosto: 'ARS',
+    })
+
+    const movs = await movimientosDeCosto(id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].delta.toString()).toBe('0')
+    expect(movs[0].costoUnitario?.toString()).toBe('7400')
+    expect(movs[0].monedaCosto).toBe('ARS')
+    expect(movs[0].usuarioId).toBe(usuarioId)
+    expect(await stockDe(id)).toBe('5')
+  })
+
+  it('funciona sobre un producto sin ningún movimiento', async () => {
+    const id = await productoNuevo('Cable sin historia')
+    await cargarCosto({
+      tenantId, articuloId: id, usuarioId, costoUnitario: d('12.5'), monedaCosto: 'USD',
+    })
+    const movs = await movimientosDeCosto(id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].monedaCosto).toBe('USD')
+    expect(await stockDe(id)).toBe('0')
+  })
+
+  it('acepta costo 0, rechaza el negativo y el que excede la escala', async () => {
+    const id = await productoNuevo('Cable de prueba de costo')
+    await cargarCosto({
+      tenantId, articuloId: id, usuarioId, costoUnitario: d('0'), monedaCosto: 'ARS',
+    })
+    expect(await movimientosDeCosto(id)).toHaveLength(1)
+
+    await expect(
+      cargarCosto({ tenantId, articuloId: id, usuarioId, costoUnitario: d('-1'), monedaCosto: 'ARS' }),
+    ).rejects.toMatchObject({ codigo: 'COSTO_INVALIDO' })
+    await expect(
+      cargarCosto({ tenantId, articuloId: id, usuarioId, costoUnitario: d('1.234'), monedaCosto: 'ARS' }),
+    ).rejects.toMatchObject({ codigo: 'ESCALA_EXCEDIDA' })
+    expect(await movimientosDeCosto(id)).toHaveLength(1)
+  })
+
+  it('rechaza un servicio', async () => {
+    await expect(
+      cargarCosto({
+        tenantId, articuloId: servicio, usuarioId, costoUnitario: d('1'), monedaCosto: 'ARS',
+      }),
+    ).rejects.toMatchObject({ codigo: 'SERVICIO_SIN_STOCK' })
+  })
+
+  it('un artículo de otro tenant no existe', async () => {
+    await expect(
+      cargarCosto({
+        tenantId: otroTenantId, articuloId: remera, usuarioId: usuarioAjeno,
+        costoUnitario: d('1'), monedaCosto: 'ARS',
+      }),
+    ).rejects.toMatchObject({ codigo: 'ARTICULO_INEXISTENTE' })
+  })
+
+  // Corregir el costo de algo que ya no se vende tiene sentido: el histórico
+  // y la valuación siguen leyéndolo.
+  it('acepta un artículo dado de baja', async () => {
+    const id = await productoNuevo('Cable discontinuado')
+    await desactivarArticulo({ tenantId, articuloId: id })
+    await cargarCosto({
+      tenantId, articuloId: id, usuarioId, costoUnitario: d('100'), monedaCosto: 'ARS',
+    })
+    expect(await movimientosDeCosto(id)).toHaveLength(1)
   })
 })
 
@@ -849,6 +945,79 @@ describe('crearArticulo', () => {
       tenantId, usuarioId, nombre: 'Funda', tipo: 'PRODUCTO', precio: d('15000'),
     })
     expect((await leerArticulo(a.id)).moneda).toBe('ARS')
+  })
+})
+
+describe('el alta y el costo sin stock', () => {
+  const movimientosDe = (articuloId: string) =>
+    enTransaccionDeTenant(tenantId, (tx) => tx.movimientoStock.findMany({ where: { articuloId } }))
+  const ultimoCostoDe = (articuloId: string) =>
+    enTransaccionDeTenant(tenantId, (tx) => ultimosCostos(tx, [articuloId]))
+
+  it('un producto con costo y sin stock guarda el costo como movimiento COSTO', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Cable USB-C', tipo: 'PRODUCTO', precio: d('9000'),
+      costoUnitario: d('5100'),
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].motivo).toBe('COSTO')
+    expect(movs[0].delta.toString()).toBe('0')
+    expect(movs[0].costoUnitario?.toString()).toBe('5100')
+    expect(movs[0].monedaCosto).toBe('ARS')
+    expect(await stockDe(a.id)).toBe('0')
+    expect((await ultimoCostoDe(a.id)).get(a.id)?.costoUnitario.toString()).toBe('5100')
+  })
+
+  it('un costo de cero sin stock también es un costo', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Obsequio', tipo: 'PRODUCTO', precio: d('1000'),
+      costoUnitario: d('0'),
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].motivo).toBe('COSTO')
+    expect(movs[0].costoUnitario?.toString()).toBe('0')
+    expect((await ultimoCostoDe(a.id)).get(a.id)?.costoUnitario.toString()).toBe('0')
+  })
+
+  it('respeta la moneda del costo', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Notebook', tipo: 'PRODUCTO', precio: d('900'),
+      moneda: 'USD', costoUnitario: d('700'), monedaCosto: 'USD',
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs[0].monedaCosto).toBe('USD')
+  })
+
+  it('con llevaSerie y cero unidades también guarda el costo', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'iPhone 17', tipo: 'PRODUCTO', precio: d('1200'),
+      llevaSerie: true, costoUnitario: d('900'),
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].motivo).toBe('COSTO')
+    expect(movs[0].delta.toString()).toBe('0')
+    expect((await ultimoCostoDe(a.id)).get(a.id)?.costoUnitario.toString()).toBe('900')
+  })
+
+  it('con stock inicial y costo hay un solo movimiento, el INGRESO', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Funda', tipo: 'PRODUCTO', precio: d('4000'),
+      stockInicial: d('3'), costoUnitario: d('1500'),
+    })
+    const movs = await movimientosDe(a.id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].motivo).toBe('INGRESO')
+  })
+
+  it('un servicio con costo no deja ningún movimiento', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Cambio de módulo', tipo: 'SERVICIO', precio: d('20000'),
+      costoUnitario: d('5000'),
+    })
+    expect(await movimientosDe(a.id)).toHaveLength(0)
   })
 })
 
@@ -1570,5 +1739,70 @@ describe('resumenDeBorrado', () => {
 
     const r = await resumenDeBorrado(tenantId, a.id)
     expect(r.ventas).toBe(1)
+  })
+})
+
+// La consulta que el dueño corre a mano contra producción ANTES del deploy del
+// bloqueo: cuántos productos por local van a quedar sin poder venderse. Se
+// prueba contra la base efímera como owner (que ve todos los tenants, igual
+// que quien la corre en prod), con dos tenants propios para no depender de los
+// del resto del archivo.
+describe('scripts/contar-sin-costo.sql', () => {
+  const sql = () => readFileSync(join(process.cwd(), 'scripts/contar-sin-costo.sql'), 'utf8')
+
+  async function articulo(
+    tenant: string, nombre: string, tipo: 'PRODUCTO' | 'SERVICIO', stock: string, baja = false,
+  ): Promise<string> {
+    const { rows } = await owner.query(
+      `INSERT INTO articulos
+         (id, tenant_id, sku, nombre, tipo, precio, stock, desactivado_en, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 1000.00, $5, ${baja ? 'now()' : 'NULL'}, now(), now())
+       RETURNING id`,
+      [tenant, `SKU-${crypto.randomUUID()}`, nombre, tipo, stock],
+    )
+    return rows[0].id
+  }
+
+  it('cuenta por tenant los productos activos sin costo, y cuántos tienen stock', async () => {
+    const sufijo = Date.now()
+    const conSinCosto = await crearTenant(owner, `conteo-a-${sufijo}`)
+    const sinSinCosto = await crearTenant(owner, `conteo-b-${sufijo}`)
+    const usuarioA = await crearUsuario(owner, conSinCosto, `a-${sufijo}@conteo.test`)
+    const usuarioB = await crearUsuario(owner, sinSinCosto, `b-${sufijo}@conteo.test`)
+
+    // Tenant A: dos sin costo (uno con stock, uno sin), uno con costo, un
+    // servicio y un producto sin costo dado de baja: sólo los dos primeros cuentan.
+    await articulo(conSinCosto, 'Sin costo con stock', 'PRODUCTO', '3')
+    await articulo(conSinCosto, 'Sin costo sin stock', 'PRODUCTO', '0')
+    const conCosto = await articulo(conSinCosto, 'Con costo', 'PRODUCTO', '2')
+    await articulo(conSinCosto, 'Un servicio', 'SERVICIO', '0')
+    await articulo(conSinCosto, 'De baja', 'PRODUCTO', '4', true)
+    await owner.query(
+      `INSERT INTO movimientos_stock
+         (id, tenant_id, articulo_id, delta, motivo, costo_unitario, moneda_costo, usuario_id)
+       VALUES (gen_random_uuid(), $1, $2, 2, 'INGRESO', 0, 'ARS', $3)`,
+      [conSinCosto, conCosto, usuarioA],
+    )
+    // Tenant B: todo con costo, o servicio.
+    const b = await articulo(sinSinCosto, 'Con costo en dólares', 'PRODUCTO', '1')
+    await owner.query(
+      `INSERT INTO movimientos_stock
+         (id, tenant_id, articulo_id, delta, motivo, costo_unitario, moneda_costo, usuario_id)
+       VALUES (gen_random_uuid(), $1, $2, 0, 'COSTO', 10, 'USD', $3)`,
+      [sinSinCosto, b, usuarioB],
+    )
+
+    const { rows } = await owner.query(sql())
+    const a = rows.find((r) => r.subdominio === `conteo-a-${sufijo}`)
+    expect(a).toBeDefined()
+    expect(Number(a.sin_costo)).toBe(2)
+    expect(Number(a.con_stock)).toBe(1)
+    expect(rows.find((r) => r.subdominio === `conteo-b-${sufijo}`)).toBeUndefined()
+  })
+
+  it('es de sólo lectura: un SELECT, sin SET ni escrituras', () => {
+    const sinComentarios = sql().replace(/--.*$/gm, '')
+    expect(sinComentarios).toMatch(/^\s*SELECT\b/i)
+    expect(sinComentarios).not.toMatch(/\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|SET)\b/i)
   })
 })

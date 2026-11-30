@@ -35,12 +35,31 @@ export function tipoDeQuery(valor: string | undefined): TipoFiltro | null {
   return valor === 'PRODUCTO' || valor === 'SERVICIO' ? valor : null
 }
 
-/** Los filtros que ya están puestos, y que todo link de la pantalla conserva. */
+/**
+ * El `?costo=` del query string: `true` sólo con el valor reservado `sin`
+ * ("los productos que nunca tuvieron un costo cargado").
+ *
+ * Mismo criterio que `tipoDeQuery`: cualquier otra cosa es "sin filtro", no un
+ * error. Ojo que esto sólo LEE el query string: quién puede usar el filtro lo
+ * decide `page.tsx` (permiso `COSTOS`), no este módulo.
+ */
+export function costoDeQuery(valor: string | undefined): boolean {
+  return valor === 'sin'
+}
+
+/** Los filtros que ya están puestos, y que todo link de la pantalla conserva.
+ *
+ *  `sinCosto` es OPCIONAL: ausente vale `false`. Quien no lo nombra —el panel
+ *  de categorías de los tests, un link armado a mano— no tiene por qué saber
+ *  que el filtro existe, y exigirlo rompería cada call site sin que ninguno
+ *  gane nada. La pantalla real sí lo pasa siempre, así que ningún link suelta
+ *  el filtro. */
 export type FiltrosActivos = {
   busqueda: string
   verInactivos: boolean
   tipo: TipoFiltro | null
   cat?: string | null
+  sinCosto?: boolean
 }
 
 /**
@@ -58,6 +77,7 @@ export function hrefListado({
   verInactivos,
   tipo,
   cat = null,
+  sinCosto = false,
   pagina,
   conservarPagina = false,
 }: FiltrosActivos & {
@@ -70,6 +90,7 @@ export function hrefListado({
   if (verInactivos) u.set('inactivos', '1')
   if (tipo) u.set('tipo', tipo)
   if (cat) u.set('cat', cat)
+  if (sinCosto) u.set('costo', 'sin')
   // Cambiar de rama o de filtro DESCARTA la página, y sólo la paginación pide
   // conservarla: quedarse en la página 3 de un listado que ahora tiene ocho
   // artículos muestra un vacío que parece un error.

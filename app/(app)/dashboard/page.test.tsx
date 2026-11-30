@@ -222,7 +222,8 @@ describe('el tile "Costo del stock" (ciclo del costo del stock)', () => {
   it('el valor y el pie salen de tileDelCostoDelStock, no de literales en el JSX', () => {
     expect(FUENTE).toContain('const costoDelStock = tileDelCostoDelStock(valuacion)')
     expect(FUENTE).toContain('valor={costoDelStock.valor}')
-    expect(FUENTE).toContain('pie={costoDelStock.pie}')
+    expect(FUENTE).toContain('pie={costoDelStock.pieBase}')
+    expect(FUENTE).toContain('pieEnlace={costoDelStock.enlace}')
   })
 
   // Sin chip de variación: no hay período anterior contra el cual comparar una
@@ -294,6 +295,33 @@ describe('tileDelCostoDelStock', () => {
     const t = tileDelCostoDelStock({ total: CERO, totalUsd: CERO, sinCosto: 3 })
     expect(t.valor).toBe(formatearPrecio('0'))
     expect(t.pie).toBe('al día de hoy · 3 artículos sin costo')
+  })
+})
+
+describe('el pie "N artículos sin costo" es un link al listado', () => {
+  const d = (v: string) => new Prisma.Decimal(v)
+  const html = (sinCosto: number) => {
+    const t = tileDelCostoDelStock({ total: d('1000'), totalUsd: d('0'), sinCosto })
+    return renderToStaticMarkup(
+      <Tile rotulo="Costo del stock" valor={t.valor} pie={t.pieBase} pieEnlace={t.enlace} />,
+    )
+  }
+
+  it('con faltantes, lleva a /inventario?costo=sin', () => {
+    const h = html(12)
+    expect(h).toMatch(/<a [^>]*href="\/inventario\?costo=sin"[^>]*>12 artículos sin costo<\/a>/)
+    expect(h).toContain('al día de hoy · <a')
+  })
+
+  it('sin faltantes no hay link', () => {
+    const h = html(0)
+    expect(h).not.toContain('<a ')
+    expect(h).toContain('al día de hoy')
+  })
+
+  it('el texto plano del pie no cambia', () => {
+    const t = tileDelCostoDelStock({ total: d('1000'), totalUsd: d('0'), sinCosto: 2 })
+    expect(t.pie).toBe('al día de hoy · 2 artículos sin costo')
   })
 })
 

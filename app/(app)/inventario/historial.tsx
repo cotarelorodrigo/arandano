@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
-import { ShoppingCart, Truck, ClipboardList, Undo2, type LucideIcon } from 'lucide-react'
+import { ShoppingCart, Truck, ClipboardList, Undo2, Banknote, type LucideIcon } from 'lucide-react'
 import { Prisma } from '@/generated/prisma/client'
 import { Badge } from '@/components/ui/badge'
 import { formatearHora, formatearCantidad, precioEnSuMoneda } from '@/lib/formato/mostrar'
 import estilos from './tipografia.module.css'
 
-/** Los cuatro motivos de `MovimientoStock.motivo` (prisma/schema.prisma). */
-export type Motivo = 'VENTA' | 'ANULACION_VENTA' | 'AJUSTE' | 'INGRESO'
+/** Los motivos de `MovimientoStock.motivo` (prisma/schema.prisma). */
+export type Motivo = 'VENTA' | 'ANULACION_VENTA' | 'AJUSTE' | 'INGRESO' | 'COSTO'
 
 /**
  * El chip de motivo del historial (design/arandano.pen, frame `y4tEb`, celda
@@ -20,7 +20,18 @@ const CONFIG_MOTIVO: Record<Motivo, { texto: string; Icono: LucideIcon; clase: s
   INGRESO: { texto: 'Ingreso', Icono: Truck, clase: 'bg-ok-soft text-ok' },
   AJUSTE: { texto: 'Ajuste', Icono: ClipboardList, clase: 'bg-warn-soft text-warn' },
   ANULACION_VENTA: { texto: 'Anulación', Icono: Undo2, clase: 'bg-muted text-foreground-soft' },
+  // El costo cargado después, sin mover stock. Mismo par que la anulación —el
+  // neutro—: no es una entrada ni un faltante, es un dato que se completa, y
+  // los colores con significado (ok, warn) ya dicen otra cosa en esta columna.
+  COSTO: { texto: 'Costo', Icono: Banknote, clase: 'bg-muted text-foreground-soft' },
 }
+
+/**
+ * Lo que dice la columna "Cambio" (y la del CSV) de un movimiento que no mueve
+ * stock. Un "0" a secas se leería como un ajuste que no ajustó nada; la raya
+ * dice que no hay cambio que mostrar.
+ */
+export const CAMBIO_SIN_STOCK = '—'
 
 /** El texto plano del motivo, sin ícono — lo usa también el CSV (acciones.ts). */
 export function textoDeMotivo(motivo: string): string {
@@ -124,6 +135,13 @@ export function detalleDeMovimiento(
       // hay un costo escondido.
       return partes.length > 0 ? partes.join(' · ') : `Ingreso · ${m.usuario.nombre}`
     }
+    case 'COSTO':
+      // Sin permiso no se dice cuánto, pero sí que se cargó: el movimiento
+      // existe en el historial de cualquiera, y una celda vacía sería peor.
+      // No hay nota que mostrar: la acción no la pide.
+      return mostrarCostos && m.costoUnitario
+        ? `Costo cargado: ${precioEnSuMoneda(m.costoUnitario.toString(), m.monedaCosto)} c/u · ${m.usuario.nombre}`
+        : `Costo cargado · ${m.usuario.nombre}`
     case 'AJUSTE':
       return m.nota ? `${m.nota} · ${m.usuario.nombre}` : m.usuario.nombre
     default:
@@ -221,7 +239,10 @@ export function filaDeMovimiento(
     // El signo explícito en el positivo: la columna se lee de un vistazo
     // como "entró" o "salió" — mismo criterio que ya usaba la celda "Cambio"
     // antes de esta task.
-    cambioTexto: `${m.delta.greaterThan(0) ? '+' : ''}${formatearCantidad(m.delta.toString())}`,
+    cambioTexto:
+      m.motivo === 'COSTO'
+        ? CAMBIO_SIN_STOCK
+        : `${m.delta.greaterThan(0) ? '+' : ''}${formatearCantidad(m.delta.toString())}`,
     negativo: m.delta.lessThan(0),
     quedaTexto: formatearCantidad(saldo.toString()),
   }

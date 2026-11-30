@@ -2830,3 +2830,38 @@ describe('el cliente de la venta', () => {
     expect(FUENTE.slice(posicion, posicion + 1300)).toMatch(/setReinicioDelCliente\(\(n\) => n \+ 1\)/)
   })
 })
+
+// Task 7 del ciclo "cargar el costo": el buscador avisa lo que `crearVenta`
+// rechazaría. La mitad de `agregar()` (que no lo sume, ni por escaneo) se
+// prueba montando la pantalla en `punto-de-venta-sin-costo.test.tsx`, que
+// necesita jsdom; acá, la fila, que se renderiza sola.
+describe('la fila del buscador: productos sin costo', () => {
+  const articulo = {
+    id: 'a1', sku: 'FUN-1', nombre: 'Funda iPhone', precio: '1000', moneda: 'ARS' as const,
+    stock: '5', esProducto: true, llevaSerie: false, sinCosto: false,
+  }
+
+  async function renderFila(a: typeof articulo) {
+    const { FilaDeResultado } = await import('./punto-de-venta')
+    return renderToStaticMarkup(<FilaDeResultado a={a} onAgregar={() => {}} />)
+  }
+
+  // `aria-disabled` y no `disabled`: un `disabled` se traga el toque y el aviso
+  // con el link a la ficha no salía nunca con el mouse ni con el dedo. Que el
+  // toque no lo sume al carrito lo prueba punto-de-venta-sin-costo.test.tsx.
+  it('una fila con sinCosto: true dice "sin costo" y es aria-disabled, no disabled', async () => {
+    const html = await renderFila({ ...articulo, sinCosto: true })
+    expect(html).toContain('sin costo · no se puede vender')
+    expect(html).toMatch(/<button[^>]*\saria-disabled="true"/)
+    expect(html).not.toMatch(/<button[^>]*\sdisabled=/)
+  })
+
+  it('una fila con sinCosto: false se comporta como siempre', async () => {
+    const html = await renderFila(articulo)
+    expect(html).not.toContain('sin costo')
+    expect(html).not.toMatch(/<button[^>]*\sdisabled=/)
+    expect(html).not.toMatch(/<button[^>]*\saria-disabled=/)
+    expect(html).toContain('Funda iPhone')
+    expect(html).toContain('FUN-1')
+  })
+})

@@ -804,11 +804,12 @@ model MovimientoStock {
   // del cual reconstruirlo — todo movimiento creado antes de que exista queda
   // sin costo para siempre.
   //
-  // Nullable: sólo el ingreso de mercadería (y el stock inicial del alta) la
-  // escribe, y también ahí es opcional. Queda null en las ventas, en las
-  // anulaciones y en las correcciones por conteo. La leen el tile "Último
-  // costo" de la ficha, la valuación del stock y `crearVenta`, que congela el
-  // último costo en el ítem.
+  // Nullable: sólo el ingreso de mercadería, el stock inicial del alta y la
+  // carga de costo sin stock (motivo COSTO, delta 0) la escriben; en los
+  // ingresos es opcional, en COSTO es la razón de ser de la fila. Queda null
+  // en las ventas, en las anulaciones y en las correcciones por conteo. La
+  // leen el tile "Último costo" de la ficha, la valuación del stock y
+  // `crearVenta`, que congela el último costo en el ítem.
   //
   // En la moneda de `monedaCosto`, NO siempre en pesos (ciclo del costo en
   // dólares, 2026-10-18).
@@ -960,13 +961,16 @@ model VentaItem {
   /// Congelado, igual que `descripcion` y `precioUnitario` y por el mismo
   /// motivo: un costo que se corrige mañana no puede cambiar lo que una venta
   /// de hoy dice que costó.
-  /// NULL cuando el artículo no tenía ningún ingreso con costo cargado, NULL
+  /// NULL para un servicio, que no tiene costo de mercadería; NULL
   /// SIEMPRE para un ítem en dólares, y NULL para un ítem en pesos cuyo último
   /// costo se cargó en dólares (`MovimientoStock.monedaCosto`): esta columna
   /// es pesos y alimenta `Venta.costoArs`, y meter ahí un costo en dólares
   /// sería mentir. Tampoco se convierte con la cotización del local
   /// (`CotizacionDelDolar`, 2026-10-18): es el precio de hoy, no un dato que se
   /// pueda congelar; el congelado del costo en dólares es un ciclo pendiente.
+  /// Un PRODUCTO sin ningún costo ya no llega acá: desde el ciclo de cargar
+  /// costo (2026-11-30) `crearVenta` lo rechaza (`ARTICULO_SIN_COSTO`). Las
+  /// ventas anteriores a ese ciclo sí pueden tener NULL por esa razón.
   costoUnitario  Decimal? @map("costo_unitario") @db.Decimal(12, 2)
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)

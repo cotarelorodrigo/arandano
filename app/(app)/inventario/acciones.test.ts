@@ -40,6 +40,7 @@ let bajaArticulo: typeof import('./acciones').bajaArticulo
 let reactivarArticuloAccion: typeof import('./acciones').reactivarArticuloAccion
 let ingresarMercaderia: typeof import('./acciones').ingresarMercaderia
 let corregirPorConteo: typeof import('./acciones').corregirPorConteo
+let cargarCostoAccion: typeof import('./acciones').cargarCostoAccion
 let exportarHistorialCsv: typeof import('./acciones').exportarHistorialCsv
 // Task 8 del ciclo de unidades por IMEI: las tres acciones nuevas.
 let prenderSerieAccion: typeof import('./acciones').prenderSerieAccion
@@ -93,7 +94,7 @@ beforeAll(async () => {
 
   ;({
     altaArticulo, guardarArticulo, bajaArticulo,
-    reactivarArticuloAccion, ingresarMercaderia, corregirPorConteo,
+    reactivarArticuloAccion, ingresarMercaderia, corregirPorConteo, cargarCostoAccion,
     exportarHistorialCsv, prenderSerieAccion, apagarSerieAccion, darDeBajaUnidadAccion,
     identificarUnidadAccion, borrarArticuloAccion,
   } = await import('./acciones'))
@@ -1600,5 +1601,91 @@ describe('borrarArticuloAccion', () => {
   // Y que sea ESE permiso y no el de editar: los dos son distintos a propósito.
   it('exige ARTICULOS_BORRAR y no ARTICULOS_EDITAR', () => {
     expect(FUENTE).toMatch(/borrarArticuloAccion[\s\S]{0,400}comoPuede\('ARTICULOS_BORRAR'/)
+  })
+})
+
+// Cargar el costo sin mover stock: el movimiento COSTO, delta 0. A diferencia
+// de ingresar, la acción ENTERA exige COSTOS: sin el permiso no se escribe nada
+// (no hay una parte de la operación que valga sin él).
+describe('cargarCostoAccion', () => {
+  async function movimientosDe(id: string) {
+    const { rows } = await owner.query(
+      `SELECT motivo, delta, costo_unitario, moneda_costo FROM movimientos_stock
+        WHERE articulo_id = $1 ORDER BY creado_en`,
+      [id],
+    )
+    return rows
+  }
+
+  function formulario(id: string, costo: string, moneda?: string) {
+    const datos = new FormData()
+    datos.set('articuloId', id)
+    datos.set('costoUnitario', costo)
+    if (moneda) datos.set('monedaCosto', moneda)
+    return datos
+  }
+
+  it('con COSTOS escribe el movimiento COSTO, sin mover el stock', async () => {
+    estado.cookie = cookieEmpleadoConCostos
+    const id = await crearArticuloDePrueba('Cargar costo con permiso', '4')
+    const r = await cargarCostoAccion(INICIAL, formulario(id, '7400', 'USD'))
+    expect(r).toEqual({ error: null, aviso: 'Costo cargado.' })
+
+    const filas = await movimientosDe(id)
+    expect(filas).toHaveLength(1)
+    expect(filas[0].motivo).toBe('COSTO')
+    expect(new Prisma.Decimal(filas[0].delta).toString()).toBe('0')
+    expect(new Prisma.Decimal(filas[0].costo_unitario).toString()).toBe('7400')
+    expect(filas[0].moneda_costo).toBe('USD')
+    const { rows } = await owner.query('SELECT stock FROM articulos WHERE id = $1', [id])
+    expect(new Prisma.Decimal(rows[0].stock).toString()).toBe('4')
+  })
+
+  it('sin COSTOS no escribe nada y rechaza igual que las otras acciones', async () => {
+    estado.cookie = cookieEmpleado
+    const id = await crearArticuloDePrueba('Cargar costo sin permiso', '4')
+    await expect(cargarCostoAccion(INICIAL, formulario(id, '7400'))).rejects.toThrow('FORBIDDEN')
+    expect(await movimientosDe(id)).toHaveLength(0)
+  })
+
+  it('con el campo vacío devuelve el error y no escribe', async () => {
+    estado.cookie = cookieEmpleadoConCostos
+    const id = await crearArticuloDePrueba('Cargar costo vacío', '4')
+    const r = await cargarCostoAccion(INICIAL, formulario(id, '  '))
+    expect(r).toEqual({ error: 'Escribí el costo.', aviso: null })
+    expect(await movimientosDe(id)).toHaveLength(0)
+  })
+
+  // Un costo 0 es un dato (un regalo del proveedor, una muestra), no un campo
+  // vacío: cuenta como cargado y destraba la venta. Si el parseo de la acción
+  // lo tratara como "no escribió nada", el dueño no tendría cómo cargarlo.
+  it('un costo 0 se acepta y escribe el movimiento COSTO con costo 0', async () => {
+    estado.cookie = cookieEmpleadoConCostos
+    const id = await crearArticuloDePrueba('Cargar costo cero', '4')
+    const r = await cargarCostoAccion(INICIAL, formulario(id, '0'))
+    expect(r).toEqual({ error: null, aviso: 'Costo cargado.' })
+
+    const filas = await movimientosDe(id)
+    expect(filas).toHaveLength(1)
+    expect(filas[0].motivo).toBe('COSTO')
+    expect(new Prisma.Decimal(filas[0].delta).toString()).toBe('0')
+    expect(new Prisma.Decimal(filas[0].costo_unitario).toString()).toBe('0')
+  })
+
+  it('un costo negativo vuelve como error del motor y no escribe', async () => {
+    estado.cookie = cookieEmpleadoConCostos
+    const id = await crearArticuloDePrueba('Cargar costo negativo', '4')
+    const r = await cargarCostoAccion(INICIAL, formulario(id, '-5'))
+    expect(r.error).not.toBeNull()
+    expect(await movimientosDe(id)).toHaveLength(0)
+  })
+
+  it('el CSV muestra la fila COSTO con "—" en el cambio', async () => {
+    estado.cookie = cookieEmpleadoConCostos
+    const id = await crearArticuloDePrueba('Cargar costo en el CSV', '4')
+    await cargarCostoAccion(INICIAL, formulario(id, '7400'))
+    const { csv } = await exportarHistorialCsv(id)
+    expect(csv).toContain('Costo')
+    expect(csv).toMatch(/Costo cargado.*—/)
   })
 })

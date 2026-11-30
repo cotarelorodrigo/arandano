@@ -17,6 +17,7 @@ let crearUnidadesEnTx: typeof import('@/lib/inventario/unidades').crearUnidadesE
 let identificarUnidad: typeof import('@/lib/inventario/unidades').identificarUnidad
 let darDeBajaUnidad: typeof import('@/lib/inventario/stock').darDeBajaUnidad
 let ingresarStock: typeof import('@/lib/inventario/stock').ingresarStock
+let cargarCosto: typeof import('@/lib/inventario/stock').cargarCosto
 // El motor de ventas, para la secuencia del hallazgo C1 (vender → apagar →
 // anular → prender). Con nombre distinto del helper local `crearVenta` de más
 // abajo, que arma una fila de venta pelada a la que apuntar y no ejercita
@@ -45,7 +46,7 @@ beforeAll(async () => {
     normalizarImei, normalizarLista, unidadesLibres, prenderSerie, apagarSerie, crearUnidadesEnTx,
     identificarUnidad,
   } = await import('@/lib/inventario/unidades'))
-  ;({ darDeBajaUnidad, ingresarStock } = await import('@/lib/inventario/stock'))
+  ;({ darDeBajaUnidad, ingresarStock, cargarCosto } = await import('@/lib/inventario/stock'))
   ;({ crearVenta: crearVentaDelMotor } = await import('@/lib/ventas/crear'))
   ;({ anularVenta } = await import('@/lib/ventas/anular'))
 
@@ -59,9 +60,12 @@ afterAll(async () => {
   await owner.end()
 })
 
-/** Inserta un artículo PRODUCTO con el stock dado. */
+/** Inserta un artículo PRODUCTO con el stock dado, y con costo: desde el
+ *  ciclo de cargar costo, un PRODUCTO sin ningún costo no se vende, y varios
+ *  casos de este archivo lo venden por el motor real. El costo va por
+ *  `cargarCosto` (delta 0): no mueve el stock que el caso arma. */
 async function crearArticulo(nombre: string, stock: string) {
-  return enTransaccionDeTenant(tenantId, (tx) =>
+  const a = await enTransaccionDeTenant(tenantId, (tx) =>
     tx.articulo.create({
       data: {
         tenantId,
@@ -73,6 +77,9 @@ async function crearArticulo(nombre: string, stock: string) {
       },
     }),
   )
+  await cargarCosto({ tenantId, articuloId: a.id, usuarioId,
+    costoUnitario: d('600'), monedaCosto: 'ARS' })
+  return a
 }
 
 /** Un artículo que YA lleva serie, con una unidad libre IDENTIFICADA por cada

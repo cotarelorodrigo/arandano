@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { puedeConSesion } from '@/lib/permisos/guarda'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
-import { FichaDeArticulo, MoverStock, BotonExportarCsv } from '../formularios'
+import { FichaDeArticulo, MoverStock, CargarCosto, BotonExportarCsv } from '../formularios'
 import { CardDeUnidades, SwitchDeSerie } from '../unidades'
 import { calcularSaldos, filaDeMovimiento, HistorialDeMovimientos } from '../historial'
 import { GraficoDeRotacion, agregarVentasPorMes } from '../rotacion'
@@ -14,6 +14,7 @@ import { planesDelTenant, type PlanVisible } from '@/lib/planes/consultar'
 import { arbolDeCategorias } from '@/lib/inventario/categorias'
 import { unidadesLibres } from '@/lib/inventario/unidades'
 import { costoTotalDeArticulo } from '@/lib/inventario/valuacion'
+import { ultimosCostos } from '@/lib/inventario/ultimo-costo'
 import { resumenDeBorrado } from '@/lib/inventario/articulos'
 import { precioConPlan } from '@/lib/planes/precio'
 import { ROTULO_MEDIO } from '@/lib/ventas/medios'
@@ -344,19 +345,10 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
     // tile no se renderea (ver más abajo), así que el resultado nunca se usa
     // — no es una fuga, es un round-trip de más a Postgres.
     esProducto && puedeCostos
-      ? prisma.movimientoStock.findFirst({
-          // El ingreso más reciente puede no tener costo cargado —es opcional,
-          // CLAUDE.md— así que el filtro es explícito: el primero CON costo,
-          // no el primero a secas.
-          where: { articuloId: id, costoUnitario: { not: null } },
-          // Mismo desempate que la consulta de movimientos de arriba: dos
-          // ingresos de la misma transacción comparten `creadoEn`.
-          orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
-          // La moneda viaja con el costo, de la MISMA fila: el último costo es
-          // el ingreso más reciente con costo, sea cual sea su moneda (ciclo
-          // del costo en dólares), así que no se filtra por ella.
-          select: { costoUnitario: true, monedaCosto: true },
-        })
+      ? // La misma consulta que la valuación y la venta (ultimo-costo.ts): el
+        // movimiento más reciente CON costo, sea ingreso o costo tardío, y con
+        // la moneda de esa misma fila.
+        ultimosCostos(prisma, [id]).then((m) => m.get(id) ?? null)
       : null,
     // Mismo motivo que el de arriba: un servicio no vende con movimiento de
     // stock (no tiene), así que "Cómo se movió" no tiene nada que graficar.
@@ -512,7 +504,7 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
             pie={actualizadoHace(articulo.actualizadoEn)}
           />
           {/* Sin el permiso COSTOS, el tile no se renderea — no se pone en
-              '—': ese guión afirma que ningún ingreso cargó el costo, que es
+              '—': ese guión afirma que nadie cargó el costo, que es
               una afirmación distinta y falsa cuando lo que pasa es que a esta
               persona no se le muestra.
 
@@ -540,7 +532,7 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
                       (monedaDelCosto !== articulo.moneda
                         ? textoDeCruceDeMonedas(monedaDelCosto)
                         : 'el precio no permite calcular el margen'))
-                  : 'ningún ingreso cargó el costo todavía'
+                  : 'nadie cargó el costo todavía'
               }
             />
           )}
@@ -573,6 +565,19 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
           )}
         </div>
       </div>
+
+      {/* Debajo de los tiles, que es donde se lee el costo que esto cambia.
+          Va también en un producto desactivado: corregir el costo de algo que
+          ya no se vende sigue teniendo sentido, el historial lo lee. */}
+      {esProducto && puedeCostos && (
+        <div className="order-2 lg:order-none">
+          <CargarCosto
+            articuloId={articulo.id}
+            costoActual={ultimoCosto ? ultimoCosto.toString() : null}
+            monedaPropuesta={ultimoCosto ? monedaDelCosto : articulo.moneda}
+          />
+        </div>
+      )}
 
       {esProducto && !articulo.desactivadoEn && (
         <div className="order-3 lg:order-none">

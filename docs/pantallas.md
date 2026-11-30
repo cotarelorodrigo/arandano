@@ -355,6 +355,20 @@ el prefill del último pago; ver *Decisiones*.
   barra prominente a todo el ancho de la pantalla con su propio atajo (`F2`
   la enfoca desde cualquier lado). El buscador habilita el lector de código de
   barras sin código propio: el lector tipea y manda Enter.
+- **Un producto sin costo no se vende** (ciclo del costo tardío, 2026-11-30):
+  en el buscador aparece marcado "sin costo · no se puede vender", con la fila
+  apagada, y ni tocar la fila ni escanearlo lo suman al carrito: las dos cosas
+  avisan por toast "*X* no tiene costo cargado y no se puede vender". La fila
+  se ve deshabilitada pero es `aria-disabled`, no `disabled`, justamente para
+  que el toque o el click lleguen al aviso: con `disabled` sólo el Enter lo
+  mostraba, y en el teléfono la fila quedaba muerta. Quien tiene `COSTOS` ve en
+  el aviso el link "Cargar el costo" a la ficha (`/inventario/<id>`, en otra
+  pestaña para no perder el carrito), donde se carga; los demás sólo ven el
+  aviso, sin link. Es
+  para todos los roles, sin excepción, y el servidor lo vuelve a exigir:
+  `crearVenta` rechaza el carrito con `ARTICULO_SIN_COSTO` antes de escribir
+  nada. Los servicios no se bloquean, y un costo `0` o en dólares cuenta como
+  cargado.
 - **Escanear el IMEI de un equipo con serie** (ciclo de unidades por IMEI): el
   artículo entra al carrito con esa unidad ya elegida, sin ningún diálogo de
   por medio. Escanear el mismo IMEI otra vez no lo duplica: avisa por toast
@@ -1358,6 +1372,11 @@ El listado de artículos, con buscador, filtro de tipo y chips de estado
   permiso `CATEGORIAS` (un dueño siempre lo tiene; un empleado, sólo si se lo
   otorgaron). No hay pantalla de ABM aparte.
 - Filtrar por tipo con el segmentado **Todos / Productos / Servicios**.
+- **Filtrar por "Sin costo"** (chip junto al segmentado, `?costo=sin`), sólo con
+  el permiso `COSTOS`: lista los productos que nunca tuvieron costo, que son los
+  que el mostrador no deja vender (ciclo del costo tardío, 2026-11-30). Conserva
+  el resto de los filtros; el pie "N artículos sin costo" del `/dashboard`
+  linkea acá.
 - Ver stock, precio **en su moneda** (`$` o `US$`), tipo y la categoría (dos
   niveles, p. ej. "Accesorios · Protección").
 - Mostrar u ocultar los artículos desactivados.
@@ -1642,7 +1661,8 @@ pago" y "Cómo se movió" (`design/arandano.pen`, frame `App / Artículo ficha` 
 el panel de precios no está dibujado ahí, ver *Decisiones* más abajo).
 
 **Acciones**: `guardarArticulo`, `ingresarMercaderia`, `corregirPorConteo`,
-`bajaArticulo`, `reactivarArticuloAccion`, `exportarHistorialCsv`.
+`bajaArticulo`, `reactivarArticuloAccion`, `cargarCostoAccion`,
+`exportarHistorialCsv`.
 
 **Qué se puede hacer**
 
@@ -1672,6 +1692,15 @@ el panel de precios no está dibujado ahí, ver *Decisiones* más abajo).
   además, su costo unitario **con su moneda** (selector `$ / US$` al lado del
   campo, que arranca en la moneda del artículo) y una nota (factura,
   proveedor).
+- **Cargar o corregir el costo sin tocar el stock** (`cargarCostoAccion`, sólo
+  con `COSTOS`, y el servidor lo vuelve a exigir), con el formulario
+  `CargarCosto` junto al tile "Último costo": monto y moneda, y el rótulo dice
+  "Costo unitario" si todavía no hay costo o "Costo correcto" si ya hay uno.
+  Escribe un movimiento de motivo `COSTO` y delta 0, así que el historial
+  conserva quién y cuándo; en la tabla y en el CSV la columna de cambio de ese
+  renglón muestra "—" y no un "+0". Revalúa **todas** las unidades en stock, no
+  sólo las de la última tanda, y no toca las ventas ya cobradas. Es lo que
+  reemplaza al rodeo de corregir el stock a cero y reingresar.
 - **Corregir por conteo** — de cualquiera con sesión, mismo motivo que
   "Ingresar mercadería": se escribe el stock contado, no el delta.
 - Desactivar y reactivar el artículo (`ARTICULOS_EDITAR`).

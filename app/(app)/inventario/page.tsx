@@ -17,7 +17,7 @@ import { equivalenteEnPesos } from '@/lib/cotizacion/reglas'
 import { estadoDeFila, ChipEstado, type EstadoDeFila } from './chip-estado'
 import { PanelDeCategorias } from './panel-categorias'
 import {
-  SIN_CATEGORIA, categoriaDeQuery, tipoDeQuery, hrefListado, type TipoFiltro,
+  SIN_CATEGORIA, categoriaDeQuery, costoDeQuery, tipoDeQuery, hrefListado, type TipoFiltro,
 } from './consulta'
 
 // Re-export para los tests y para quien ya los importaba de acá. Los VALORES
@@ -87,11 +87,13 @@ export function construirDonde({
   verInactivos,
   tipo,
   categoria = null,
+  sinCosto = false,
 }: {
   busqueda: string
   verInactivos: boolean
   tipo: TipoFiltro | null
   categoria?: RamaElegida | null
+  sinCosto?: boolean
 }): Prisma.ArticuloWhereInput {
   return {
     // `null` literal y no `undefined`: acá el null ES el filtro ("los que no
@@ -113,6 +115,19 @@ export function construirDonde({
         }
       : {}),
     ...(tipo ? { tipo } : {}),
+    // "Sin costo" es del ARTÍCULO, no de la tanda: un PRODUCTO sin ningún
+    // movimiento con costo, de cualquier motivo (ingreso o `COSTO` tardío) y
+    // en cualquier moneda. Costo 0 cuenta como cargado: por eso `not: null` y
+    // no una comparación con cero. Un servicio nunca se bloquea, así que ni
+    // aparece. Compone con el resto (desactivados, búsqueda, rama) en vez de
+    // pisarlo.
+    ...(sinCosto
+      ? tipo === 'SERVICIO'
+        // Servicios + sin costo no tiene filas por definición; pisar `tipo`
+        // con PRODUCTO mostraría productos bajo la tab "Servicios".
+        ? { id: { in: [] } }
+        : { tipo: 'PRODUCTO' as const, movimientos: { none: { costoUnitario: { not: null } } } }
+      : {}),
   }
 }
 
@@ -195,12 +210,18 @@ export function FiltrosDeInventario({
   verInactivos,
   tipo,
   cat = null,
+  sinCosto = false,
+  puedeCostos = false,
   panelCategorias,
 }: {
   busqueda: string
   verInactivos: boolean
   tipo: TipoFiltro | null
   cat?: string | null
+  /** El filtro "Sin costo" está puesto. */
+  sinCosto?: boolean
+  /** El permiso `COSTOS`: sin él no se dibuja el chip. */
+  puedeCostos?: boolean
   /** El botón de 36px + `Sheet` que abre el árbol de categorías en el
    *  teléfono (`lg:hidden` ya resuelto por quien lo arma) — ver el docblock
    *  de esta función. */
@@ -214,6 +235,7 @@ export function FiltrosDeInventario({
             rama seleccionada la pierde, y el resultado sale de todo el
             catálogo cuando la persona creía estar buscando adentro del rubro. */}
         {cat && <input type="hidden" name="cat" value={cat} />}
+        {sinCosto && <input type="hidden" name="costo" value="sin" />}
         <div className="relative lg:flex-1">
           <Search
             aria-hidden="true"
@@ -276,7 +298,7 @@ export function FiltrosDeInventario({
           {OPCIONES_TIPO.map((o) => (
             <Link
               key={o.valor ?? VALOR_TODOS}
-              href={hrefListado({ busqueda, verInactivos, tipo: o.valor, cat })}
+              href={hrefListado({ busqueda, verInactivos, tipo: o.valor, cat, sinCosto })}
               className={
                 o.valor === tipo
                   ? 'flex-1 rounded-lg bg-card px-[13px] py-[7px] text-center text-[12px] font-semibold text-foreground shadow-sm lg:flex-none lg:text-left'
@@ -287,6 +309,25 @@ export function FiltrosDeInventario({
             </Link>
           ))}
         </div>
+        {/* El filtro "Sin costo", un chip junto al segmentado de Tipo: es otro
+            filtro del mismo listado, no una pantalla aparte. Sólo para quien
+            tiene `COSTOS` (el permiso que ya tapa el costo en todo el
+            sistema). Un link y no un botón: lleva a la URL con o sin
+            `costo=sin`, y conserva el resto de los filtros. */}
+        {puedeCostos && (
+          <Link
+            className={
+              sinCosto
+                ? 'flex shrink-0 items-center gap-[7px] rounded-full bg-accent px-[10px] py-[7px] text-[12px] font-semibold text-marca'
+                : 'flex shrink-0 items-center gap-[7px] rounded-full bg-muted px-[10px] py-[7px] text-[12px] font-medium text-muted-foreground'
+            }
+            href={hrefListado({ busqueda, verInactivos, tipo, cat, sinCosto: !sinCosto })}
+            aria-pressed={sinCosto}
+          >
+            Sin costo
+            {sinCosto && <X aria-hidden="true" className="size-3" />}
+          </Link>
+        )}
         {panelCategorias}
       </div>
     </div>
@@ -382,6 +423,7 @@ export function Listado({
   verInactivos,
   tipo,
   cat,
+  sinCosto = false,
   puedeCrear,
 }: {
   filas: FilaDeArticulo[]
@@ -393,6 +435,8 @@ export function Listado({
   verInactivos: boolean
   tipo: TipoFiltro | null
   cat: string | null
+  /** El filtro "Sin costo" está puesto: cambia el texto del vacío. */
+  sinCosto?: boolean
   /** El permiso `ARTICULOS_CREAR`: lo único que cambia acá es el texto del
    *  vacío — "Empezá por «Artículo nuevo»" sólo tiene sentido para quien
    *  puede apretar ese botón. */
@@ -415,8 +459,23 @@ export function Listado({
           {total > 0 ? (
             <>
               Esta página no tiene artículos.{' '}
-              <Link href={hrefListado({ busqueda, verInactivos, tipo, cat, pagina: 1 })} className="underline">
+              <Link href={hrefListado({ busqueda, verInactivos, tipo, cat, sinCosto, pagina: 1 })} className="underline">
                 Volver a la primera
+              </Link>
+              .
+            </>
+          ) : sinCosto ? (
+            /* Con el filtro "Sin costo" el vacío es una buena noticia, no un
+               error, y necesita su propia salida: sin el link, un dueño que
+               ya cargó todo se queda en una pantalla vacía. Va antes que el
+               de la rama y el de la búsqueda porque es lo que más explica
+               por qué no hay filas. */
+            <>
+              {busqueda
+                ? `No hay productos sin costo que coincidan con "${busqueda}".`
+                : 'No hay productos sin costo.'}{' '}
+              <Link href={hrefListado({ busqueda, verInactivos, tipo, cat })} className="underline">
+                Ver todos los artículos
               </Link>
               .
             </>
@@ -432,7 +491,7 @@ export function Listado({
                 ? `No hay artículos que coincidan con "${busqueda}" en esta categoría.`
                 : 'Esta categoría todavía no tiene artículos.'}{' '}
               <Link
-                href={hrefListado({ busqueda, verInactivos, tipo, cat: null })}
+                href={hrefListado({ busqueda, verInactivos, tipo, cat: null, sinCosto })}
                 className="underline"
               >
                 Buscar en todo el inventario
@@ -672,7 +731,7 @@ export function Listado({
                       size="icon-sm"
                       className={`${estilos.archivo} size-[30px] rounded-lg text-[13px] font-semibold text-foreground-soft`}
                     >
-                      <Link href={hrefListado({ busqueda, verInactivos, tipo, cat, pagina: n, conservarPagina: true })}>{n}</Link>
+                      <Link href={hrefListado({ busqueda, verInactivos, tipo, cat, sinCosto, pagina: n, conservarPagina: true })}>{n}</Link>
                     </Button>
                   ),
                 )}
@@ -689,7 +748,7 @@ export default async function Inventario({
   searchParams,
 }: {
   searchParams: Promise<{
-    q?: string; p?: string; inactivos?: string; tipo?: string; cat?: string
+    q?: string; p?: string; inactivos?: string; tipo?: string; cat?: string; costo?: string
   }>
 }) {
   const sesion = await exigirSesion()
@@ -697,7 +756,8 @@ export default async function Inventario({
   // permisos distintos, así que un empleado puede tener uno sin el otro.
   const puedeCrear = await puedeConSesion(sesion, 'ARTICULOS_CREAR')
   const puedeCategorias = await puedeConSesion(sesion, 'CATEGORIAS')
-  const { q = '', p = '1', inactivos, tipo: tipoQuery, cat: catQuery } = await searchParams
+  const puedeCostos = await puedeConSesion(sesion, 'COSTOS')
+  const { q = '', p = '1', inactivos, tipo: tipoQuery, cat: catQuery, costo: costoQuery } = await searchParams
 
   const busqueda = q.trim()
   // Truncado y con techo, no sólo `Math.max`: `?p=2.3` daría un `skip` con
@@ -708,6 +768,9 @@ export default async function Inventario({
   const pagina = Math.min(Math.max(1, Math.trunc(Number(p)) || 1), PAGINA_MAXIMA)
   const verInactivos = inactivos === '1'
   const tipo = tipoDeQuery(tipoQuery)
+  // Sin `COSTOS` el param se IGNORA, no sólo se oculta el chip: si no, escribir
+  // `?costo=sin` a mano serviría para listar qué productos no tienen costo.
+  const sinCosto = puedeCostos && costoDeQuery(costoQuery)
 
   const prisma = prismaParaTenant(sesion.tenant.id)
 
@@ -729,7 +792,7 @@ export default async function Inventario({
   // lo es.
   const nombreRama = nombreDeRama(arbol, cat)
 
-  const donde = construirDonde({ busqueda, verInactivos, tipo, categoria: rama })
+  const donde = construirDonde({ busqueda, verInactivos, tipo, categoria: rama, sinCosto })
 
   const [articulos, total, negativos, cotizacion] = await Promise.all([
     prisma.articulo.findMany({
@@ -818,6 +881,8 @@ export default async function Inventario({
           verInactivos={verInactivos}
           tipo={tipo}
           cat={cat}
+          sinCosto={sinCosto}
+          puedeCostos={puedeCostos}
           panelCategorias={
             // El botón de 36px (nodo `TK1ZV`) que abre el árbol en un
             // `Sheet` — sólo en el teléfono. `PanelDeCategorias` es el
@@ -865,7 +930,7 @@ export default async function Inventario({
                   sinCategoria={sinCategoria}
                   activa={cat}
                   puedeAdministrar={puedeCategorias}
-                  filtros={{ busqueda, verInactivos, tipo }}
+                  filtros={{ busqueda, verInactivos, tipo, sinCosto }}
                 />
               </SheetContent>
             </Sheet>
@@ -880,7 +945,7 @@ export default async function Inventario({
         {cat && nombreRama && (
           <div className="flex items-center gap-2 lg:hidden">
             <Link
-              href={hrefListado({ busqueda, verInactivos, tipo, cat: null })}
+              href={hrefListado({ busqueda, verInactivos, tipo, cat: null, sinCosto })}
               aria-label={`Quitar el filtro ${nombreRama}`}
               className="flex items-center gap-[7px] rounded-full bg-accent px-[10px] py-[5px]"
             >
@@ -908,7 +973,7 @@ export default async function Inventario({
               sinCategoria={sinCategoria}
               activa={cat}
               puedeAdministrar={puedeCategorias}
-              filtros={{ busqueda, verInactivos, tipo }}
+              filtros={{ busqueda, verInactivos, tipo, sinCosto }}
             />
           </div>
 
@@ -945,6 +1010,7 @@ export default async function Inventario({
           verInactivos={verInactivos}
           tipo={tipo}
           cat={cat}
+          sinCosto={sinCosto}
           puedeCrear={puedeCrear}
         />
         </div>

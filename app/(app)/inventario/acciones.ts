@@ -19,12 +19,12 @@ import {
   moverCategoria,
   borrarCategoria,
 } from '@/lib/inventario/categorias'
-import { ingresarStock, corregirStock, darDeBajaUnidad } from '@/lib/inventario/stock'
+import { ingresarStock, corregirStock, cargarCosto, darDeBajaUnidad } from '@/lib/inventario/stock'
 import { prenderSerie, apagarSerie, identificarUnidad } from '@/lib/inventario/unidades'
 import { ErrorDeInventario } from '@/lib/inventario/errores'
 import { aDecimal, aDecimalOpcional, ErrorDeFormato } from '@/lib/formato/numeros'
 import { esUuid } from '@/lib/uuid'
-import { calcularSaldos, detalleDeMovimiento, textoDeMotivo } from './historial'
+import { calcularSaldos, detalleDeMovimiento, textoDeMotivo, CAMBIO_SIN_STOCK } from './historial'
 import { formatearCantidad, formatearFechaCorta, formatearHora } from '@/lib/formato/mostrar'
 import { filaCsv } from '@/lib/formato/csv'
 
@@ -399,6 +399,49 @@ export async function ingresarMercaderia(
   }
 }
 
+/**
+ * Cargar o corregir el costo SIN mover stock: la mercadería ya entró y el
+ * costo se conoce después (la factura llega tarde, o se cargó mal).
+ *
+ * **Detrás de `comoPuede('COSTOS')` entera**, a diferencia de
+ * `ingresarMercaderia`, que es de cualquiera con sesión y sólo descarta el
+ * costo sin el permiso: acá el costo ES la operación, así que sin el permiso
+ * no hay nada que hacer y no se escribe nada. Es también por lo que el
+ * rechazo es el mismo de las demás acciones con permiso (`forbidden()`).
+ *
+ * El campo vacío es un error y no un "no hagas nada": `aDecimalOpcional`
+ * devuelve null, y cargar "nada" no es una operación (`cargarCosto` pide el
+ * costo). La moneda se lee como en el ingreso (`monedaCostoDe`).
+ */
+export async function cargarCostoAccion(
+  _e: EstadoInventario,
+  datos: FormData,
+): Promise<EstadoInventario> {
+  try {
+    const articuloId = texto(datos, 'articuloId')
+    await comoPuede('COSTOS', (tenantId, usuarioId) => {
+      const costoUnitario = aDecimalOpcional(texto(datos, 'costoUnitario'), 'el costo')
+      if (!costoUnitario) {
+        throw new ErrorDeFormato('NUMERO_INVALIDO', 'Escribí el costo.')
+      }
+      return cargarCosto({
+        tenantId,
+        articuloId,
+        usuarioId,
+        costoUnitario,
+        monedaCosto: monedaCostoDe(datos),
+      })
+    })
+    revalidatePath('/inventario')
+    revalidatePath(`/inventario/${articuloId}`)
+    // El costo entra en la valuación del stock del dashboard.
+    revalidatePath('/dashboard')
+    return { error: null, aviso: 'Costo cargado.' }
+  } catch (e) {
+    return traducir(e)
+  }
+}
+
 export async function corregirPorConteo(
   _e: EstadoInventario,
   datos: FormData,
@@ -635,7 +678,10 @@ export async function exportarHistorialCsv(
       fechaCsv(m.creadoEn),
       textoDeMotivo(m.motivo),
       detalleDeMovimiento(m, conCostos),
-      (m.delta.greaterThan(0) ? '+' : '') + formatearCantidad(m.delta.toString()),
+      // Mismo texto de cambio que la tabla: el costo tardío no mueve stock.
+      m.motivo === 'COSTO'
+        ? CAMBIO_SIN_STOCK
+        : (m.delta.greaterThan(0) ? '+' : '') + formatearCantidad(m.delta.toString()),
       formatearCantidad(saldos[i].toString()),
       // La consulta ya trae `usuario` para armar "Detalle" en pantalla; acá
       // se usa también para la columna propia, en las cuatro filas —incluida

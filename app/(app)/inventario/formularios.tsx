@@ -12,6 +12,7 @@ import {
   reactivarArticuloAccion,
   ingresarMercaderia,
   corregirPorConteo,
+  cargarCostoAccion,
   exportarHistorialCsv,
   type EstadoInventario,
 } from './acciones'
@@ -956,6 +957,63 @@ export function MoverStock({
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+/**
+ * "Cargar costo" / "Corregir costo": el costo de la mercadería sin mover
+ * stock, para cuando la factura llega después del ingreso o se cargó mal.
+ * Vive junto al tile "Último costo" de la ficha (`[id]/page.tsx`), que es lo
+ * que cambia al guardar.
+ *
+ * El rótulo dice cuál de las dos cosas es: sin costo todavía es cargar, con
+ * uno es corregirlo — el mismo movimiento (`cargarCostoAccion`), pero la
+ * persona tiene que saber si está por pisar el número que ve en el tile. Sin
+ * `required`: el servidor rechaza el vacío con su propio mensaje.
+ *
+ * `monedaPropuesta` es la del último costo si hay, si no la del artículo
+ * (decide `[id]/page.tsx`); el selector sigue siendo libre, porque el costo es
+ * de la compra y no del artículo. El permiso COSTOS lo decide quien lo monta
+ * y lo vuelve a exigir el servidor.
+ */
+export function CargarCosto({
+  articuloId,
+  costoActual,
+  monedaPropuesta,
+}: {
+  articuloId: string
+  costoActual: string | null
+  monedaPropuesta: 'ARS' | 'USD'
+}) {
+  const [estado, accion, pendiente] = useActionState(cargarCostoAccion, INICIAL)
+  const corrige = costoActual !== null
+  return (
+    <form action={accion} className="flex flex-col gap-2 rounded-2xl border bg-card p-[14px]">
+      <input type="hidden" name="articuloId" value={articuloId} />
+      <Label htmlFor="cc-costo">{corrige ? 'Costo correcto' : 'Costo unitario'}</Label>
+      {/* `key` por lo mismo que en `MoverStock`: el selector lee su moneda
+          inicial una sola vez, y si la propuesta cambia con la ficha ya
+          montada tiene que reiniciarse. */}
+      <SelectorDeMoneda
+        key={monedaPropuesta}
+        id="cc-moneda-costo"
+        name="monedaCosto"
+        valorInicial={monedaPropuesta}
+        etiqueta="Moneda del costo"
+        avisarCambio={false}
+      >
+        <Input
+          id="cc-costo"
+          name="costoUnitario"
+          inputMode="decimal"
+          className="h-10 flex-1 rounded-l-none rounded-r-[9px]"
+        />
+      </SelectorDeMoneda>
+      <Resultado estado={estado} />
+      <Button type="submit" variant="secondary" disabled={pendiente}>
+        {pendiente ? 'Guardando…' : corrige ? 'Corregir costo' : 'Cargar costo'}
+      </Button>
+    </form>
   )
 }
 

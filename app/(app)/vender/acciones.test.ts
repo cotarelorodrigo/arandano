@@ -122,12 +122,30 @@ beforeAll(async () => {
   articuloSerieId = s.rows[0].id
   precioArticuloSerie = s.rows[0].precio
 
+  // Los tres con costo: desde el ciclo de cargar costo, un PRODUCTO sin ningún
+  // costo no se vende.
+  for (const id of [articuloId, articuloUsdId, articuloSerieId]) await conCosto(id)
+
   cookieEmpleado = await cookieDe(MAIL_EMPLEADO)
 })
 
 afterAll(async () => {
   await owner.end()
 })
+
+/**
+ * El movimiento de costo (motivo COSTO, delta 0) de un artículo dado de alta
+ * con SQL crudo, por el mismo `owner` y con la misma forma que el resto de los
+ * fixtures de este archivo.
+ */
+async function conCosto(id: string): Promise<void> {
+  await owner.query(
+    `INSERT INTO movimientos_stock
+       (id, tenant_id, articulo_id, delta, motivo, costo_unitario, moneda_costo, usuario_id, creado_en)
+     VALUES (gen_random_uuid(), $1, $2, 0, 'COSTO', 600.00, 'ARS', $3, now())`,
+    [estado.tenantId, id, duenioId],
+  )
+}
 
 /** Login real contra Better Auth; devuelve la cookie lista para que el mock
  *  de next/headers la sirva. Mismo extracto que test/auth.test.ts. */
@@ -392,6 +410,38 @@ describe('cobrar', () => {
     estado.cookie = cookieEmpleado
     const r = await cobrar(INICIAL, datosConUnidad(u.id, `segunda-caja-${crypto.randomUUID()}`))
     expect(r.error).toContain('se acaba de vender')
+  })
+
+  // Ciclo de cargar costo: el bloqueo vive en el motor, y `cobrar` tiene que
+  // mostrarlo como cartel —el que cobra tiene que saber qué artículo frena la
+  // venta— y no relanzarlo como 500.
+  it('un carrito con un producto sin costo vuelve como cartel y no cobra', async () => {
+    const sinCosto = await owner.query(
+      `INSERT INTO articulos (id, tenant_id, sku, nombre, tipo, precio, stock, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, 'Templado sin costo', 'PRODUCTO', 500.00, 10, now(), now())
+       RETURNING id`,
+      [estado.tenantId, `SINC-${crypto.randomUUID().slice(0, 8)}`],
+    )
+    const clave = `sin-costo-${crypto.randomUUID()}`
+    const datos = formulario({ clave })
+    datos.set('items', JSON.stringify([
+      { articuloId, cantidad: '1' },
+      { articuloId: sinCosto.rows[0].id, cantidad: '1' },
+    ]))
+    datos.set('pagos', JSON.stringify([
+      { medio: 'EFECTIVO', moneda: 'ARS', base: '1500', cotizacion: '1' },
+    ]))
+    estado.cookie = cookieEmpleado
+
+    const r = await cobrar(INICIAL, datos)
+
+    expect(r.venta).toBeNull()
+    expect(r.error).toContain('no tiene costo cargado')
+    expect(r.error).toContain('Templado sin costo')
+    const { rows } = await owner.query(
+      `SELECT count(*)::int AS n FROM ventas WHERE clave_idempotencia = $1`, [clave],
+    )
+    expect(rows[0].n).toBe(0)
   })
 
   // El caso que cubre el hueco de que `EntradaCrearVenta.detalle` sea opcional:

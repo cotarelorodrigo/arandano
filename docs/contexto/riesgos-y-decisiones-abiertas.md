@@ -27,6 +27,14 @@ quedan abiertas se siguen encareciendo con cada mes que pasa.
   cerró en el ciclo que construyó la pantalla que conoce ese número —el
   momento en que alguien tiene la factura del proveedor en la mano— y no
   después, que es lo que la volvía una puerta de una sola dirección.
+  **Ya no es una puerta de una sola dirección** (2026-11-30, ciclo del costo
+  tardío): `cargarCosto` agrega un movimiento de motivo `COSTO` y delta 0 que
+  completa o corrige el costo sin tocar el stock ni romper el append-only, y un
+  producto sin costo no se puede vender. **Sigue siendo un solo costo por
+  artículo, el último** (el más reciente con `costoUnitario`, sea `INGRESO` o
+  `COSTO`): cargarlo revalúa todo el stock, y el costo por tanda o promedio
+  ponderado es otro ciclo. Las ventas viejas que ya congelaron `NULL` siguen
+  fuera del margen.
   ~~**Nadie la lee todavía.**~~ **Cerrada** (2026-08-22, ciclo del rediseño de
   inventario). El tile "Último costo" de `/inventario/[id]` es su primer
   lector: busca el ingreso con costo cargado más reciente —no el ingreso más

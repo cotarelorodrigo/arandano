@@ -93,7 +93,7 @@ beforeAll(async () => {
     email: MAIL_EMPLEADO_CON_PERMISO, clave: CLAVE, rol: 'EMPLEADO',
   })
   await otorgar({ tenantId: estado.tenantId, usuarioId: encargado.id, permiso: 'COTIZACION' })
-  await administrar.crearEmpleado({
+  const duenia = await administrar.crearEmpleado({
     tenantId: estado.tenantId, origen, nombre: 'La dueña',
     email: MAIL_DUENO, clave: CLAVE, rol: 'DUENO',
   })
@@ -109,6 +109,14 @@ beforeAll(async () => {
     [estado.tenantId],
   )
   articuloUsdId = u.rows[0].id
+  // Con costo: desde el ciclo de cargar costo, un PRODUCTO sin ningún costo no
+  // se vende. Crudo como el alta, por el mismo `owner`.
+  await owner.query(
+    `INSERT INTO movimientos_stock
+       (id, tenant_id, articulo_id, delta, motivo, costo_unitario, moneda_costo, usuario_id, creado_en)
+     VALUES (gen_random_uuid(), $1, $2, 0, 'COSTO', 200.00, 'USD', $3, now())`,
+    [estado.tenantId, articuloUsdId, duenia.id],
+  )
 })
 
 afterAll(async () => {

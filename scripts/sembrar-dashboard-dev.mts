@@ -121,6 +121,8 @@ for (const [sku, cantidad, costo] of REPOSICION) {
     // un costo en pesos contra un precio en dólares no tiene margen. Desde el
     // ciclo del costo en dólares (2026-10-18) se le podría cargar uno en USD;
     // el seed no lo hace para no cambiar los números del dashboard de dev.
+    // Igual se puede vender: un producto sin ningún costo no se vende (ciclo
+    // de cargar costo), pero el catálogo ya le cargó uno al darlo de alta.
     costoUnitario: costo ? d(costo) : null,
     nota: 'Reposición para el seed del dashboard',
   })

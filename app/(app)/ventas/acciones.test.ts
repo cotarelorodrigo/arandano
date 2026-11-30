@@ -123,6 +123,7 @@ beforeAll(async () => {
     [estado.tenantId],
   )
   articuloId = a.rows[0].id
+  await conCosto(articuloId, empleado.id)
 
   // Un segundo tenant con una venta suya, para el caso de aislamiento. La venta
   // va por SQL crudo y no por `crearVenta`: no hace falta que tenga
@@ -168,6 +169,20 @@ afterAll(async () => {
   await owner.end()
 })
 
+/**
+ * El movimiento de costo (motivo COSTO, delta 0) de un artículo dado de alta
+ * con SQL crudo: desde el ciclo de cargar costo, un PRODUCTO sin ningún costo
+ * no se vende. Crudo como el alta del artículo, por el mismo `owner`.
+ */
+async function conCosto(articuloId: string, usuarioId: string): Promise<void> {
+  await owner.query(
+    `INSERT INTO movimientos_stock
+       (id, tenant_id, articulo_id, delta, motivo, costo_unitario, moneda_costo, usuario_id, creado_en)
+     VALUES (gen_random_uuid(), $1, $2, 0, 'COSTO', 600.00, 'ARS', $3, now())`,
+    [estado.tenantId, articuloId, usuarioId],
+  )
+}
+
 /** Login real contra Better Auth; devuelve la cookie lista para que el mock
  *  de next/headers la sirva. Mismo extracto que test/auth.test.ts. */
 async function cookieDe(email: string): Promise<string> {
@@ -197,6 +212,7 @@ async function unaVentaCobrada(): Promise<string> {
      RETURNING id`,
     [estado.tenantId, `DET-${crypto.randomUUID().slice(0, 8)}`],
   )
+  await conCosto(a.rows[0].id, duenioId)
   const v = await crearVenta({
     tenantId: estado.tenantId,
     usuarioId: duenioId,

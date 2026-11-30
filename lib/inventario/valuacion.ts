@@ -7,6 +7,7 @@ import { redondearDinero } from '@/lib/ventas/totales'
 // lib/tenant/prisma.ts para test/limite-cliente-servidor.test.ts y se llevaría
 // el bundle de cliente.
 import type { prismaParaTenant } from '@/lib/tenant/prisma'
+import { ultimosCostos } from './ultimo-costo'
 
 type Decimal = Prisma.Decimal
 
@@ -76,18 +77,13 @@ export type Valuacion = { total: Decimal; totalUsd: Decimal; sinCosto: number }
  * medios de /ventas y el gráfico de rotación de /inventario/[id]), y las dos
  * veces la salida fue agregar en JavaScript.
  *
- * El `distinct` es el mismo `DISTINCT ON` que ya usa `crearVenta`
- * (lib/ventas/crear.ts), con el mismo orden y el mismo desempate: `articuloId`
- * primero porque es la clave del distinct, después `creadoEn` descendente para
- * quedarse con el más reciente, y `id` (uuid(7), ordenable por tiempo) para
- * desempatar dos ingresos de la misma transacción, que comparten `creadoEn`
- * hasta el milisegundo.
- *
- * El filtro es `costoUnitario: { not: null }` y no "el ingreso más reciente":
- * un ingreso cargado sin costo no borra lo que se sabía del anterior. Y NO
- * filtra por moneda: el último costo es el ingreso más reciente con costo,
- * sea cual sea su moneda — un ingreso en dólares posterior a uno en pesos es
- * el costo que vale hoy, y el artículo entero pasa a sumar a `totalUsd`.
+ * El último costo de cada artículo sale de `ultimosCostos`
+ * (lib/inventario/ultimo-costo.ts), la misma consulta que usan `crearVenta` y
+ * la ficha; ahí está cómo elige la fila (y que su `distinct` no es un
+ * `DISTINCT ON`), el desempate y por qué no filtra por moneda ni por motivo:
+ * un costo tardío (`COSTO`) cuenta igual que un ingreso, y uno en dólares
+ * posterior a uno en pesos hace que el artículo entero pase a sumar a
+ * `totalUsd`.
  */
 export async function valuacionDelTenant(prisma: PrismaDeTenant): Promise<Valuacion> {
   const [articulos, costos] = await Promise.all([
@@ -99,21 +95,14 @@ export async function valuacionDelTenant(prisma: PrismaDeTenant): Promise<Valuac
       where: { tipo: 'PRODUCTO', desactivadoEn: null },
       select: { id: true, stock: true },
     }),
-    prisma.movimientoStock.findMany({
-      where: { motivo: 'INGRESO', costoUnitario: { not: null } },
-      orderBy: [{ articuloId: 'asc' }, { creadoEn: 'desc' }, { id: 'desc' }],
-      distinct: ['articuloId'],
-      select: { articuloId: true, costoUnitario: true, monedaCosto: true },
-    }),
+    ultimosCostos(prisma),
   ])
-
-  const costoPorArticulo = new Map(costos.map((m) => [m.articuloId, m]))
 
   let total = CERO
   let totalUsd = CERO
   let sinCosto = 0
   for (const a of articulos) {
-    const ultimo = costoPorArticulo.get(a.id)
+    const ultimo = costos.get(a.id)
     const parcial = costoTotalDeArticulo(a.stock, ultimo?.costoUnitario ?? null)
     if (parcial === null) {
       // Cuenta artículos, no movimientos, y sólo los que tienen mercadería
