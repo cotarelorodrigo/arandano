@@ -4,7 +4,11 @@
 
 ## Riesgos conocidos
 
-- `afip.js` es menos probado que su equivalente en Python. Testear a fondo temprano; mantenerlo aislado detrás de una interfaz propia para poder reemplazarlo sin tocar el resto de la app.
+- **`facturas`, la librería de ARCA, está antes de la 1.0** y su API cambia entre versiones menores. Mitigación: versión exacta en `package.json`, un único archivo que la importa (`lib/facturacion/arca.ts`, vigilado por `test/limite-de-facturas.test.ts`) y cada método verificado contra los tipos instalados, no contra la memoria (`AGENTS.md`).
+- **El certificado de ARCA de Arándano es un punto único de falla**: con él se emite por todos los locales. Si vence o se compromete, nadie factura. El de homologación vence el 2028-11-28; el de producción todavía no existe. Falta decidir cómo se vigila el vencimiento.
+- **El alta de facturación de cada local tiene un paso manual de Arándano**: aceptar la designación en el Administrador de Relaciones, con clave fiscal. No se puede automatizar. `npm run delegaciones` lista a los que esperan.
+- **"Verificada" no prueba que el punto de venta exista.** Medido en homologación (2026-11-30): ARCA contesta 0 como último comprobante tanto para un punto de venta nuevo como para uno inexistente. Un punto de venta mal cargado recién falla al emitir; el plan de emisión tiene que tratar ese rechazo con un mensaje que lo diga.
+- **Sigue abierto con qué CUIT opera Arándano en producción.** Si arranca con un CUIT personal y después pasa a una sociedad, cada local tiene que rehacer su delegación. Es del dueño y bloquea encender la facturación en producción, no el desarrollo.
 - Al no correr Redis, cualquier feature futura que lo necesite (rate limiting distribuido, cache compartido entre instancias) es una decisión consciente de sumar una pieza nueva, no un default.
 - El servidor único es punto único de falla. Aceptable mientras se valida el producto; pasar a alta disponibilidad quedará motivado por necesidad real, no por adelantado.
 - **El núcleo puede quedar con forma de servicio técnico.** Se implementa un solo módulo primero (órdenes de trabajo), así que existe el riesgo de que el núcleo absorba supuestos de ese rubro y después no aguante turnos ni gastronomía. Mitigación: los puntos de extensión se diseñan mirando los tres módulos desde el inicio, aunque dos todavía no se escriban. Cuando se implemente Turnos, cualquier cosa que obligue a modificar el núcleo es una señal de que la abstracción falló ahí.

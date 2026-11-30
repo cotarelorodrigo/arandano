@@ -766,6 +766,45 @@ curl -s -o /dev/null -w 'ssl_verify=%{ssl_verify_result}\n' \
 Un `ssl_verify=0` sin `-k` ni `--cacert` es lo único equivalente a lo que hace un
 navegador.
 
+## Facturación ARCA: el certificado y las delegaciones
+
+Arándano le habla a ARCA con **un solo certificado propio** y representa el CUIT
+de cada local (spec `docs/superpowers/specs/2026-11-29-facturacion-arca-design.md`).
+La identidad son cuatro variables: `ARCA_TAX_ID`, `ARCA_ENVIRONMENT`,
+`ARCA_CERTIFICATE_PEM` y `ARCA_PRIVATE_KEY_PEM`. Sin las cuatro, la facturación
+está apagada: el menú no muestra la pestaña y `/facturacion` lo dice.
+
+- **Dev**: viven en `/root/arandano/.env.dev` (ignorado por git), siempre con
+  `ARCA_ENVIRONMENT=test`. Los archivos `arca-test.key`, `.csr` y `.crt` de
+  `/root/arandano` son el origen de esos valores y también están ignorados.
+  Después de cambiar el `.env.dev` hay que recrear el contenedor para que los
+  lea.
+- **Stage y ensayo**: no tienen las variables, a propósito. Sus secretos van
+  inline en un compose versionado y una clave privada no puede ir ahí.
+- **Producción**: no tiene las variables todavía. Encenderla necesita un
+  certificado de producción, generado con el CUIT con el que Arándano vaya a
+  operar, y es un paso aparte de este ciclo.
+- `ARCA_ENVIRONMENT=production` fuera del stack `prod` hace que el módulo se
+  niegue a arrancar. No es un descuido a corregir relajando el chequeo.
+
+**Regenerar el certificado de homologación** (vence el 2028-11-28): desde
+`/root/arandano`, `npx facturas init --cuit <CUIT> --env test --no-paste`
+imprime los pasos de WSASS; con el `.crt` guardado, `npx facturas check` prueba
+cada capa y nombra la que falla. Después se vuelven a copiar los PEM al
+`.env.dev`.
+
+**Un certificado no puede tener dos tickets de acceso vigentes** para el mismo
+servicio. La app guarda el suyo en la tabla `arca_store`; cualquier otro proceso
+que pida uno con el mismo certificado (el CLI `npx facturas`, un script suelto)
+deja a la app sin poder autenticarse unos 10 minutos en homologación y 2 en
+producción. En producción no se corre nada contra ARCA por fuera de la app.
+
+**Las delegaciones.** El alta de cada local tiene una mitad que hace Arándano:
+`npm run delegaciones` (con `MIGRATE_DATABASE_URL` del stack) lista los locales
+que ya delegaron y esperan. Por cada uno, con clave fiscal: Administrador de
+Relaciones → aceptar la designación → autorizar el computador fiscal para
+Facturación Electrónica. Después el local toca "Verificar".
+
 ## Tenants y subdominios
 
 Desde el 2026-08-08 la aplicación resuelve el tenant del header `Host` contra

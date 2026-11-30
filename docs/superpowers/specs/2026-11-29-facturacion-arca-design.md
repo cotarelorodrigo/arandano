@@ -161,6 +161,12 @@ porque homologación suele no informarlos. Nunca emite. Estados:
 | Sin verificar | Datos cargados, la verificación no pasó o no se corrió | No |
 | Verificada | ARCA respondió representando a ese CUIT con ese punto de venta | Sí |
 
+**Lo que "Verificada" no prueba** (medido contra homologación el 2026-11-30):
+que el punto de venta exista. ARCA contesta 0 como último comprobante tanto
+para un punto de venta recién dado de alta como para uno inexistente, así que
+un punto de venta mal cargado recién falla al emitir. El plan de emisión tiene
+que tratar ese rechazo con un mensaje que lo diga y mande a corregirlo acá.
+
 **La delegación tiene un paso del lado de Arándano por cada local**
 (confirmado el 2026-11-30 leyendo el instructivo oficial *Delegación de
 Webservices ARCA con el Administrador de Relaciones*, sección 2.3
@@ -428,6 +434,12 @@ clave fiscal.
    seguir.
 2. ~~El trámite de delegación en producción~~ — resuelto el 2026-11-30:
    Arándano tiene que aceptar y asociar cada delegación (decisión 5).
+
+**Medido el 2026-11-30**, sólo lectura, con el certificado de prueba: pedir el
+último comprobante representando a un CUIT que NO autorizó devuelve un rechazo
+de autenticación (código 600 de ARCA), que es lo que la verificación lee como
+"falta delegar". La mitad positiva —representar a un CUIT ajeno que SÍ
+autorizó— sigue pendiente del punto 1.
 
 El resultado se anota en el plan, y si contradice lo que este spec
 asume, el spec se corrige antes de planear.
