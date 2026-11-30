@@ -814,11 +814,12 @@ Y del producto:
   de inventario, "una puerta de una sola dirección" que no se backfillea (ver
   *Decisiones abiertas del modelo de datos*), y esconderle el campo a quien
   recibe la mercadería en algún local donde el dueño no está a la mañana
-  significa que el "Último costo" del artículo no se actualiza ese día. La
+  significa que el "Último costo" del artículo no se actualiza ese día. ~~La
   salida —que el dueño complete el costo después, en un momento en que sí
   tiene el permiso— no se construyó en este ciclo; el disparador para
   construirla es concreto y no una fecha: que a un dueño le llegue a molestar
-  de verdad.
+  de verdad.~~ **Construida** (2026-11-30): el disparador se cumplió, ver el
+  ciclo *Cargar el costo después, y no vender sin costo*.
 
   **El disparador de los roles personalizados** —descartados por ahora, ver la
   entrada de *Opciones evaluadas y descartadas*, más arriba— no es una cantidad
@@ -3968,6 +3969,93 @@ Y del producto:
   (`app/sitio/movimiento.tsx`) devuelve `null` en el cliente y un `<div>` en el
   servidor (`useReducedMotion()` vale `null` del lado del servidor). React
   regenera el árbol y la página se ve bien, pero el error está.
+- ~~Poder cargar o corregir el costo de un producto ya ingresado, sin tocar el
+  stock, y no vender lo que no tiene costo.~~ **Hecho en la rama
+  `costo-2-bloqueo`, sin mergear ni deployar todavía** (2026-11-30). Sale de
+  un audio de un dueño de local (2026-11-29): *"¿podremos poner para que yo
+  pueda modificar el costo de algún producto que ya haya sido cargado? Hay
+  veces que cargamos productos sin el costo porque los chicos no lo tienen o no
+  han mandado el remito al proveedor, entonces lo tengo que cargar después y no
+  me deja si no bajo la cantidad de unidades que ingresaron: tengo que poner
+  que hay cero y cargarlas de vuelta"*. Es la segunda mitad del feedback del
+  2026-08-28 (*La deuda del costo* de
+  `docs/superpowers/specs/2026-08-28-categoria-en-la-ficha-design.md`), y el
+  disparador que este documento le había puesto al ciclo de permisos —"que a un
+  dueño le llegue a molestar de verdad"— se cumplió. Ver
+  `docs/superpowers/specs/2026-11-30-cargar-costo-design.md`. Lo marcado
+  *(dueño)* lo dijo él; lo marcado *(llamada propia)* lo decidió quien escribió
+  el spec y está para revisar.
+
+  **Las decisiones.** (1) *(dueño)* **Bloqueo duro**: un producto sin costo no
+  se vende, para todos los roles y sin excepción para el empleado en el
+  mostrador; costo aceptado y dicho: un producto nuevo ingresado por un
+  empleado sin `COSTOS` no se puede cobrar hasta que el dueño actúe. "Sin
+  costo" *(llamada propia)* es del **artículo**, no de la tanda: un `PRODUCTO`
+  sin ningún movimiento con `costoUnitario` no nulo. Los servicios no se
+  bloquean, el costo `0` cuenta como cargado (mercadería bonificada) y un costo
+  en dólares cuenta aunque la venta sea en pesos. (2) *(dueño eligió A)* El
+  costo tardío es un movimiento nuevo, motivo `COSTO`, delta 0. (3) *(dueño)*
+  Sigue habiendo **un solo costo por artículo, el último**: cargarlo revalúa
+  todo el stock, no sólo la última tanda, y las ventas ya cobradas no se
+  tocan. (4) *(dueño preguntó; ya existía)* El precio de venta no entra: se
+  edita desde la ficha con `ARTICULOS_EDITAR`. (5) *(llamada propia)* Quien
+  carga el costo necesita `COSTOS`, el mismo permiso que ya guarda ver y cargar
+  costos en el ingreso: no se creó uno nuevo.
+
+  **Los enfoques.** **A, elegido**: movimiento `COSTO` en el historial.
+  Conserva el append-only y el `REVOKE UPDATE, DELETE` de `setup-db-roles.sh`,
+  un solo mecanismo cubre completar, corregir y cargar costo sin stock, y deja
+  quién y cuándo. Cuesta un valor de enum y tocar los lectores del último
+  costo. **B, descartado**: editar la fila del ingreso. Es lo que el dueño
+  imagina y no toca lectores, pero rompe el append-only que justifica la tabla,
+  obliga a reabrir `UPDATE` en la base y pierde el quién y el cuándo. **C,
+  descartado**: costo como columna de `Articulo`. Coincide con el modelo mental
+  del dueño, pero deja dos fuentes de verdad (la columna y los ingresos, con
+  moneda) y es el ciclo más grande.
+
+  **Qué entró**, en ocho tareas. El valor de enum `COSTO` en `MotivoMovimiento`
+  (migración `20261130120000_motivo_costo`); `cargarCosto` en
+  `lib/inventario/stock.ts`; **`ultimosCostos`** en
+  `lib/inventario/ultimo-costo.ts`, el único lector de "último costo" —eran tres
+  consultas casi iguales (tile de la ficha, `valuacionDelTenant`, `crearVenta`)
+  y dos filtraban por `motivo: 'INGRESO'`; ahora el más reciente con costo gana
+  sea `INGRESO` o `COSTO`, la misma lección de las dos copias del selector de
+  categoría—; `cargarCostoAccion` y el formulario `CargarCosto` en la ficha,
+  con el historial y su CSV mostrando "—" en vez de un "+0"; el arreglo del bug
+  del alta, que perdía en silencio el costo de un producto creado con costo y
+  sin stock inicial (ahora lo guarda como un `COSTO`); el bloqueo en
+  `crearVenta` (`ErrorDeVenta` `ARTICULO_SIN_COSTO`, dentro de la transacción y
+  antes de escribir); el aviso en el buscador de `/vender`
+  (`ArticuloVendible.sinCosto`); y el filtro `?costo=sin` en `/inventario`,
+  al que linkea el pie del dashboard.
+
+  **Dos deploys, en este orden, y no es un detalle.** La migración viaja **sola
+  en un primer deploy** (un patch) y el código en el segundo (el minor): si el
+  valor de enum y el código salieran juntos y hubiera un rollback con filas
+  `COSTO` ya escritas, la imagen anterior no sabría leerlas. El commit
+  `1c392f8` de esta rama es ese primer deploy. Es el mismo expand/contract de
+  *Entorno de trabajo y deploy*.
+
+  **Antes del segundo deploy hay que correr el conteo.** Sin feature flags el
+  bloqueo llega a todos los locales a la vez, y un producto que hoy se vende
+  mañana no. `scripts/contar-sin-costo.sql` (un `SELECT` de sólo lectura, con
+  el comando en su encabezado) devuelve por local cuántos productos activos no
+  tienen costo y cuántos de esos tienen stock. **Lo corre el dueño, a mano,
+  contra producción**, y decide con ese número: avisar a cada local, o cargar
+  los costos antes de deployar. Y revisar que los datos demo y
+  `sembrar-catalogo-dev.mts` dejen todo producto con costo, para que un tenant
+  nuevo venda desde el primer minuto.
+
+  **Quedó afuera**: el costo por tanda o el promedio ponderado; completar el
+  costo de las ventas viejas que ya congelaron `NULL`; congelar en la venta un
+  costo en dólares (es el ciclo pendiente del costo en USD); y las órdenes de
+  trabajo, que llevan su propio `costo` y no pasan por `crearVenta`.
+
+  **Queda pendiente la verificación manual**, por lo mismo que la dejaron
+  pendiente los ciclos anteriores: `arandano-dev` bind-montea `/root/arandano`
+  y no el worktree, así que mirarlo a ojo va después del merge. Después del
+  deploy, en el canario: ingresar un producto sin costo, ver el bloqueo en
+  `/vender`, cargar el costo desde la ficha y vender.
 - Definir el formato de los presets de rubro y escribir los dos primeros (servicio técnico y retail).
 - Armar `docker-compose.yml` (Next.js, Postgres, Caddy).
 - ~~Implementar el middleware de resolución de tenant por subdominio.~~

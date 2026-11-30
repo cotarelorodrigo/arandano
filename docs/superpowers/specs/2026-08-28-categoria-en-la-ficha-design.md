@@ -241,6 +241,9 @@ La entrada 7 se actualiza a "resuelta en código, la maqueta queda atrás" y
 
 ## La deuda del costo
 
+> **Resuelta** en el ciclo del 2026-11-30:
+> `docs/superpowers/specs/2026-11-30-cargar-costo-design.md`.
+
 La segunda mitad del feedback —*"tampoco puede agregarle o modificar el costo de
 un producto ya agregado"*— es **cierta**, y queda para su propio ciclo. Lo
 investigado, para no redescubrirlo:

@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Client } from 'pg'
 import { Prisma } from '@/generated/prisma/client'
 import { urlOwner, urlApp } from './postgres-efimero'
-import { crearTenant } from './datos'
+import { crearTenant, crearUsuario } from './datos'
 import { ErrorDeInventario } from '@/lib/inventario/errores'
 
 // Import DINÁMICO de todo lo que arrastre lib/db.ts: ese módulo construye su
@@ -1737,5 +1739,70 @@ describe('resumenDeBorrado', () => {
 
     const r = await resumenDeBorrado(tenantId, a.id)
     expect(r.ventas).toBe(1)
+  })
+})
+
+// La consulta que el dueño corre a mano contra producción ANTES del deploy del
+// bloqueo: cuántos productos por local van a quedar sin poder venderse. Se
+// prueba contra la base efímera como owner (que ve todos los tenants, igual
+// que quien la corre en prod), con dos tenants propios para no depender de los
+// del resto del archivo.
+describe('scripts/contar-sin-costo.sql', () => {
+  const sql = () => readFileSync(join(process.cwd(), 'scripts/contar-sin-costo.sql'), 'utf8')
+
+  async function articulo(
+    tenant: string, nombre: string, tipo: 'PRODUCTO' | 'SERVICIO', stock: string, baja = false,
+  ): Promise<string> {
+    const { rows } = await owner.query(
+      `INSERT INTO articulos
+         (id, tenant_id, sku, nombre, tipo, precio, stock, desactivado_en, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 1000.00, $5, ${baja ? 'now()' : 'NULL'}, now(), now())
+       RETURNING id`,
+      [tenant, `SKU-${crypto.randomUUID()}`, nombre, tipo, stock],
+    )
+    return rows[0].id
+  }
+
+  it('cuenta por tenant los productos activos sin costo, y cuántos tienen stock', async () => {
+    const sufijo = Date.now()
+    const conSinCosto = await crearTenant(owner, `conteo-a-${sufijo}`)
+    const sinSinCosto = await crearTenant(owner, `conteo-b-${sufijo}`)
+    const usuarioA = await crearUsuario(owner, conSinCosto, `a-${sufijo}@conteo.test`)
+    const usuarioB = await crearUsuario(owner, sinSinCosto, `b-${sufijo}@conteo.test`)
+
+    // Tenant A: dos sin costo (uno con stock, uno sin), uno con costo, un
+    // servicio y un producto sin costo dado de baja: sólo los dos primeros cuentan.
+    await articulo(conSinCosto, 'Sin costo con stock', 'PRODUCTO', '3')
+    await articulo(conSinCosto, 'Sin costo sin stock', 'PRODUCTO', '0')
+    const conCosto = await articulo(conSinCosto, 'Con costo', 'PRODUCTO', '2')
+    await articulo(conSinCosto, 'Un servicio', 'SERVICIO', '0')
+    await articulo(conSinCosto, 'De baja', 'PRODUCTO', '4', true)
+    await owner.query(
+      `INSERT INTO movimientos_stock
+         (id, tenant_id, articulo_id, delta, motivo, costo_unitario, moneda_costo, usuario_id)
+       VALUES (gen_random_uuid(), $1, $2, 2, 'INGRESO', 0, 'ARS', $3)`,
+      [conSinCosto, conCosto, usuarioA],
+    )
+    // Tenant B: todo con costo, o servicio.
+    const b = await articulo(sinSinCosto, 'Con costo en dólares', 'PRODUCTO', '1')
+    await owner.query(
+      `INSERT INTO movimientos_stock
+         (id, tenant_id, articulo_id, delta, motivo, costo_unitario, moneda_costo, usuario_id)
+       VALUES (gen_random_uuid(), $1, $2, 0, 'COSTO', 10, 'USD', $3)`,
+      [sinSinCosto, b, usuarioB],
+    )
+
+    const { rows } = await owner.query(sql())
+    const a = rows.find((r) => r.subdominio === `conteo-a-${sufijo}`)
+    expect(a).toBeDefined()
+    expect(Number(a.sin_costo)).toBe(2)
+    expect(Number(a.con_stock)).toBe(1)
+    expect(rows.find((r) => r.subdominio === `conteo-b-${sufijo}`)).toBeUndefined()
+  })
+
+  it('es de sólo lectura: un SELECT, sin SET ni escrituras', () => {
+    const sinComentarios = sql().replace(/--.*$/gm, '')
+    expect(sinComentarios).toMatch(/^\s*SELECT\b/i)
+    expect(sinComentarios).not.toMatch(/\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|SET)\b/i)
   })
 })
