@@ -2846,16 +2846,21 @@ describe('la fila del buscador: productos sin costo', () => {
     return renderToStaticMarkup(<FilaDeResultado a={a} onAgregar={() => {}} />)
   }
 
-  it('una fila con sinCosto: true dice "sin costo" y su botón está disabled', async () => {
+  // `aria-disabled` y no `disabled`: un `disabled` se traga el toque y el aviso
+  // con el link a la ficha no salía nunca con el mouse ni con el dedo. Que el
+  // toque no lo sume al carrito lo prueba punto-de-venta-sin-costo.test.tsx.
+  it('una fila con sinCosto: true dice "sin costo" y es aria-disabled, no disabled', async () => {
     const html = await renderFila({ ...articulo, sinCosto: true })
     expect(html).toContain('sin costo · no se puede vender')
-    expect(html).toMatch(/<button[^>]*\sdisabled=""/)
+    expect(html).toMatch(/<button[^>]*\saria-disabled="true"/)
+    expect(html).not.toMatch(/<button[^>]*\sdisabled=/)
   })
 
   it('una fila con sinCosto: false se comporta como siempre', async () => {
     const html = await renderFila(articulo)
     expect(html).not.toContain('sin costo')
     expect(html).not.toMatch(/<button[^>]*\sdisabled=/)
+    expect(html).not.toMatch(/<button[^>]*\saria-disabled=/)
     expect(html).toContain('Funda iPhone')
     expect(html).toContain('FUN-1')
   })

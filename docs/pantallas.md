@@ -356,10 +356,15 @@ el prefill del último pago; ver *Decisiones*.
   la enfoca desde cualquier lado). El buscador habilita el lector de código de
   barras sin código propio: el lector tipea y manda Enter.
 - **Un producto sin costo no se vende** (ciclo del costo tardío, 2026-11-30):
-  en el buscador aparece marcado "sin costo · no se puede vender", con el botón
-  deshabilitado, y escanearlo no lo suma al carrito: avisa por toast "*X* no
-  tiene costo cargado y no se puede vender". Quien tiene `COSTOS` ve en el
-  aviso el link a la ficha, donde se carga; los demás sólo ven el aviso. Es
+  en el buscador aparece marcado "sin costo · no se puede vender", con la fila
+  apagada, y ni tocar la fila ni escanearlo lo suman al carrito: las dos cosas
+  avisan por toast "*X* no tiene costo cargado y no se puede vender". La fila
+  se ve deshabilitada pero es `aria-disabled`, no `disabled`, justamente para
+  que el toque o el click lleguen al aviso: con `disabled` sólo el Enter lo
+  mostraba, y en el teléfono la fila quedaba muerta. Quien tiene `COSTOS` ve en
+  el aviso el link "Cargar el costo" a la ficha (`/inventario/<id>`, en otra
+  pestaña para no perder el carrito), donde se carga; los demás sólo ven el
+  aviso, sin link. Es
   para todos los roles, sin excepción, y el servidor lo vuelve a exigir:
   `crearVenta` rechaza el carrito con `ARTICULO_SIN_COSTO` antes de escribir
   nada. Los servicios no se bloquean, y un costo `0` o en dólares cuenta como

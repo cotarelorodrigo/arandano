@@ -806,10 +806,10 @@ model MovimientoStock {
   //
   // Nullable: sólo el ingreso de mercadería, el stock inicial del alta y la
   // carga de costo sin stock (motivo COSTO, delta 0) la escriben; en los
-  // ingresos es opcional, en COSTO es la razón de ser de la fila. Queda null en las ventas, en las
-  // anulaciones y en las correcciones por conteo. La leen el tile "Último
-  // costo" de la ficha, la valuación del stock y `crearVenta`, que congela el
-  // último costo en el ítem.
+  // ingresos es opcional, en COSTO es la razón de ser de la fila. Queda null
+  // en las ventas, en las anulaciones y en las correcciones por conteo. La
+  // leen el tile "Último costo" de la ficha, la valuación del stock y
+  // `crearVenta`, que congela el último costo en el ítem.
   //
   // En la moneda de `monedaCosto`, NO siempre en pesos (ciclo del costo en
   // dólares, 2026-10-18).

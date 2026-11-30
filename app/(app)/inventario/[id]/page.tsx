@@ -504,7 +504,7 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
             pie={actualizadoHace(articulo.actualizadoEn)}
           />
           {/* Sin el permiso COSTOS, el tile no se renderea — no se pone en
-              '—': ese guión afirma que ningún ingreso cargó el costo, que es
+              '—': ese guión afirma que nadie cargó el costo, que es
               una afirmación distinta y falsa cuando lo que pasa es que a esta
               persona no se le muestra.
 
@@ -532,7 +532,7 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
                       (monedaDelCosto !== articulo.moneda
                         ? textoDeCruceDeMonedas(monedaDelCosto)
                         : 'el precio no permite calcular el margen'))
-                  : 'ningún ingreso cargó el costo todavía'
+                  : 'nadie cargó el costo todavía'
               }
             />
           )}

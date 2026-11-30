@@ -971,9 +971,12 @@ function hayOverlayDeRadixAbierto(): boolean {
 /**
  * El aviso de un artículo sin costo, con el link a su ficha sólo si quien vende
  * puede cargar costos. El permiso `COSTOS` lo resuelve el servidor (page.tsx):
- * el cliente no lo infiere. Sin el permiso no podría cargarlo
- * al llegar, así que el link sería una puerta que no abre y el aviso se queda
- * en texto.
+ * el cliente no lo infiere. Quien no tiene el permiso llegaría a la ficha y no
+ * encontraría el formulario para cargar el costo, así que el link sería una
+ * puerta que no abre y el aviso se queda en texto.
+ *
+ * Sale tanto al escanear (Enter) como al tocar la fila del desplegable: las dos
+ * llegan a `agregar()`.
  *
  * El link abre en otra pestaña: navegar en la misma desmontaría esta pantalla
  * con el carrito de la venta en curso adentro.
@@ -998,7 +1001,8 @@ function AvisoSinCosto({ a, puedeCargarCosto }: { a: ArticuloVendible; puedeCarg
  * Una fila del desplegable del buscador. Un producto sin costo se muestra, pero
  * apagado y con el motivo a la vista: `crearVenta` lo rechaza (ARTICULO_SIN_COSTO)
  * y es mejor enterarse acá que en la caja, con el cliente esperando. Se rotula
- * para todos —el rótulo no revela ningún monto—. Exportada para que un test la
+ * para todos —el rótulo no revela ningún monto—. Tocarla no la agrega: llama a
+ * `agregar()`, que rechaza y avisa (ver el `aria-disabled` de abajo). Exportada para que un test la
  * renderice sola: abrir el desplegable de verdad pide el debounce y una
  * respuesta del server action.
  */
@@ -1013,8 +1017,16 @@ export function FilaDeResultado({
     <button
       type="button"
       onClick={() => onAgregar(a)}
-      disabled={a.sinCosto}
-      className="flex w-full items-center justify-between px-3 py-2 text-left text-sm enabled:hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+      // `aria-disabled` y NO `disabled`: un botón `disabled` se traga el
+      // click, así que el toque nunca llegaba a `agregar()` —que es la que
+      // rechaza y muestra el aviso, con el link a la ficha para quien tiene
+      // COSTOS—. Con `disabled`, el dueño en el teléfono veía una fila muerta
+      // y el link sólo aparecía con Enter. Se ve apagada igual y un lector de
+      // pantalla la anuncia deshabilitada; que nunca entre al carrito lo
+      // garantiza `agregar()`, no este atributo. `|| undefined` para que una
+      // fila vendible no lleve `aria-disabled="false"` de más.
+      aria-disabled={a.sinCosto || undefined}
+      className="flex w-full items-center justify-between px-3 py-2 text-left text-sm not-aria-disabled:hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
     >
       <span>
         {a.nombre} <span className="text-muted-foreground">· {a.sku}</span>
@@ -1532,9 +1544,10 @@ export function PuntoDeVenta({
 
   function agregar(a: ArticuloVendible) {
     // Un producto sin costo no entra al carrito: `crearVenta` lo rechazaría al
-    // cobrar. Va ACÁ y no sólo en el `disabled` del botón porque el escaneo
-    // (Enter en el buscador) también llega a esta función sin pasar por la
-    // fila. No limpia el buscador: lo escrito sigue a la vista junto al aviso.
+    // cobrar. Va ACÁ porque es el único lugar por donde pasan los dos caminos:
+    // tocar la fila (que es `aria-disabled`, no `disabled`, justamente para
+    // que el toque llegue hasta acá y muestre el aviso) y el escaneo (Enter en
+    // el buscador), que ni pasa por la fila. No limpia el buscador: lo escrito sigue a la vista junto al aviso.
     if (a.sinCosto) {
       toast.warning(<AvisoSinCosto a={a} puedeCargarCosto={puedeCargarCosto} />, {
         // Mismo id por artículo: re-escanear el mismo código actualiza el

@@ -191,16 +191,11 @@ describe('los tiles de la ficha (Task 4 del rediseño)', () => {
     expect(FUENTE).toMatch(/esProducto && puedeCostos && \(\s*<Tile\s*\n\s*rotulo="ÚLTIMO COSTO"/)
   })
 
-  // El último costo sale del movimiento más reciente CON costo cargado, no
-  // del ingreso más reciente a secas (que puede no tenerlo, CLAUDE.md).
-  //
-  // I1 de la review: `orderBy: { creadoEn: 'desc' }` sin más contexto también
-  // aparece en la consulta de "movimientos" de más abajo, así que esa sola
-  // aserción quedaba satisfecha por CUALQUIERA de las dos consultas — una
-  // mutación que cambiara el orden de ÉSTA a 'asc' (el tile mostraría el
-  // costo más VIEJO) seguía en verde. La aserción ahora ata el `orderBy` al
-  // mismo bloque `findFirst` que trae `costoUnitario: { not: null } }`, así
-  // que sólo esa consulta puede satisfacerla.
+  // El último costo sale del movimiento más reciente CON costo cargado —un
+  // ingreso o un `COSTO` tardío—, no del ingreso más reciente a secas (que
+  // puede no tenerlo). Desde el ciclo de cargar costo (2026-11-30) la ficha no
+  // tiene consulta propia: usa `ultimosCostos`, la misma que la valuación y la
+  // venta, y el orden se fija contra lib/inventario/ultimo-costo.ts.
   it('la consulta de "Último costo" es la compartida, acotada a este artículo', () => {
     // El filtro por costo no nulo y el orden por fecha descendente ya no viven
     // acá sino en lib/inventario/ultimo-costo.ts (una sola consulta para la

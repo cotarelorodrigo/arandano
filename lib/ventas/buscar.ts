@@ -1,7 +1,7 @@
 // lib/ventas/buscar.ts
 import { Prisma } from '@/generated/prisma/client'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
-import { ultimosCostos } from '@/lib/inventario/ultimo-costo'
+import { articulosConCosto } from '@/lib/inventario/tiene-costo'
 
 /**
  * Un artículo tal como lo necesita el punto de venta.
@@ -200,7 +200,7 @@ export async function buscarArticulosVendibles(
       tipo: string
       llevaSerie: boolean
     },
-    costos: Awaited<ReturnType<typeof ultimosCostos>>,
+    conCosto: Set<string>,
   ): ArticuloVendible {
     return {
       id: a.id,
@@ -211,9 +211,9 @@ export async function buscarArticulosVendibles(
       stock: a.stock.toString(),
       esProducto: a.tipo === 'PRODUCTO',
       llevaSerie: a.llevaSerie,
-      // Ausente del Map = ningún movimiento con costo. Sólo un PRODUCTO se
+      // Ausente del Set = ningún movimiento con costo. Sólo un PRODUCTO se
       // bloquea: un servicio se vende siempre.
-      sinCosto: a.tipo === 'PRODUCTO' && !costos.has(a.id),
+      sinCosto: a.tipo === 'PRODUCTO' && !conCosto.has(a.id),
     }
   }
 
@@ -272,9 +272,8 @@ export async function buscarArticulosVendibles(
       select: { id: true, imei: true, articulo: { select: SELECT } },
     })
     if (unidad) {
-      // Una sola consulta de costos por búsqueda, no una por artículo.
-      const costos = await ultimosCostos(prisma, [unidad.articulo.id])
-      return [{ ...aVendible(unidad.articulo, costos), unidad: { id: unidad.id, imei: unidad.imei } }]
+      const conCosto = await articulosConCosto(prisma, [unidad.articulo.id])
+      return [{ ...aVendible(unidad.articulo, conCosto), unidad: { id: unidad.id, imei: unidad.imei } }]
     }
 
     articulos = await prisma.articulo.findMany({
@@ -291,6 +290,10 @@ export async function buscarArticulosVendibles(
     })
   }
 
-  const costos = await ultimosCostos(prisma, articulos.map((a) => a.id))
-  return articulos.map((a) => aVendible(a, costos))
+  // Una sola consulta por búsqueda, no una por artículo. Pregunta SI hay
+  // costo, nunca cuánto: esta función es también la superficie de datos del
+  // bot (lib/bot/catalogo.ts), y por eso no usa `ultimosCostos`, que trae el
+  // monto. Ver lib/inventario/tiene-costo.ts.
+  const conCosto = await articulosConCosto(prisma, articulos.map((a) => a.id))
+  return articulos.map((a) => aVendible(a, conCosto))
 }

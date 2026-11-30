@@ -79,10 +79,11 @@ export type Valuacion = { total: Decimal; totalUsd: Decimal; sinCosto: number }
  *
  * El último costo de cada artículo sale de `ultimosCostos`
  * (lib/inventario/ultimo-costo.ts), la misma consulta que usan `crearVenta` y
- * la ficha; ahí está el porqué del `DISTINCT ON`, del desempate y de que no
- * filtre por moneda ni por motivo: un costo tardío (`COSTO`) cuenta igual que
- * un ingreso, y uno en dólares posterior a uno en pesos hace que el artículo
- * entero pase a sumar a `totalUsd`.
+ * la ficha; ahí está cómo elige la fila (y que su `distinct` no es un
+ * `DISTINCT ON`), el desempate y por qué no filtra por moneda ni por motivo:
+ * un costo tardío (`COSTO`) cuenta igual que un ingreso, y uno en dólares
+ * posterior a uno en pesos hace que el artículo entero pase a sumar a
+ * `totalUsd`.
  */
 export async function valuacionDelTenant(prisma: PrismaDeTenant): Promise<Valuacion> {
   const [articulos, costos] = await Promise.all([
@@ -97,13 +98,11 @@ export async function valuacionDelTenant(prisma: PrismaDeTenant): Promise<Valuac
     ultimosCostos(prisma),
   ])
 
-  const costoPorArticulo = costos
-
   let total = CERO
   let totalUsd = CERO
   let sinCosto = 0
   for (const a of articulos) {
-    const ultimo = costoPorArticulo.get(a.id)
+    const ultimo = costos.get(a.id)
     const parcial = costoTotalDeArticulo(a.stock, ultimo?.costoUnitario ?? null)
     if (parcial === null) {
       // Cuenta artículos, no movimientos, y sólo los que tienen mercadería

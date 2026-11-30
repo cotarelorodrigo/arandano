@@ -491,7 +491,7 @@ export function Listado({
                 ? `No hay artículos que coincidan con "${busqueda}" en esta categoría.`
                 : 'Esta categoría todavía no tiene artículos.'}{' '}
               <Link
-                href={hrefListado({ busqueda, verInactivos, tipo, cat: null })}
+                href={hrefListado({ busqueda, verInactivos, tipo, cat: null, sinCosto })}
                 className="underline"
               >
                 Buscar en todo el inventario

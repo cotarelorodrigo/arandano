@@ -3156,18 +3156,18 @@ describe('no se vende sin costo', () => {
   })
 
   it('un carrito con un producto con costo y otro sin rechaza todo, nombrando al que no tiene', async () => {
-    const conCosto = await crearArticulo({
+    const auricular = await crearArticulo({
       tenantId, usuarioId, nombre: 'Auricular con costo', tipo: 'PRODUCTO',
       precio: d('10000'), stockInicial: d('3'), costoUnitario: d('5000'),
     })
     const sinCosto = await productoSinCosto('Cargador sin costo')
     const prisma = prismaParaTenant(tenantId)
-    const ventasAntes = await prisma.ventaItem.count({ where: { articuloId: conCosto.id } })
+    const ventasAntes = await prisma.ventaItem.count({ where: { articuloId: auricular.id } })
 
     const error = await crearVenta({
       tenantId, usuarioId,
       items: [
-        { articuloId: conCosto.id, cantidad: d('1') },
+        { articuloId: auricular.id, cantidad: d('1') },
         { articuloId: sinCosto, cantidad: d('1') },
       ],
       pagos: pagoArs('20000'),
@@ -3176,8 +3176,8 @@ describe('no se vende sin costo', () => {
     expect((error as Error).message).toContain('Cargador sin costo')
     expect((error as Error).message).not.toContain('Auricular con costo')
 
-    expect(await prisma.ventaItem.count({ where: { articuloId: conCosto.id } })).toBe(ventasAntes)
-    expect(await stockDe(conCosto.id)).toBe('3')
+    expect(await prisma.ventaItem.count({ where: { articuloId: auricular.id } })).toBe(ventasAntes)
+    expect(await stockDe(auricular.id)).toBe('3')
     expect(await stockDe(sinCosto)).toBe('5')
   })
 })

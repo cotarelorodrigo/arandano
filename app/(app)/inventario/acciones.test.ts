@@ -1656,6 +1656,22 @@ describe('cargarCostoAccion', () => {
     expect(await movimientosDe(id)).toHaveLength(0)
   })
 
+  // Un costo 0 es un dato (un regalo del proveedor, una muestra), no un campo
+  // vacío: cuenta como cargado y destraba la venta. Si el parseo de la acción
+  // lo tratara como "no escribió nada", el dueño no tendría cómo cargarlo.
+  it('un costo 0 se acepta y escribe el movimiento COSTO con costo 0', async () => {
+    estado.cookie = cookieEmpleadoConCostos
+    const id = await crearArticuloDePrueba('Cargar costo cero', '4')
+    const r = await cargarCostoAccion(INICIAL, formulario(id, '0'))
+    expect(r).toEqual({ error: null, aviso: 'Costo cargado.' })
+
+    const filas = await movimientosDe(id)
+    expect(filas).toHaveLength(1)
+    expect(filas[0].motivo).toBe('COSTO')
+    expect(new Prisma.Decimal(filas[0].delta).toString()).toBe('0')
+    expect(new Prisma.Decimal(filas[0].costo_unitario).toString()).toBe('0')
+  })
+
   it('un costo negativo vuelve como error del motor y no escribe', async () => {
     estado.cookie = cookieEmpleadoConCostos
     const id = await crearArticuloDePrueba('Cargar costo negativo', '4')

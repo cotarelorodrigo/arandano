@@ -30,15 +30,24 @@ type LectorDeMovimientos = {
  * dos.
  *
  * `distinct` sobre `articuloId` con `orderBy` descendente devuelve la fila más
- * reciente de cada artículo en UNA consulta, sin un query por artículo.
- * `{ articuloId: 'asc' }` va primero porque `distinct` compila a
- * `DISTINCT ON`, que exige que la clave líder del orden sea la misma que la
- * del distinct.
+ * reciente de cada artículo en UNA consulta, sin un query por artículo. Pero
+ * `distinct` NO compila a `DISTINCT ON`: con Prisma 7.9 (el de este repo) y
+ * el adapter de pg, el SQL es un `SELECT … WHERE costo_unitario IS NOT NULL
+ * ORDER BY articulo_id, creado_en DESC, id DESC` sin `DISTINCT`, y Prisma se
+ * queda en memoria con la primera fila de cada `articuloId` (verificado con el
+ * log de queries del cliente, 2026-11-30). O sea: viajan TODAS las filas con
+ * costo, no una por artículo. Con los volúmenes de hoy no pesa; si la
+ * valuación del local se pone lenta, es por acá.
+ *
+ * Lo que sí decide qué fila gana es el `orderBy`: la primera de cada artículo
+ * en ese orden. `{ articuloId: 'asc' }` adelante no hace falta para el
+ * `distinct` en memoria, pero es lo que exigiría un `DISTINCT ON` si Prisma
+ * alguna vez lo traduce así, y no cambia el resultado.
  *
  * Desempate por `id` (`uuid(7)`, ordenable por tiempo): dos movimientos de la
  * misma transacción —o de la misma corrida de un seed/import— pueden
- * compartir `creadoEn` hasta el milisegundo, y sin el tercer campo
- * `DISTINCT ON` elige entre ellos de forma arbitraria.
+ * compartir `creadoEn` hasta el milisegundo, y sin el tercer campo el orden
+ * entre ellos —y con él cuál gana— queda librado a Postgres.
  *
  * El filtro es `costoUnitario: { not: null }` y no "el último movimiento": un
  * ingreso cargado sin costo no borra lo que se sabía del anterior.

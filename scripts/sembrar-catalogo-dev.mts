@@ -61,7 +61,7 @@
  * verificar. Lleva costo cargado **a propósito**, aunque el costo se guarde
  * siempre en pesos: es lo único que ejercita el "sin margen para un artículo en
  * dólares" del tile, que es la costura declarada con la deuda del costo. Con el
- * costo vacío el tile cae en "ningún ingreso cargó el costo todavía" y esa rama
+ * costo vacío el tile cae en "nadie cargó el costo todavía" y esa rama
  * no se mira nunca.
  *
  * **Y uno CON SERIE** (`A-0010`, ciclo de unidades por IMEI, 2026-09-02): tres
