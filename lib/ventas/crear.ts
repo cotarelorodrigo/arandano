@@ -262,6 +262,24 @@ export async function crearVenta(
             `${a.nombre} está desactivado y no se puede vender`,
           )
         }
+        // Un PRODUCTO sin ningún costo conocido no se vende (ciclo de cargar
+        // costo, 2026-11-30): sin costo, el ítem queda afuera del margen para
+        // siempre —lo que se congela al cobrar no se recalcula— y el dueño no
+        // se entera. Bloquear acá —y no en la pantalla— es lo que lo hace
+        // valer para todo llamador. "Sin costo" es la ausencia del artículo en
+        // el `Map`, que sólo trae costos no nulos de cualquier moneda: un
+        // costo en dólares sobre un ítem en pesos NO bloquea, aunque después
+        // `costoEnPesosParaCongelar` lo deje en NULL; y un costo 0 cuenta como
+        // cargado. El SERVICIO no tiene costo de mercadería y nunca se
+        // bloquea. Tira adentro del `map`, antes de tomar el número y de
+        // tocar stock: no queda venta ni movimiento, y el rollback se lleva
+        // el cliente nuevo del cobro si lo había.
+        if (a.tipo === 'PRODUCTO' && !costoPorArticulo.has(a.id)) {
+          throw new ErrorDeVenta(
+            'ARTICULO_SIN_COSTO',
+            `${a.nombre} no tiene costo cargado y no se puede vender`,
+          )
+        }
         if (a.llevaSerie) {
           if (i.unidadId === undefined) {
             throw new ErrorDeVenta(

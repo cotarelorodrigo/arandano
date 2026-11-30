@@ -109,6 +109,9 @@ type Receta = {
    *  sería ruido sobre el único caso que importa mirar. */
   moneda?: 'ARS' | 'USD'
   stockInicial: string | null
+  /** `null` sólo para el SERVICIO: desde el ciclo de cargar costo, un PRODUCTO
+   *  sin ningún costo no se vende, y `ventas:sembrar` y `dashboard:sembrar`
+   *  venden lo que este script siembra. */
   costoUnitario: string | null
   /** Ventas de mentira que dejan el stock abajo de cero, para ver el aviso. */
   vendidoDeMas?: string
