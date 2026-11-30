@@ -22,7 +22,7 @@ import {
   tipoDeQuery, construirDonde, hrefListado, ventanaDePaginas, FiltrosDeInventario,
   ramaDelArbol, nombreDeRama, Listado,
 } from './page'
-import { SIN_CATEGORIA } from './consulta'
+import { SIN_CATEGORIA, costoDeQuery } from './consulta'
 import { precioEnSuMoneda, formatearPrecio } from '@/lib/formato/mostrar'
 
 describe('tipoDeQuery', () => {
@@ -105,6 +105,89 @@ describe('hrefListado', () => {
     ).toContain('p=2')
     // Y sin el flag, no la lleva.
     expect(hrefListado({ busqueda: '', verInactivos: false, tipo: null, pagina: 2 })).toBe('/inventario')
+  })
+})
+
+describe('el filtro "Sin costo" (?costo=sin)', () => {
+  const base = { busqueda: '', verInactivos: false, tipo: null } as const
+
+  it('costoDeQuery: sólo "sin" lo prende; lo demás es sin filtro', () => {
+    expect(costoDeQuery('sin')).toBe(true)
+    expect(costoDeQuery(undefined)).toBe(false)
+    expect(costoDeQuery('')).toBe(false)
+    expect(costoDeQuery('SIN')).toBe(false)
+    expect(costoDeQuery('cualquier-cosa')).toBe(false)
+  })
+
+  it('hrefListado: con sinCosto lleva costo=sin, y sin él (o en false) no', () => {
+    expect(hrefListado({ ...base, sinCosto: true })).toBe('/inventario?costo=sin')
+    expect(hrefListado({ ...base, sinCosto: false })).toBe('/inventario')
+    expect(hrefListado({ ...base })).toBe('/inventario')
+  })
+
+  it('hrefListado: cambiar de página lo conserva, y cambiar de rama también', () => {
+    expect(hrefListado({ ...base, sinCosto: true, pagina: 3, conservarPagina: true })).toContain('costo=sin')
+    expect(hrefListado({ ...base, sinCosto: true, cat: 'sin' })).toContain('costo=sin')
+  })
+
+  it('construirDonde: pide PRODUCTO sin ningún movimiento con costo', () => {
+    expect(construirDonde({ ...base, sinCosto: true })).toMatchObject({
+      tipo: 'PRODUCTO',
+      movimientos: { none: { costoUnitario: { not: null } } },
+    })
+    expect(construirDonde({ ...base })).not.toHaveProperty('movimientos')
+  })
+
+  it('construirDonde: compone con los otros filtros en vez de pisarlos', () => {
+    const donde = construirDonde({ busqueda: 'vidrio', verInactivos: false, tipo: 'PRODUCTO', sinCosto: true })
+    expect(donde).toMatchObject({ desactivadoEn: null, tipo: 'PRODUCTO' })
+    expect(donde).toHaveProperty('OR')
+    // Con "ver desactivados" tildado los desactivados entran, también acá.
+    expect(construirDonde({ ...base, verInactivos: true, sinCosto: true })).not.toHaveProperty('desactivadoEn')
+  })
+
+  it('construirDonde: con la tab Servicios no hay filas, no productos bajo "Servicios"', () => {
+    const donde = construirDonde({ ...base, tipo: 'SERVICIO', sinCosto: true })
+    expect(donde).toMatchObject({ tipo: 'SERVICIO', id: { in: [] } })
+  })
+
+  it('con COSTOS el chip se dibuja, y apagado lleva a ?costo=sin', () => {
+    const html = renderToStaticMarkup(<FiltrosDeInventario {...base} puedeCostos />)
+    expect(html).toContain('Sin costo')
+    expect(claseDelLink(html, '/inventario?costo=sin')).toContain('bg-muted')
+  })
+
+  it('con el filtro puesto, el chip está activo, se quita con un click y las tabs y el buscador lo conservan', () => {
+    const html = renderToStaticMarkup(<FiltrosDeInventario {...base} sinCosto puedeCostos />)
+    expect(claseDelLink(html, '/inventario')).toContain('bg-accent')
+    expect(html).toContain('href="/inventario?tipo=SERVICIO&amp;costo=sin"')
+    expect(html).toContain('<input type="hidden" name="costo" value="sin"/>')
+  })
+
+  it('sin COSTOS el control no se renderiza', () => {
+    const html = renderToStaticMarkup(<FiltrosDeInventario {...base} />)
+    expect(html).not.toContain('Sin costo')
+    expect(html).not.toContain('costo=sin')
+  })
+
+  // El Server Component no se puede montar acá (ver la cabecera): la guarda del
+  // param se afirma sobre el fuente, que es la única excepción permitida.
+  it('la página ignora ?costo=sin sin el permiso COSTOS', () => {
+    const FUENTE = readFileSync('app/(app)/inventario/page.tsx', 'utf8')
+    expect(FUENTE).toContain("const puedeCostos = await puedeConSesion(sesion, 'COSTOS')")
+    expect(FUENTE).toContain('const sinCosto = puedeCostos && costoDeQuery(costoQuery)')
+  })
+
+  it('el vacío con el filtro lo dice y ofrece salida, conservando la búsqueda', () => {
+    const html = renderToStaticMarkup(
+      <Listado
+        filas={[]} total={0} pagina={1} paginas={1} porPagina={50}
+        busqueda="" verInactivos={false} tipo={null} cat={null} sinCosto puedeCrear
+      />,
+    )
+    expect(html).toContain('No hay productos sin costo.')
+    expect(html).toContain('href="/inventario"')
+    expect(html).not.toContain('Todavía no cargaste')
   })
 })
 
@@ -451,7 +534,7 @@ describe('el chip de la rama activa, sólo en el teléfono (Task 6)', () => {
     const inicio = FUENTE.indexOf('nombreRama &&')
     expect(inicio).toBeGreaterThan(-1)
     const bloque = FUENTE.slice(inicio, FUENTE.indexOf('artículos en la rama', inicio))
-    expect(bloque).toMatch(/hrefListado\(\{ busqueda, verInactivos, tipo, cat: null \}\)/)
+    expect(bloque).toMatch(/hrefListado\(\{ busqueda, verInactivos, tipo, cat: null, sinCosto \}\)/)
   })
 })
 

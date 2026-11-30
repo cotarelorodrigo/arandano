@@ -70,13 +70,30 @@ function sinVentasEnPeriodoAnterior(rango: Rango, hoy: string): string {
  * otro lado; los faltantes son plata que nadie sabe cuánto es.
  */
 export function pieDelCostoDelStock(sinCosto: number, aparte: string | null = null): string {
-  const partes = ['al día de hoy']
-  if (aparte) partes.push(aparte)
-  if (sinCosto > 0) {
-    const plural = sinCosto === 1 ? 'artículo' : 'artículos'
-    partes.push(`${sinCosto} ${plural} sin costo`)
-  }
-  return partes.join(' · ')
+  const base = pieBaseDelCostoDelStock(aparte)
+  const enlace = enlaceDeSinCosto(sinCosto)
+  return enlace ? `${base} · ${enlace.texto}` : base
+}
+
+/** El pie sin los faltantes: la fecha y, si hay, los dólares aparte. */
+function pieBaseDelCostoDelStock(aparte: string | null): string {
+  return aparte ? `al día de hoy · ${aparte}` : 'al día de hoy'
+}
+
+/**
+ * "N artículos sin costo" con el destino al que lleva: el listado de lo que
+ * el bloqueo de ventas está frenando. `null` si no hay ninguno.
+ *
+ * OJO: el número cuenta sólo los productos con stock > 0 (es el que mide la
+ * valuación: un producto sin stock no suma ni resta al total), pero el listado
+ * de `/inventario?costo=sin` trae TODOS los productos sin costo, también los
+ * de stock 0, porque el bloqueo de la venta los alcanza a todos. Puede haber
+ * más filas en el listado que las que dice el pie, y es lo correcto.
+ */
+export function enlaceDeSinCosto(sinCosto: number): { texto: string; href: string } | null {
+  if (sinCosto <= 0) return null
+  const plural = sinCosto === 1 ? 'artículo' : 'artículos'
+  return { texto: `${sinCosto} ${plural} sin costo`, href: '/inventario?costo=sin' }
 }
 
 /**
@@ -99,14 +116,33 @@ export function pieDelCostoDelStock(sinCosto: number, aparte: string | null = nu
  * desde un test, y la decisión de qué moneda es el número grande es la que
  * tiene que estar cubierta.
  */
-export function tileDelCostoDelStock(valuacion: Valuacion): { valor: string; pie: string } {
+export function tileDelCostoDelStock(valuacion: Valuacion): {
+  valor: string
+  /** El pie completo, en texto. */
+  pie: string
+  /** El pie sin los faltantes, y el link de los faltantes aparte: es lo que
+   *  pinta `Tile`, para que "N artículos sin costo" sea un enlace. */
+  pieBase: string
+  enlace: { texto: string; href: string } | null
+} {
   const { total, totalUsd, sinCosto } = valuacion
   const invertido = total.isZero() && !totalUsd.isZero()
+  const enlace = enlaceDeSinCosto(sinCosto)
   if (invertido) {
-    return { valor: formatearDolares(totalUsd.toString()), pie: pieDelCostoDelStock(sinCosto) }
+    return {
+      valor: formatearDolares(totalUsd.toString()),
+      pie: pieDelCostoDelStock(sinCosto),
+      pieBase: pieBaseDelCostoDelStock(null),
+      enlace,
+    }
   }
   const aparte = totalUsd.isZero() ? null : `${formatearDolares(totalUsd.toString())} aparte`
-  return { valor: formatearPrecio(total.toString()), pie: pieDelCostoDelStock(sinCosto, aparte) }
+  return {
+    valor: formatearPrecio(total.toString()),
+    pie: pieDelCostoDelStock(sinCosto, aparte),
+    pieBase: pieBaseDelCostoDelStock(aparte),
+    enlace,
+  }
 }
 
 const NUMERO_DELTA = new Intl.NumberFormat('es-AR', {
@@ -170,8 +206,13 @@ export function ChipDeDelta({ delta: d, marca = false }: { delta: Delta; marca?:
  * porcentaje-sobre-porcentaje de forma que valga la pena).
  */
 export function Tile({
-  rotulo, valor, pie, delta: d = null, marca = false,
-}: { rotulo: string; valor: string; pie?: string; delta?: Delta; marca?: boolean }) {
+  rotulo, valor, pie, pieEnlace, delta: d = null, marca = false,
+}: {
+  rotulo: string; valor: string; pie?: string
+  /** Un trozo del pie que es un link, después de `pie` y separado por " · ". */
+  pieEnlace?: { texto: string; href: string } | null
+  delta?: Delta; marca?: boolean
+}) {
   if (marca) {
     return (
       <div
@@ -214,7 +255,17 @@ export function Tile({
       >
         {valor}
       </div>
-      {pie && <div className="text-[10px] text-muted-foreground lg:text-[11px]">{pie}</div>}
+      {(pie || pieEnlace) && (
+        <div className="text-[10px] text-muted-foreground lg:text-[11px]">
+          {pie}
+          {pieEnlace && (
+            <>
+              {pie ? ' · ' : ''}
+              <Link href={pieEnlace.href} className="underline">{pieEnlace.texto}</Link>
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -654,7 +705,8 @@ export default async function Dashboard({
               <Tile
                 rotulo="Costo del stock"
                 valor={costoDelStock.valor}
-                pie={costoDelStock.pie}
+                pie={costoDelStock.pieBase}
+                pieEnlace={costoDelStock.enlace}
               />
             )}
           </div>
