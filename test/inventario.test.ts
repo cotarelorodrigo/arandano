@@ -11,6 +11,7 @@ import { ErrorDeInventario } from '@/lib/inventario/errores'
 let enTransaccionDeTenant: typeof import('@/lib/tenant/transaccion').enTransaccionDeTenant
 let ajustarStock: typeof import('@/lib/inventario/stock').ajustarStock
 let ingresarStock: typeof import('@/lib/inventario/stock').ingresarStock
+let cargarCosto: typeof import('@/lib/inventario/stock').cargarCosto
 let corregirStock: typeof import('@/lib/inventario/stock').corregirStock
 let crearArticulo: typeof import('@/lib/inventario/articulos').crearArticulo
 let editarArticulo: typeof import('@/lib/inventario/articulos').editarArticulo
@@ -112,7 +113,7 @@ async function crearArticuloConSerie(nombre: string, imeis: string[]) {
 beforeAll(async () => {
   process.env.DATABASE_URL = urlApp()
   ;({ enTransaccionDeTenant } = await import('@/lib/tenant/transaccion'))
-  ;({ ajustarStock, ingresarStock, corregirStock, darDeBajaUnidad } = await import(
+  ;({ ajustarStock, ingresarStock, cargarCosto, corregirStock, darDeBajaUnidad } = await import(
     '@/lib/inventario/stock'
   ))
   ;({
@@ -473,6 +474,97 @@ describe('ingresarStock', () => {
     await expect(
       ingresarStock({ tenantId, articuloId: 'no-es-uuid', cantidad: d('1'), usuarioId }),
     ).rejects.toMatchObject({ codigo: 'ARTICULO_INEXISTENTE' })
+  })
+})
+
+describe('cargarCosto', () => {
+  /** Un producto nuevo, sin movimientos: cada test parte de un stock conocido. */
+  async function productoNuevo(nombre: string): Promise<string> {
+    const { rows } = await owner.query(
+      `INSERT INTO articulos
+         (id, tenant_id, sku, nombre, tipo, precio, stock, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, $3, 'PRODUCTO', 1000.00, 0, now(), now())
+       RETURNING id`,
+      [tenantId, `SKU-${crypto.randomUUID()}`, nombre],
+    )
+    return rows[0].id
+  }
+
+  const movimientosDeCosto = (articuloId: string) =>
+    enTransaccionDeTenant(tenantId, (tx) =>
+      tx.movimientoStock.findMany({ where: { articuloId, motivo: 'COSTO' } }),
+    )
+
+  it('deja un movimiento COSTO con delta 0 y no toca el stock', async () => {
+    const id = await productoNuevo('Cable con stock')
+    await ingresarStock({ tenantId, articuloId: id, cantidad: d('5'), usuarioId })
+
+    await cargarCosto({
+      tenantId, articuloId: id, usuarioId, costoUnitario: d('7400'), monedaCosto: 'ARS',
+    })
+
+    const movs = await movimientosDeCosto(id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].delta.toString()).toBe('0')
+    expect(movs[0].costoUnitario?.toString()).toBe('7400')
+    expect(movs[0].monedaCosto).toBe('ARS')
+    expect(movs[0].usuarioId).toBe(usuarioId)
+    expect(await stockDe(id)).toBe('5')
+  })
+
+  it('funciona sobre un producto sin ningún movimiento', async () => {
+    const id = await productoNuevo('Cable sin historia')
+    await cargarCosto({
+      tenantId, articuloId: id, usuarioId, costoUnitario: d('12.5'), monedaCosto: 'USD',
+    })
+    const movs = await movimientosDeCosto(id)
+    expect(movs).toHaveLength(1)
+    expect(movs[0].monedaCosto).toBe('USD')
+    expect(await stockDe(id)).toBe('0')
+  })
+
+  it('acepta costo 0, rechaza el negativo y el que excede la escala', async () => {
+    const id = await productoNuevo('Cable de prueba de costo')
+    await cargarCosto({
+      tenantId, articuloId: id, usuarioId, costoUnitario: d('0'), monedaCosto: 'ARS',
+    })
+    expect(await movimientosDeCosto(id)).toHaveLength(1)
+
+    await expect(
+      cargarCosto({ tenantId, articuloId: id, usuarioId, costoUnitario: d('-1'), monedaCosto: 'ARS' }),
+    ).rejects.toMatchObject({ codigo: 'COSTO_INVALIDO' })
+    await expect(
+      cargarCosto({ tenantId, articuloId: id, usuarioId, costoUnitario: d('1.234'), monedaCosto: 'ARS' }),
+    ).rejects.toMatchObject({ codigo: 'ESCALA_EXCEDIDA' })
+    expect(await movimientosDeCosto(id)).toHaveLength(1)
+  })
+
+  it('rechaza un servicio', async () => {
+    await expect(
+      cargarCosto({
+        tenantId, articuloId: servicio, usuarioId, costoUnitario: d('1'), monedaCosto: 'ARS',
+      }),
+    ).rejects.toMatchObject({ codigo: 'SERVICIO_SIN_STOCK' })
+  })
+
+  it('un artículo de otro tenant no existe', async () => {
+    await expect(
+      cargarCosto({
+        tenantId: otroTenantId, articuloId: remera, usuarioId: usuarioAjeno,
+        costoUnitario: d('1'), monedaCosto: 'ARS',
+      }),
+    ).rejects.toMatchObject({ codigo: 'ARTICULO_INEXISTENTE' })
+  })
+
+  // Corregir el costo de algo que ya no se vende tiene sentido: el histórico
+  // y la valuación siguen leyéndolo.
+  it('acepta un artículo dado de baja', async () => {
+    const id = await productoNuevo('Cable discontinuado')
+    await desactivarArticulo({ tenantId, articuloId: id })
+    await cargarCosto({
+      tenantId, articuloId: id, usuarioId, costoUnitario: d('100'), monedaCosto: 'ARS',
+    })
+    expect(await movimientosDeCosto(id)).toHaveLength(1)
   })
 })
 

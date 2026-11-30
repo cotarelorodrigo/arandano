@@ -149,7 +149,8 @@ export async function ajustarStock(entrada: {
 }
 
 /**
- * Recibir mercadería. Es el único camino que escribe `costoUnitario`.
+ * Recibir mercadería. Escribe `costoUnitario` junto con el stock que entra;
+ * cargar o corregir el costo SIN mover stock es `cargarCosto`.
  *
  * En un artículo con serie, decir CUÁNTOS entran es obligatorio; decir
  * CUÁLES son, no. Por eso acepta `cantidad` o `imeis`, nunca las dos juntas:
@@ -275,6 +276,56 @@ export async function ingresarStock(entrada: {
         nota,
         costoUnitario,
         monedaCosto,
+      })
+    })
+  } catch (e) {
+    throw traducirErrorDeBase(e)
+  }
+}
+
+/**
+ * Cargar o corregir el costo de un producto sin tocar su stock: el dueño se
+ * acuerda del costo después de recibir la mercadería, o se equivocó al
+ * tipearlo.
+ *
+ * Es una fila nueva de `MovimientoStock` con motivo COSTO y delta 0, no un
+ * UPDATE: la tabla es append-only y el último costo se lee del movimiento más
+ * reciente que lo trae, así que corregir es agregar otro y el anterior queda
+ * como historia. Por eso NO pasa por `aplicarMovimiento`, que además
+ * incrementa `Articulo.stock` —acá no corresponde— y no se le agrega una rama
+ * para esto.
+ *
+ * El costo es obligatorio (cargar "nada" no es una operación) y se guarda en
+ * la moneda en que se pagó, sin convertir nunca. A diferencia de ingresar
+ * stock, acepta artículos dados de baja: `exigirArticuloConStock` no mira
+ * `desactivadoEn`, y corregir el costo de algo que ya no se vende sigue
+ * teniendo sentido porque el historial lo lee.
+ */
+export async function cargarCosto(entrada: {
+  tenantId: string
+  articuloId: string
+  usuarioId: string
+  costoUnitario: Decimal
+  monedaCosto: Moneda
+}): Promise<void> {
+  const { tenantId, articuloId, usuarioId, costoUnitario, monedaCosto } = entrada
+
+  validarCosto(costoUnitario)
+
+  try {
+    await enTransaccionDeTenant(tenantId, async (tx) => {
+      await exigirUsuario(tx, usuarioId)
+      await exigirArticuloConStock(tx, articuloId)
+      await tx.movimientoStock.create({
+        data: {
+          tenantId,
+          articuloId,
+          delta: new Prisma.Decimal(0),
+          motivo: 'COSTO',
+          usuarioId,
+          costoUnitario,
+          monedaCosto,
+        },
       })
     })
   } catch (e) {
