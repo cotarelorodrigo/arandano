@@ -1,10 +1,17 @@
--- Cuántos productos van a quedar sin poder venderse cuando salga el bloqueo
--- por falta de costo, contados por local.
+-- Cuántos productos activos no tienen ningún costo cargado, contados por local:
+-- los que quedarían sin poder venderse si vuelve el bloqueo de la venta sin
+-- costo.
 --
--- LO CORRE EL DUEÑO, A MANO, CONTRA PRODUCCIÓN, ANTES DEL SEGUNDO DEPLOY (el que
--- lleva el código del bloqueo). No lo corre un agente ni el deploy. Con ese
--- número se decide si se avisa a cada local o si se cargan costos antes de
--- deployar: sin feature flags, el bloqueo llega a todos los locales a la vez.
+-- El bloqueo se construyó en el ciclo del costo tardío (2026-11-30) y se sacó
+-- antes del primer deploy, porque este mismo conteo contra producción dio 1406
+-- productos sin costo en un solo local (1307 con stock) y no existe una carga
+-- masiva de costos. Este número es el que decide cuándo puede volver: después
+-- de la carga masiva (su propio ciclo), y cuando sea bajo. Ver
+-- docs/contexto/proximos-pasos.md.
+--
+-- LO CORRE EL DUEÑO, A MANO, CONTRA PRODUCCIÓN, antes de decidir traer el
+-- bloqueo de vuelta. No lo corre un agente ni el deploy. Sin feature flags, el
+-- bloqueo llegaría a todos los locales a la vez.
 --
 -- Es un SELECT y nada más: no escribe, no crea tablas temporales, no cambia
 -- ningún parámetro de la sesión. No hace falta pasarle ninguna variable.
@@ -25,7 +32,7 @@
 --   subdominio : el local.
 --   sin_costo  : productos activos sin ningún movimiento con costo cargado.
 --   con_stock  : cuántos de esos tienen stock > 0, o sea los que el mostrador
---                de hoy sigue vendiendo y mañana no.
+--                hoy vende y con el bloqueo dejaría de vender.
 --
 -- "Sin costo" es la misma definición del código (lib/inventario/ultimo-costo.ts):
 -- un PRODUCTO sin ningún movimiento con costo_unitario no nulo, sea cual sea su

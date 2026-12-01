@@ -81,14 +81,17 @@ function pieBaseDelCostoDelStock(aparte: string | null): string {
 }
 
 /**
- * "N artículos sin costo" con el destino al que lleva: el listado de lo que
- * el bloqueo de ventas está frenando. `null` si no hay ninguno.
+ * "N artículos sin costo" con el destino al que lleva: el listado de los
+ * productos a los que falta cargarles el costo. `null` si no hay ninguno.
  *
  * OJO: el número cuenta sólo los productos con stock > 0 (es el que mide la
  * valuación: un producto sin stock no suma ni resta al total), pero el listado
  * de `/inventario?costo=sin` trae TODOS los productos sin costo, también los
- * de stock 0, porque el bloqueo de la venta los alcanza a todos. Puede haber
- * más filas en el listado que las que dice el pie, y es lo correcto.
+ * de stock 0: cualquiera de ellos que se venda congela su costo en NULL y
+ * queda afuera del margen para siempre, tenga stock hoy o lo reciba mañana.
+ * Puede haber más filas en el listado que las que dice el pie, y es lo
+ * correcto. (El bloqueo de la venta sin costo, que también alcanzaba a los de
+ * stock 0, se sacó antes del primer deploy: docs/contexto/proximos-pasos.md.)
  */
 export function enlaceDeSinCosto(sinCosto: number): { texto: string; href: string } | null {
   if (sinCosto <= 0) return null

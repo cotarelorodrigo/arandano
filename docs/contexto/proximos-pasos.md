@@ -819,7 +819,8 @@ Y del producto:
   tiene el permiso— no se construyó en este ciclo; el disparador para
   construirla es concreto y no una fecha: que a un dueño le llegue a molestar
   de verdad.~~ **Construida** (2026-11-30): el disparador se cumplió, ver el
-  ciclo *Cargar el costo después, y no vender sin costo*.
+  ciclo *Cargar el costo después, y no vender sin costo* (del que el bloqueo
+  de la venta se sacó antes del deploy).
 
   **El disparador de los roles personalizados** —descartados por ahora, ver la
   entrada de *Opciones evaluadas y descartadas*, más arriba— no es una cantidad
@@ -3971,7 +3972,11 @@ Y del producto:
   regenera el árbol y la página se ve bien, pero el error está.
 - ~~Poder cargar o corregir el costo de un producto ya ingresado, sin tocar el
   stock, y no vender lo que no tiene costo.~~ **Hecho y mergeado a `main`, sin
-  deployar todavía** (2026-11-30). Sale de
+  deployar todavía** (2026-11-30) — **la primera mitad**. Cargar el costo
+  después va al deploy; **el bloqueo de la venta sin costo se construyó, se
+  revisó y se sacó antes del primer deploy** (2026-12-01), cuando el conteo
+  contra producción mostró lo que iba a frenar: ver *El bloqueo, sacado antes
+  del deploy*, más abajo. Sale de
   un audio de un dueño de local (2026-11-29): *"¿podremos poner para que yo
   pueda modificar el costo de algún producto que ya haya sido cargado? Hay
   veces que cargamos productos sin el costo porque los chicos no lo tienen o no
@@ -4000,7 +4005,10 @@ Y del producto:
   tocan. (4) *(dueño preguntó; ya existía)* El precio de venta no entra: se
   edita desde la ficha con `ARTICULOS_EDITAR`. (5) *(llamada propia)* Quien
   carga el costo necesita `COSTOS`, el mismo permiso que ya guarda ver y cargar
-  costos en el ingreso: no se creó uno nuevo.
+  costos en el ingreso: no se creó uno nuevo. **La (1) no llegó a producción**:
+  la sacó el mismo dueño, con el conteo en la mano (ver más abajo). Sigue
+  siendo la decisión de destino, con su definición de "sin costo"; lo que
+  cambió es cuándo.
 
   **Los enfoques.** **A, elegido**: movimiento `COSTO` en el historial.
   Conserva el append-only y el `REVOKE UPDATE, DELETE` de `setup-db-roles.sh`,
@@ -4027,10 +4035,13 @@ Y del producto:
   `crearVenta` (`ErrorDeVenta` `ARTICULO_SIN_COSTO`, dentro de la transacción y
   antes de escribir); el aviso en el buscador de `/vender`
   (`ArticuloVendible.sinCosto`); y el filtro `?costo=sin` en `/inventario`,
-  al que linkea el pie del dashboard.
+  al que linkea el pie del dashboard. **El bloqueo en `crearVenta` y el aviso
+  de `/vender` ya no están en `main`**: salieron en un commit propio antes del
+  primer deploy. Todo lo demás de esta lista sí va.
 
   **La ola de arreglos de la review de la rama entera** sumó dos cambios de
-  comportamiento. (1) La búsqueda (`buscarArticulosVendibles`) dejó de usar
+  comportamiento, **los dos del bloqueo y los dos sacados con él** —quedan
+  acá porque vuelven con el `git revert`, y lo que enseñaron vale igual—. (1) La búsqueda (`buscarArticulosVendibles`) dejó de usar
   `ultimosCostos` para calcular `sinCosto` y usa `articulosConCosto`
   (`lib/inventario/tiene-costo.ts`), que pone el costo en el `where` y nunca
   en el `select`: esa búsqueda es la superficie de datos del bot, y con
@@ -4050,7 +4061,8 @@ Y del producto:
   **Deuda de proceso**: la parte de `buscar.ts` de la Task 7 y la Task 8 se
   escribieron con la implementación antes que los tests, sin una corrida en
   rojo. Los tests existen y pasan, pero nadie los vio fallar por la razón
-  correcta.
+  correcta. Ese código y esos tests son del aviso de `/vender`, así que hoy
+  no están en `main`; la deuda vuelve con ellos el día del `git revert`.
 
   **Un solo deploy, por decisión del dueño, y con un costo aceptado.** El
   spec y el plan pedían dos: la migración **sola en un primer deploy** (la
@@ -4070,29 +4082,56 @@ Y del producto:
   rollback. **Si hay que revertir después de la primera hora, conviene un fix
   hacia adelante.**
 
-  **Antes del deploy hay que correr el conteo.** Sin feature flags el
-  bloqueo llega a todos los locales a la vez, y un producto que hoy se vende
-  mañana no. `scripts/contar-sin-costo.sql` (un `SELECT` de sólo lectura, con
-  el comando en su encabezado) devuelve por local cuántos productos activos no
-  tienen costo y cuántos de esos tienen stock. **Lo corre el dueño, a mano,
-  contra producción**, y decide con ese número.
+  **El bloqueo, sacado antes del deploy.** Sin feature flags el bloqueo
+  llegaba a todos los locales a la vez, así que antes del deploy el dueño
+  corrió a mano contra producción `scripts/contar-sin-costo.sql` (un `SELECT`
+  de sólo lectura, con el comando en su encabezado), el 2026-11-30. Productos
+  activos sin ningún costo: **`mundopcell` 1406, 1307 de ellos con stock**;
+  `canario` 5 (3 con stock); `wafflespro` 3 (2 con stock). Deployar el
+  bloqueo así dejaba a `mundopcell` sin poder vender 1307 productos que tiene
+  en el local hasta que alguien les cargara el costo **de a uno, ficha por
+  ficha**: 1406 fichas a mano, porque no existe una carga masiva de costos.
+  La opción de "avisar a cada local antes" no resolvía eso, y la de
+  "deployar primero las herramientas" tampoco alcanzaba: con las herramientas
+  de este ciclo, cargar 1406 costos sigue siendo 1406 formularios.
 
-  Ojo con lo que el plan (y una versión anterior de esta entrada) ofrecía como
-  opción, "cargar los costos antes de deployar": **con todo en un solo deploy,
-  esa opción no existe para los locales**. El formulario para cargar el costo,
-  el filtro "Sin costo" y el link del dashboard llegan en el mismo deploy que
-  el bloqueo, así que ningún local tiene con qué cargar los costos antes de
-  que el bloqueo lo alcance. La alternativa evaluada —deployar primero las
-  herramientas (`b949a90`, `453a881`, `2d3e499`, `74d2096`, `700da15`) y
-  después el bloqueo (`10866e4`, `5e20b87`)— se descartó al elegir un solo
-  deploy. Lo que queda es **avisar a cada local antes**, con la salida del
-  conteo: qué productos van a quedar sin poder venderse hasta que el dueño les
-  cargue el costo desde la ficha.
+  **El dueño decidió: sale (A), las herramientas, y el bloqueo (B) se saca.**
+  Va al deploy todo lo de cargar el costo —`cargarCosto` y el motivo `COSTO`,
+  `ultimosCostos`, el formulario de la ficha, el historial y el CSV, el alta
+  que conserva el costo sin stock, el filtro "Sin costo" y el link del
+  dashboard, y el conteo—. Lo que se sacó, en **un solo commit** ("el commit
+  que saca el bloqueo", `fix(ventas): sacar el bloqueo de la venta sin
+  costo hasta la carga masiva`): el `throw` de
+  `ARTICULO_SIN_COSTO` en `crearVenta` y su código en `lib/ventas/errores.ts`;
+  el `sinCosto` de `ArticuloVendible`, la fila `aria-disabled`, el aviso
+  `AvisoSinCosto` y el permiso `puedeCargarCosto` de `/vender`;
+  `lib/inventario/tiene-costo.ts` con su test; y el docblock de
+  `lib/bot/catalogo.ts` volvió a su texto de antes, que de nuevo es cierto
+  tal cual: la búsqueda no pregunta nada del costo. Para vender, el
+  comportamiento es el de antes del ciclo: un `PRODUCTO` sin costo se vende y
+  su `VentaItem.costoUnitario` congela `NULL`. Lo que sí cambió y se queda es
+  qué se congela: lo lee `ultimosCostos`, así que un `COSTO` cargado después
+  vale para la venta siguiente. Los tests que fijaban el bloqueo se
+  reemplazaron por los que fijan esto (`describe('un producto sin costo se
+  vende')` de `test/ventas.test.ts` y el caso de `cobrar` de
+  `app/(app)/vender/acciones.test.ts`): cuando el bloqueo vuelva, son los que
+  tienen que cambiar. Los fixtures que les dan costo a los productos de los
+  tests y los comentarios de los scripts de siembra quedaron como estaban: no
+  molestan y el bloqueo va a volver.
+
+  **Qué hace falta para traerlo de vuelta**, en este orden: (1) una **carga
+  masiva de costos** —importar una planilla o un CSV—, que no existe y es su
+  propio ciclo; (2) el conteo de `scripts/contar-sin-costo.sql` corrido de
+  nuevo contra producción, y **bajo**: ese número es el que decide, y el
+  encabezado del script lo dice; (3) `git revert` del commit que saca el
+  bloqueo, que devuelve en una pieza el `throw`, el aviso de `/vender` y sus
+  tests. Antes de deployarlo, avisar a cada local con la salida del conteo
+  qué productos van a quedar sin poder venderse.
 
   Los datos de arranque ya están verificados: todo `PRODUCTO` de
   `scripts/sembrar-catalogo-dev.mts` lleva costo, y `sembrar-ventas-dev.mts` y
   `sembrar-dashboard-dev.mts` no crean artículos, así que un tenant sembrado
-  vende desde el primer minuto.
+  vende desde el primer minuto, también el día que vuelva el bloqueo.
 
   **Quedó afuera**: el costo por tanda o el promedio ponderado; completar el
   costo de las ventas viejas que ya congelaron `NULL`; congelar en la venta un
@@ -4102,8 +4141,10 @@ Y del producto:
   **Queda pendiente la verificación manual**, por lo mismo que la dejaron
   pendiente los ciclos anteriores: `arandano-dev` bind-montea `/root/arandano`
   y no el worktree, así que mirarlo a ojo va después del merge. Después del
-  deploy, en el canario: ingresar un producto sin costo, ver el bloqueo en
-  `/vender`, cargar el costo desde la ficha y vender.
+  deploy, en el canario: ingresar un producto sin costo, verlo en el filtro
+  "Sin costo" de `/inventario`, venderlo en `/vender` (se vende como antes),
+  cargarle el costo desde la ficha, ver que deja el filtro y que la venta
+  siguiente lo congela.
 - Definir el formato de los presets de rubro y escribir los dos primeros (servicio técnico y retail).
 - Armar `docker-compose.yml` (Next.js, Postgres, Caddy).
 - ~~Implementar el middleware de resolución de tenant por subdominio.~~

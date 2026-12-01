@@ -2871,9 +2871,7 @@ describe('el costo se congela al cobrar', () => {
     expect(guardada.vendidoConCosto.toString()).toBe('2000') // 1000 × 2, a precio de lista
   })
 
-  // Desde el ciclo de cargar costo, un PRODUCTO sin costo ya no llega a
-  // venderse (describe "no se vende sin costo"): el ítem sin costo que sigue
-  // existiendo es el servicio, que no tiene costo de mercadería.
+  // El servicio no tiene costo de mercadería: su ítem queda siempre en NULL.
   it('un servicio, que no tiene costo, queda en NULL y no suma', async () => {
     const venta = await crearVenta({
       tenantId, usuarioId,
@@ -2887,6 +2885,30 @@ describe('el costo se congela al cobrar', () => {
     const guardada = await prisma.venta.findUniqueOrThrow({ where: { id: venta.id } })
     expect(guardada.costoArs.toString()).toBe('0')
     expect(guardada.vendidoConCosto.toString()).toBe('0')
+  })
+
+  // Un PRODUCTO que nunca tuvo un costo se vende igual (el bloqueo del ciclo de
+  // cargar costo se sacó antes del primer deploy, ver docs/contexto/
+  // proximos-pasos.md) y su ítem queda en NULL, afuera de las dos columnas
+  // del margen.
+  it('un producto sin ningún costo cargado se vende, queda en NULL y no suma', async () => {
+    const templado = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Templado sin costo', tipo: 'PRODUCTO',
+      precio: d('2000'), stockInicial: d('5'),
+    })
+    const venta = await crearVenta({
+      tenantId, usuarioId,
+      items: [{ articuloId: templado.id, cantidad: d('1') }],
+      pagos: [{ medio: 'EFECTIVO', moneda: 'ARS', cubre: 'ARS',
+        base: d('2000'), cotizacion: d('1') }],
+    })
+    const prisma = prismaParaTenant(tenantId)
+    const items = await prisma.ventaItem.findMany({ where: { ventaId: venta.id } })
+    expect(items[0].costoUnitario).toBeNull()
+    const guardada = await prisma.venta.findUniqueOrThrow({ where: { id: venta.id } })
+    expect(guardada.costoArs.toString()).toBe('0')
+    expect(guardada.vendidoConCosto.toString()).toBe('0')
+    expect(await stockDe(templado.id)).toBe('4')
   })
 
   // `VentaItem.costoUnitario` es pesos y alimenta `costoArs`, y el margen del
@@ -2991,8 +3013,8 @@ describe('el costo se congela al cobrar', () => {
 
   // La mitad que importa del par de columnas: las dos suman EXACTAMENTE los
   // mismos ítems, así que el margen nunca divide por mercadería cuyo costo no
-  // se conoce. El ítem sin costo es un servicio: un producto sin costo ya no
-  // se vende.
+  // se conoce. Acá el ítem sin costo es un servicio; el mismo caso con un
+  // producto sin costo está en el describe "un producto sin costo se vende".
   it('con un producto con costo y un servicio, las dos columnas cubren sólo el producto', async () => {
     await ingresarStock({ tenantId, articuloId: remera, cantidad: d('10'),
       usuarioId, costoUnitario: d('600') })
@@ -3038,10 +3060,14 @@ describe('el costo se congela al cobrar', () => {
   })
 })
 
-// Ciclo de cargar costo (2026-11-30): un PRODUCTO que nunca tuvo un costo no
-// se vende. "Sin costo" es del artículo —ningún movimiento con costo—, no de
-// la tanda; el SERVICIO no tiene costo de mercadería y nunca se bloquea.
-describe('no se vende sin costo', () => {
+// Ciclo de cargar costo (2026-11-30): el bloqueo de la venta sin costo se
+// construyó y se sacó antes del primer deploy —con 1307 productos con stock
+// sin costo en un solo local, frenaba el mostrador—. Estos casos fijan el
+// comportamiento de antes, que es el que vuelve a valer: un PRODUCTO sin
+// costo se vende y congela NULL, y un costo cargado después (`cargarCosto`)
+// cuenta para la venta siguiente. Cuando el bloqueo vuelva, son los que
+// tienen que cambiar.
+describe('un producto sin costo se vende', () => {
   const pagoArs = (base: string) =>
     [{ medio: 'EFECTIVO' as const, moneda: 'ARS' as const, cubre: 'ARS' as const,
       base: d(base), cotizacion: d('1') }]
@@ -3055,95 +3081,62 @@ describe('no se vende sin costo', () => {
     return a.id
   }
 
-  it('un producto ingresado sin costo se rechaza y no deja nada escrito', async () => {
-    const id = await productoSinCosto('Templado sin costo')
-    const prisma = prismaParaTenant(tenantId)
-    const ventasAntes = await prisma.ventaItem.count({ where: { articuloId: id } })
-    const movimientosAntes = await prisma.movimientoStock.count({ where: { articuloId: id } })
-
-    await expect(
-      crearVenta({
-        tenantId, usuarioId,
-        items: [{ articuloId: id, cantidad: d('1') }],
-        pagos: pagoArs('10000'),
-      }),
-    ).rejects.toMatchObject({
-      codigo: 'ARTICULO_SIN_COSTO',
-      message: 'Templado sin costo no tiene costo cargado y no se puede vender',
-    })
-
-    expect(await prisma.ventaItem.count({ where: { articuloId: id } })).toBe(ventasAntes)
-    expect(await prisma.movimientoStock.count({ where: { articuloId: id } })).toBe(movimientosAntes)
-    expect(await stockDe(id)).toBe('5')
-  })
-
-  it('el mismo producto, después de cargarle el costo, se vende y lo congela', async () => {
+  it('se vende sin costo y congela NULL; después de cargarCosto congela ese costo', async () => {
     const id = await productoSinCosto('Templado con costo tardío')
-    await expect(
-      crearVenta({ tenantId, usuarioId,
-        items: [{ articuloId: id, cantidad: d('1') }], pagos: pagoArs('10000') }),
-    ).rejects.toMatchObject({ codigo: 'ARTICULO_SIN_COSTO' })
+    const prisma = prismaParaTenant(tenantId)
+
+    const antes = await crearVenta({ tenantId, usuarioId,
+      items: [{ articuloId: id, cantidad: d('1') }], pagos: pagoArs('10000') })
+    const [itemAntes] = await prisma.ventaItem.findMany({ where: { ventaId: antes.id } })
+    expect(itemAntes.costoUnitario).toBeNull()
+    expect(await stockDe(id)).toBe('4')
 
     await cargarCosto({ tenantId, articuloId: id, usuarioId,
       costoUnitario: d('7400'), monedaCosto: 'ARS' })
 
-    const venta = await crearVenta({ tenantId, usuarioId,
+    const despues = await crearVenta({ tenantId, usuarioId,
       items: [{ articuloId: id, cantidad: d('1') }], pagos: pagoArs('10000') })
-    const prisma = prismaParaTenant(tenantId)
-    const items = await prisma.ventaItem.findMany({ where: { ventaId: venta.id } })
-    expect(items[0].costoUnitario?.toString()).toBe('7400')
-    expect(await stockDe(id)).toBe('4')
+    const [itemDespues] = await prisma.ventaItem.findMany({ where: { ventaId: despues.id } })
+    expect(itemDespues.costoUnitario?.toString()).toBe('7400')
+    expect(await stockDe(id)).toBe('3')
+
+    // Lo congelado no se recalcula: la primera venta sigue en NULL.
+    const [releido] = await prisma.ventaItem.findMany({ where: { ventaId: antes.id } })
+    expect(releido.costoUnitario).toBeNull()
   })
 
-  it('con stock 0 y sin costo, el rechazo es por el costo', async () => {
-    const id = await productoSinCosto('Funda agotada sin costo', '0')
-    await expect(
-      crearVenta({ tenantId, usuarioId,
-        items: [{ articuloId: id, cantidad: d('1') }], pagos: pagoArs('10000') }),
-    ).rejects.toMatchObject({ codigo: 'ARTICULO_SIN_COSTO' })
-  })
-
-  it('con costo y stock 0 se vende, como hoy', async () => {
-    const a = await crearArticulo({
-      tenantId, usuarioId, nombre: 'Funda agotada con costo', tipo: 'PRODUCTO',
-      precio: d('10000'), costoUnitario: d('4000'),
+  it('un carrito con un producto con costo y otro sin se vende, y sólo el primero cuenta para el costo', async () => {
+    const auricular = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Auricular con costo', tipo: 'PRODUCTO',
+      precio: d('10000'), stockInicial: d('3'), costoUnitario: d('5000'),
     })
-    const venta = await crearVenta({ tenantId, usuarioId,
-      items: [{ articuloId: a.id, cantidad: d('1') }], pagos: pagoArs('10000') })
-    const prisma = prismaParaTenant(tenantId)
-    const items = await prisma.ventaItem.findMany({ where: { ventaId: venta.id } })
-    expect(items[0].costoUnitario?.toString()).toBe('4000')
-    expect(await stockDe(a.id)).toBe('-1')
-  })
+    const sinCosto = await productoSinCosto('Cargador sin costo')
 
-  it('un servicio sin costo se vende', async () => {
-    const s = await crearArticulo({
-      tenantId, usuarioId, nombre: 'Cambio de pin', tipo: 'SERVICIO', precio: d('3000'),
+    const venta = await crearVenta({
+      tenantId, usuarioId,
+      items: [
+        { articuloId: auricular.id, cantidad: d('1') },
+        { articuloId: sinCosto, cantidad: d('1') },
+      ],
+      pagos: pagoArs('20000'),
     })
-    const venta = await crearVenta({ tenantId, usuarioId,
-      items: [{ articuloId: s.id, cantidad: d('1') }], pagos: pagoArs('3000') })
+
     const prisma = prismaParaTenant(tenantId)
     const items = await prisma.ventaItem.findMany({ where: { ventaId: venta.id } })
-    expect(items[0].costoUnitario).toBeNull()
+    const costoDe = (articuloId: string) =>
+      items.find((i) => i.articuloId === articuloId)?.costoUnitario?.toString() ?? null
+    expect(costoDe(auricular.id)).toBe('5000')
+    expect(costoDe(sinCosto)).toBeNull()
+
+    const g = await prisma.venta.findUniqueOrThrow({ where: { id: venta.id } })
+    expect(g.total.toString()).toBe('20000')
+    expect(g.costoArs.toString()).toBe('5000')
+    expect(g.vendidoConCosto.toString()).toBe('10000')
+    expect(await stockDe(auricular.id)).toBe('2')
+    expect(await stockDe(sinCosto)).toBe('4')
   })
 
-  // Un costo en dólares es un costo cargado: el bloqueo no lo confunde con
-  // "sin costo". Lo que no hace es congelarlo en una columna en pesos — eso
-  // sigue igual que antes (`costoEnPesosParaCongelar`).
-  it('un ítem en pesos con último costo en dólares se vende y congela NULL', async () => {
-    const a = await crearArticulo({
-      tenantId, usuarioId, nombre: 'Cable USB-C importado', tipo: 'PRODUCTO',
-      precio: d('10000'), stockInicial: d('3'),
-      costoUnitario: d('4'), monedaCosto: 'USD',
-    })
-    const venta = await crearVenta({ tenantId, usuarioId,
-      items: [{ articuloId: a.id, cantidad: d('1') }], pagos: pagoArs('10000') })
-    const prisma = prismaParaTenant(tenantId)
-    const items = await prisma.ventaItem.findMany({ where: { ventaId: venta.id } })
-    expect(items[0].costoUnitario).toBeNull()
-  })
-
-  it('un costo 0 cuenta como cargado: se vende y congela 0', async () => {
+  it('un costo 0 es un costo: se congela 0, no NULL', async () => {
     const a = await crearArticulo({
       tenantId, usuarioId, nombre: 'Llavero de regalo', tipo: 'PRODUCTO',
       precio: d('10000'), stockInicial: d('3'), costoUnitario: d('0'),
@@ -3153,32 +3146,6 @@ describe('no se vende sin costo', () => {
     const prisma = prismaParaTenant(tenantId)
     const items = await prisma.ventaItem.findMany({ where: { ventaId: venta.id } })
     expect(items[0].costoUnitario?.toString()).toBe('0')
-  })
-
-  it('un carrito con un producto con costo y otro sin rechaza todo, nombrando al que no tiene', async () => {
-    const auricular = await crearArticulo({
-      tenantId, usuarioId, nombre: 'Auricular con costo', tipo: 'PRODUCTO',
-      precio: d('10000'), stockInicial: d('3'), costoUnitario: d('5000'),
-    })
-    const sinCosto = await productoSinCosto('Cargador sin costo')
-    const prisma = prismaParaTenant(tenantId)
-    const ventasAntes = await prisma.ventaItem.count({ where: { articuloId: auricular.id } })
-
-    const error = await crearVenta({
-      tenantId, usuarioId,
-      items: [
-        { articuloId: auricular.id, cantidad: d('1') },
-        { articuloId: sinCosto, cantidad: d('1') },
-      ],
-      pagos: pagoArs('20000'),
-    }).catch((e: unknown) => e)
-    expect(error).toMatchObject({ codigo: 'ARTICULO_SIN_COSTO' })
-    expect((error as Error).message).toContain('Cargador sin costo')
-    expect((error as Error).message).not.toContain('Auricular con costo')
-
-    expect(await prisma.ventaItem.count({ where: { articuloId: auricular.id } })).toBe(ventasAntes)
-    expect(await stockDe(auricular.id)).toBe('3')
-    expect(await stockDe(sinCosto)).toBe('5')
   })
 })
 

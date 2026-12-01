@@ -27,10 +27,6 @@ export type CodigoErrorDeVenta =
   // nuevo; "está desactivado" se resuelve reactivándolo desde inventario. Un
   // mensaje que no las distinga manda a la persona al lugar equivocado.
   | 'ARTICULO_DESACTIVADO'
-  // Un PRODUCTO que nunca tuvo un costo (ciclo de cargar costo). Separado de
-  // ARTICULO_DESACTIVADO por lo mismo: la salida es otra — cargarle el costo
-  // desde la ficha del artículo.
-  | 'ARTICULO_SIN_COSTO'
   // Los tres del plan de pago. Separados a propósito, por lo mismo que
   // ARTICULO_DESACTIVADO está separado de ARTICULO_INEXISTENTE: para el que
   // está cobrando son tres situaciones con salidas distintas — buscar otro
