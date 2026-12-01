@@ -118,8 +118,8 @@ export function construirDonde({
     // "Sin costo" es del ARTÍCULO, no de la tanda: un PRODUCTO sin ningún
     // movimiento con costo, de cualquier motivo (ingreso o `COSTO` tardío) y
     // en cualquier moneda. Costo 0 cuenta como cargado: por eso `not: null` y
-    // no una comparación con cero. Un servicio nunca se bloquea, así que ni
-    // aparece. Compone con el resto (desactivados, búsqueda, rama) en vez de
+    // no una comparación con cero. Un servicio no tiene costo de mercadería,
+    // así que ni aparece. Compone con el resto (desactivados, búsqueda, rama) en vez de
     // pisarlo.
     ...(sinCosto
       ? tipo === 'SERVICIO'
