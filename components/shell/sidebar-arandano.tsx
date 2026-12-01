@@ -37,6 +37,7 @@ export function SidebarArandano({
   nombreUsuario,
   rol,
   permisos,
+  facturacion = false,
   alSalir,
 }: {
   nombreLocal: string
@@ -45,6 +46,9 @@ export function SidebarArandano({
   /** Los permisos de esta sesión, sólo para decidir qué pestañas se dibujan.
    *  Los resuelve el layout: este paño no consulta nada. */
   permisos: readonly Permiso[]
+  /** Si la facturación electrónica está encendida; decide si se dibuja su
+   *  pestaña. La resuelve el layout, igual que los permisos. */
+  facturacion?: boolean
   alSalir: () => Promise<void>
 }) {
   return (
@@ -84,7 +88,7 @@ export function SidebarArandano({
               lector de pantalla perdía la navegación entera, porque un <ul>
               suelto no se anuncia como landmark. */}
           <nav aria-label="Navegación">
-            <Navegacion rol={rol} permisos={permisos} />
+            <Navegacion rol={rol} permisos={permisos} facturacion={facturacion} />
           </nav>
         </SidebarGroup>
       </SidebarContent>

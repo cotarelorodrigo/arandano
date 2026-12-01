@@ -1,0 +1,48 @@
+/**
+ * El puerto de ARCA: lo único que el resto de la app sabe sobre cómo se habla
+ * con ARCA.
+ *
+ * **Este archivo no importa `facturas`** (ni nada). La librería vive detrás, en
+ * `arca.ts`, que es su único importador (test/limite-de-facturas.test.ts).
+ * Reemplazarla —CLAUDE.md pide poder hacerlo— es reescribir ese archivo contra
+ * este tipo, sin tocar a nadie más. Y los tests de todo lo demás usan un doble
+ * de ESTE tipo, no de la librería: así ningún test del gate habla con ARCA.
+ */
+
+/**
+ * Por qué falló una llamada a ARCA, en los tres casos que cambian lo que se le
+ * dice al dueño del local:
+ *
+ * - `NO_AUTORIZADO`: ARCA contestó que no podemos operar por ese CUIT. Falta la
+ *   delegación del local, o la parte de Arándano.
+ * - `NO_RESPONDE`: no hubo respuesta útil (red, timeout, una página de error en
+ *   vez de SOAP). No dice NADA sobre la configuración del local.
+ * - `OTRA`: ARCA contestó otra cosa. No se sabe clasificar, así que no se puede
+ *   dar por verificado.
+ */
+export type FallaDeArca = 'NO_AUTORIZADO' | 'NO_RESPONDE' | 'OTRA'
+
+export class ErrorDeArca extends Error {
+  constructor(
+    readonly falla: FallaDeArca,
+    mensaje: string,
+  ) {
+    super(mensaje)
+    this.name = 'ErrorDeArca'
+  }
+}
+
+export type PuertoArca = {
+  /**
+   * El número del último comprobante que ARCA autorizó para ese CUIT, punto de
+   * venta y tipo; 0 si nunca autorizó ninguno. **Sólo lee**: no reserva número
+   * ni emite nada. Lanza `ErrorDeArca`.
+   *
+   * `cuitRepresentado` es el CUIT del LOCAL, no el de Arándano.
+   */
+  ultimoAutorizado(e: {
+    cuitRepresentado: string
+    puntoDeVenta: number
+    tipoDeComprobante: number
+  }): Promise<number>
+}

@@ -1,3 +1,4 @@
+import { facturacionDisponible } from '@/lib/facturacion/verificar'
 import type { Metadata } from 'next'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { CLAVES_DE_PERMISO } from '@/lib/permisos/catalogo'
@@ -63,6 +64,10 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
         nombreUsuario={sesion.usuario.nombre}
         rol={sesion.usuario.rol}
         permisos={visibles}
+        // Sólo el layout de servidor puede leer el entorno: `<Navegacion>` es
+        // de cliente. Apagada (lo normal en producción, por ahora), la pestaña
+        // de Facturación no se dibuja.
+        facturacion={facturacionDisponible()}
         alSalir={salir}
       />
       {/* El SidebarTrigger vivía suelto acá (m-2 md:hidden) sólo para que en

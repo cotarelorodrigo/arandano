@@ -57,3 +57,8 @@ next-env.d.ts
 # estuviera ignorado el paso 1 de deploy.sh rechazaría todo deploy por
 # working tree sucio.
 .superpowers/
+
+# credenciales ARCA que genera `npx facturas init` (la clave privada nunca va al repo)
+arca-*.key
+arca-*.csr
+arca-*.crt
