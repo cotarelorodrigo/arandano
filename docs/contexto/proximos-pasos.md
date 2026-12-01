@@ -4161,7 +4161,42 @@ Y del producto:
   `docs/superpowers/specs/2026-08-10-autenticacion-design.md`.
 - Configurar `pg-boss` para las tareas en background (seguimientos automáticos, pedido de reseñas, webhooks del bot).
 - Aislar la integración con la Cloud API de Meta (WhatsApp/Instagram) en su propio módulo.
-- Aislar la emisión de facturas ARCA (`afip.js`) detrás de una interfaz propia.
+- ~~Aislar la emisión de facturas ARCA (`afip.js`) detrás de una interfaz propia.~~
+  **En curso**, con otra librería. El ciclo de facturación ARCA
+  (`docs/superpowers/specs/2026-11-29-facturacion-arca-design.md`) son tres
+  planes, y no se arranca uno sin el anterior cerrado:
+
+  1. ~~Configuración fiscal y delegación.~~ **Hecho** (2026-11-30). Plan en
+     `docs/superpowers/plans/2026-11-30-facturacion-arca-1-configuracion-fiscal.md`.
+  2. Emisión desde el cobro (decisiones 2, 3, 4, 6, 7, 8, 9 y 10 del spec).
+  3. Nota de crédito al anular una venta facturada (decisión 11).
+
+  **Qué quedó del plan 1.** `lib/facturacion/`: el CUIT, el entorno que falla
+  cerrado, la configuración fiscal del tenant, el puerto de ARCA y la
+  verificación de la delegación. La pantalla `/facturacion` (sólo dueño) y
+  `npm run delegaciones`. Dos tablas aditivas: `configuraciones_fiscales` y
+  `arca_store`. **No se emite nada todavía**, y en producción la facturación
+  queda apagada: no hay variables `ARCA_*` en `/srv/arandano/prod/.env`.
+
+  **Las decisiones.** *(dueño)* Arándano es representante: un solo certificado,
+  y cada local delega. *(dueño)* El cajero decide en cada cobro si factura.
+  *(llamada propia)* `facturas` reemplaza a `afip.js` (ver
+  `opciones-descartadas.md`). *(llamada propia)* Sólo un "no autorizado"
+  explícito de ARCA saca a un local de "verificada": una caída o un error sin
+  clasificar no tocan la fila.
+
+  **Lo que se midió contra homologación** (2026-11-30, sólo lectura): un CUIT
+  que no delegó devuelve `ArcaAuthenticationError` con `providerCode: '600'`;
+  un punto de venta inexistente devuelve 0, igual que uno nuevo; y con el
+  ticket de acceso tomado por otro proceso ARCA contesta un SOAP fault durante
+  unos 10 minutos (2 en producción), que es por lo que el ticket vive en
+  `arca_store` y no en memoria.
+
+  **Lo que quedó pendiente.** El ensayo de representación con un segundo CUIT
+  (necesita al dueño en WSASS): hasta entonces la representación está probada
+  sólo en su mitad negativa. Decidir con qué CUIT opera Arándano en producción.
+  Vigilar el vencimiento del certificado. Que el contador revise la regla de
+  reparto del importe entre alícuotas antes del plan 2.
 
 ### Bloqueantes antes del primer tenant real
 

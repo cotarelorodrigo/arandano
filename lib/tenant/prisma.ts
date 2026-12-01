@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db'
  *  Session, Account y Verification son de Better Auth: la librería no sabe que
  *  existe el tenant, así que el tenant_id de sus filas lo pone esta extensión. */
 const MODELOS_CON_TENANT = new Set([
-  'User', 'Cliente', 'Articulo', 'TenantModule',
+  'User', 'Cliente', 'Articulo', 'TenantModule', 'ConfiguracionFiscal',
   'Session', 'Account', 'Verification',
 ])
 

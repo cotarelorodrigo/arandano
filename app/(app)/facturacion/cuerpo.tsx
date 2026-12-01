@@ -1,0 +1,383 @@
+'use client'
+
+import { useActionState, useState } from 'react'
+import { guardar, verificar, yaDelegue, type EstadoFiscalDePantalla } from './acciones'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { ALICUOTAS, ALICUOTA_GENERAL } from '@/lib/facturacion/alicuotas'
+import { mostrarCuit } from '@/lib/facturacion/cuit'
+// `import type`: configuracion.ts toca Postgres, y este archivo va al navegador
+// (test/limite-cliente-servidor.test.ts).
+import type { ConfiguracionFiscalDelLocal } from '@/lib/facturacion/configuracion'
+import estilos from './tipografia.module.css'
+
+// Acá y no en acciones.ts: aquel archivo es 'use server' y sólo puede exportar
+// funciones async.
+const INICIAL: EstadoFiscalDePantalla = { error: null, aviso: null }
+
+type Condicion = ConfiguracionFiscalDelLocal['condicion']
+
+const CONDICIONES: { valor: Condicion; rotulo: string }[] = [
+  { valor: 'MONOTRIBUTO', rotulo: 'Monotributo' },
+  { valor: 'RESPONSABLE_INSCRIPTO', rotulo: 'Responsable inscripto' },
+  { valor: 'EXENTO', rotulo: 'Exento' },
+  { valor: 'NO_ALCANZADO', rotulo: 'No alcanzado' },
+]
+
+/**
+ * Lo que hace el LOCAL en ARCA para delegar (instructivo oficial "Delegación de
+ * Webservices ARCA con el Administrador de Relaciones", sección 2.3). El paso 3
+ * lleva el CUIT de Arándano, que se dibuja aparte para poder copiarlo.
+ *
+ * Después de estos cinco hay un sexto que no es del local: Arándano acepta la
+ * designación con su propia clave fiscal. Por eso el alta no es autoservicio, y
+ * por eso existe el botón "Ya delegué" (spec 2026-11-29, decisión 5).
+ */
+export const PASOS_DE_DELEGACION = [
+  'Entrá a ARCA con tu clave fiscal y abrí el Administrador de Relaciones.',
+  'Tocá "Nueva Relación" y buscá el servicio Facturación Electrónica, dentro de Webservices.',
+  'En "Representante", cargá el CUIT de Arándano.',
+  'Confirmá. ARCA te va a avisar que Arándano también tiene que hacer su parte: es normal.',
+  'Volvé acá y tocá "Ya delegué".',
+] as const
+
+/**
+ * Si el formulario se puede mandar. No es la validación —ésa es del servidor,
+ * en `guardarConfiguracionFiscal`—: es para no ofrecer un botón que se sabe que
+ * va a rebotar. Un responsable inscripto que emite Factura M o A con leyenda
+ * todavía no se puede configurar (spec, decisión 7).
+ */
+export function puedeGuardar(condicion: Condicion | '', facturaA: 'si' | 'no' | ''): boolean {
+  if (condicion === '') return false
+  if (condicion === 'RESPONSABLE_INSCRIPTO') return facturaA === 'si'
+  return true
+}
+
+const ROTULO = 'text-[11px] font-semibold text-foreground-soft'
+const GRUPO = 'w-full gap-0.5 rounded-[10px] bg-muted p-[3px]'
+const ITEM =
+  'flex-1 rounded-lg text-xs font-medium text-muted-foreground data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-foreground data-[state=on]:shadow-sm'
+
+function Card({ titulo, accesorio, children }: { titulo: string; accesorio?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col overflow-hidden rounded-2xl border bg-card">
+      <div className="flex items-center justify-between gap-3 border-b px-[14px] py-3 lg:px-[18px] lg:py-[13px]">
+        <h2 className={`${estilos.tituloDeCard} text-foreground`}>{titulo}</h2>
+        {accesorio}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Resultado({ estado }: { estado: EstadoFiscalDePantalla }) {
+  if (estado.error) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{estado.error}</AlertDescription>
+      </Alert>
+    )
+  }
+  if (estado.aviso) {
+    return (
+      <Alert>
+        <AlertDescription>{estado.aviso}</AlertDescription>
+      </Alert>
+    )
+  }
+  return null
+}
+
+const CHIP = 'h-auto border-transparent px-[9px] py-[3px] text-[11px] font-semibold'
+
+function ChipEstadoFiscal({ configuracion }: { configuracion: ConfiguracionFiscalDelLocal | null }) {
+  if (!configuracion) return <Badge className={`${CHIP} bg-muted text-foreground-soft`}>Sin configurar</Badge>
+  if (configuracion.estado === 'VERIFICADA') {
+    return <Badge className={`${CHIP} bg-ok-soft text-ok`}>Verificada</Badge>
+  }
+  return <Badge className={`${CHIP} bg-warn-soft text-warn`}>Sin verificar</Badge>
+}
+
+function DatosFiscales({ configuracion }: { configuracion: ConfiguracionFiscalDelLocal | null }) {
+  const [estado, accion, pendiente] = useActionState(guardar, INICIAL)
+  // Sin default: la condición fiscal es una afirmación legal. Se pregunta, no
+  // se infiere, y un valor preseleccionado es una inferencia.
+  const [condicion, setCondicion] = useState<Condicion | ''>(configuracion?.condicion ?? '')
+  const [alicuota, setAlicuota] = useState(configuracion?.alicuotaPorDefecto ?? ALICUOTA_GENERAL)
+  // Quien ya tiene guardada una configuración de responsable inscripto contestó
+  // que sí: de otro modo no se habría guardado.
+  const [facturaA, setFacturaA] = useState<'si' | 'no' | ''>(
+    configuracion?.condicion === 'RESPONSABLE_INSCRIPTO' ? 'si' : '',
+  )
+  // CONTROLADOS, los dos: desde React 19 un <form action> resetea sus campos
+  // no controlados después de cada envío, también cuando la action devuelve un
+  // error. Con `defaultValue`, un CUIT con un dígito mal dejaba el mensaje
+  // "Ese CUIT no es válido" arriba de un campo vacío —o, editando, arriba del
+  // CUIT guardado, que es válido—. Misma lección que app/(app)/vender/caja.tsx.
+  const [cuit, setCuit] = useState(configuracion ? mostrarCuit(configuracion.cuit) : '')
+  const [puntoDeVenta, setPuntoDeVenta] = useState(
+    configuracion ? String(configuracion.puntoDeVenta) : '',
+  )
+  const esRi = condicion === 'RESPONSABLE_INSCRIPTO'
+
+  return (
+    <Card titulo="Datos fiscales del local" accesorio={<ChipEstadoFiscal configuracion={configuracion} />}>
+      <form action={accion} className="flex flex-col gap-3 p-[14px] lg:gap-[14px] lg:p-[18px]">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="cuit" className={ROTULO}>
+            CUIT
+          </Label>
+          <Input
+            id="cuit"
+            name="cuit"
+            inputMode="numeric"
+            autoComplete="off"
+            required
+            placeholder="20-12345678-6"
+            value={cuit}
+            onChange={(e) => setCuit(e.target.value)}
+            className="h-10 rounded-[9px]"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label className={ROTULO}>Condición fiscal, tal como figura en ARCA</Label>
+          <input type="hidden" name="condicion" value={condicion} />
+          <ToggleGroup
+            type="single"
+            value={condicion}
+            onValueChange={(v) => {
+              // Radix manda '' al declickear el ítem ya elegido: se ignora, la
+              // condición no vuelve a "ninguna" por un segundo toque.
+              if (v !== '') setCondicion(v as Condicion)
+            }}
+            className={`${GRUPO} grid grid-cols-2 lg:flex`}
+          >
+            {CONDICIONES.map((c) => (
+              <ToggleGroupItem key={c.valor} value={c.valor} className={ITEM}>
+                {c.rotulo}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="puntoDeVenta" className={ROTULO}>
+            Punto de venta
+          </Label>
+          <Input
+            id="puntoDeVenta"
+            name="puntoDeVenta"
+            inputMode="numeric"
+            autoComplete="off"
+            required
+            value={puntoDeVenta}
+            onChange={(e) => setPuntoDeVenta(e.target.value)}
+            className="h-10 rounded-[9px]"
+          />
+        </div>
+
+        {esRi && (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <Label className={ROTULO}>IVA por defecto de tus artículos</Label>
+              <input type="hidden" name="alicuotaPorDefecto" value={alicuota} />
+              <ToggleGroup
+                type="single"
+                value={alicuota}
+                onValueChange={(v) => {
+                  if (v !== '') setAlicuota(v)
+                }}
+                className={GRUPO}
+              >
+                {ALICUOTAS.map((a) => (
+                  <ToggleGroupItem key={a} value={a} className={ITEM}>
+                    {a.replace('.', ',')} %
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label className={ROTULO}>¿Emitís Factura A común?</Label>
+              <input type="hidden" name="facturaA" value={facturaA} />
+              <ToggleGroup
+                type="single"
+                value={facturaA}
+                onValueChange={(v) => {
+                  if (v === 'si' || v === 'no') setFacturaA(v)
+                }}
+                className={GRUPO}
+              >
+                <ToggleGroupItem value="si" className={ITEM}>
+                  Sí
+                </ToggleGroupItem>
+                <ToggleGroupItem value="no" className={ITEM}>
+                  No, emito Factura M o A con leyenda
+                </ToggleGroupItem>
+              </ToggleGroup>
+              {facturaA === 'no' && (
+                <p className="text-xs text-foreground-soft">
+                  Todavía no soportamos Factura M ni A con leyenda.
+                </p>
+              )}
+            </div>
+          </>
+        )}
+
+        <Resultado estado={estado} />
+
+        <Button
+          type="submit"
+          disabled={pendiente || !puedeGuardar(condicion, facturaA)}
+          className="h-12 rounded-[11px] lg:h-[38px] lg:rounded-[9px]"
+        >
+          {pendiente ? 'Guardando…' : 'Guardar'}
+        </Button>
+      </form>
+    </Card>
+  )
+}
+
+function Delegacion({
+  configuracion,
+  cuitDeArandano,
+  enHomologacion,
+}: {
+  configuracion: ConfiguracionFiscalDelLocal
+  cuitDeArandano: string
+  enHomologacion: boolean
+}) {
+  const [aviso, avisar, avisando] = useActionState(yaDelegue, INICIAL)
+  const [resultado, verificarAhora, verificando] = useActionState(verificar, INICIAL)
+  const verificada = configuracion.estado === 'VERIFICADA'
+  // El resultado de la última action manda sobre el error guardado: si acaba de
+  // verificar bien, el error viejo ya no dice nada.
+  const mostrarErrorGuardado = !verificada && !resultado.error && !resultado.aviso && configuracion.ultimoError
+
+  return (
+    <Card titulo={verificada ? 'Delegación en ARCA' : 'Delegá la facturación en ARCA'}>
+      <div className="flex flex-col gap-3 p-[14px] lg:gap-[14px] lg:p-[18px]">
+        {verificada ? (
+          <p className="text-sm text-foreground-soft">
+            ARCA nos deja operar por tu CUIT. Si alguna vez revocás la delegación, acá vas a verlo
+            al verificar.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-foreground-soft">
+              Arándano factura a nombre de tu negocio. Para eso tenés que autorizarnos una sola vez
+              en ARCA, con tu clave fiscal:
+            </p>
+            <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-foreground">
+              {PASOS_DE_DELEGACION.map((paso) => (
+                <li key={paso}>{paso}</li>
+              ))}
+            </ol>
+            <div className="flex flex-col gap-0.5 rounded-[10px] bg-muted px-3 py-2.5">
+              <span className={ROTULO}>CUIT de Arándano</span>
+              <span className="text-base font-semibold tabular-nums text-foreground select-all">
+                {mostrarCuit(cuitDeArandano)}
+              </span>
+            </div>
+            <p className="text-xs text-foreground-soft">
+              El punto de venta tiene que estar dado de alta en ARCA como Web Services (“Factura
+              Electrónica – Monotributo – Web Services” o “RECE para aplicativo y Web Services”).
+              Uno de “Comprobantes en línea” no sirve.
+            </p>
+            {enHomologacion && (
+              <p className="text-xs text-foreground-soft">
+                En homologación no se delega: la autorización se crea en WSASS con este CUIT como
+                representado.
+              </p>
+            )}
+          </>
+        )}
+
+        {mostrarErrorGuardado && (
+          <Alert variant="destructive">
+            <AlertDescription>{configuracion.ultimoError}</AlertDescription>
+          </Alert>
+        )}
+        <Resultado estado={aviso} />
+        <Resultado estado={resultado} />
+
+        <div className="flex flex-col gap-2 lg:flex-row">
+          {!verificada && (
+            <form action={avisar} className="contents">
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={avisando}
+                className="h-12 rounded-[11px] lg:h-[38px] lg:rounded-[9px]"
+              >
+                {avisando ? 'Avisando…' : 'Ya delegué'}
+              </Button>
+            </form>
+          )}
+          <form action={verificarAhora} className="contents">
+            <Button
+              type="submit"
+              variant={verificada ? 'outline' : 'default'}
+              disabled={verificando}
+              className="h-12 rounded-[11px] lg:h-[38px] lg:rounded-[9px]"
+            >
+              {verificando ? 'Preguntándole a ARCA…' : 'Verificar'}
+            </Button>
+          </form>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+/**
+ * Todo lo que dibuja /facturacion, en un componente que se puede renderizar
+ * suelto: la página (page.tsx) sólo abre sesión, lee y le pasa los datos.
+ *
+ * Con la facturación apagada no se dibuja NADA más que el aviso: ni el
+ * formulario ni los pasos. Es el estado normal de producción hasta que Arándano
+ * tenga su certificado de producción, y un formulario que no puede guardar es
+ * peor que no mostrar ninguno.
+ */
+export function CuerpoFacturacion({
+  disponible,
+  configuracion,
+  cuitDeArandano,
+  enHomologacion,
+}: {
+  disponible: boolean
+  configuracion: ConfiguracionFiscalDelLocal | null
+  /** `null` sólo cuando `disponible` es `false`. */
+  cuitDeArandano: string | null
+  enHomologacion: boolean
+}) {
+  if (!disponible || !cuitDeArandano) {
+    return (
+      <div className="p-[14px] lg:p-6">
+        <Alert>
+          <AlertDescription>
+            La facturación electrónica todavía no está disponible en Arándano.
+          </AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex max-w-[640px] flex-col gap-3 p-[14px] lg:gap-4 lg:p-6">
+      <DatosFiscales configuracion={configuracion} />
+      {configuracion && (
+        <Delegacion
+          configuracion={configuracion}
+          cuitDeArandano={cuitDeArandano}
+          enHomologacion={enHomologacion}
+        />
+      )}
+    </div>
+  )
+}

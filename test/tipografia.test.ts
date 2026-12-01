@@ -104,6 +104,9 @@ const MODULOS_POR_ROL: Record<string, string[]> = {
     'app/(app)/plan-canje/tipografia.module.css',
     'app/(app)/clientes/tipografia.module.css',
     'app/(app)/caja/tipografia.module.css',
+    // /facturacion (ciclo de facturación ARCA, 2026-11-30): el `.pen` no la
+    // dibuja, así que el título de card reusa este rol, como /formas-de-pago y /bot.
+    'app/(app)/facturacion/tipografia.module.css',
   ],
   // El valor de los cuatro tiles de /dashboard paga el mismo rol que el valor
   // de tile de /ventas (24/26 px, peso 600) — Ruling O, mismo motivo que la
