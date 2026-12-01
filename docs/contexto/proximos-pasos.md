@@ -3971,8 +3971,8 @@ Y del producto:
   servidor (`useReducedMotion()` vale `null` del lado del servidor). React
   regenera el árbol y la página se ve bien, pero el error está.
 - ~~Poder cargar o corregir el costo de un producto ya ingresado, sin tocar el
-  stock, y no vender lo que no tiene costo.~~ **Hecho y mergeado a `main`, sin
-  deployar todavía** (2026-11-30) — **la primera mitad**. Cargar el costo
+  stock, y no vender lo que no tiene costo.~~ **Hecho y deployado en `v1.37.0`
+  (2026-12-01)** — **la primera mitad**. Cargar el costo
   después va al deploy; **el bloqueo de la venta sin costo se construyó, se
   revisó y se sacó antes del primer deploy** (2026-12-01), cuando el conteo
   contra producción mostró lo que iba a frenar: ver *El bloqueo, sacado antes
