@@ -687,6 +687,17 @@ scripts/setup-db-roles.sh \
 # EXACTAMENTE el que este alta acaba de escribir. Dos literales idénticos en
 # el mismo archivo son dos literales que un día se editan uno sin el otro; la
 # variable hace que eso sea imposible.
+#
+# --exento, en las DOS altas del canario (ésta y la del paso 14): sin él el
+# alta nace en trial con acceso_hasta, y un canario con cobro tiene dos
+# consecuencias que no se quieren. En stage, que corre sin credenciales de
+# Mercado Pago, el check `cobro` del healthcheck lo ve como un local que paga
+# sin forma de pagar y el `up --wait` nunca da verde. En el objetivo, a los
+# DIAS_DE_TRIAL días el canario —dato load-bearing del healthcheck— quedaría
+# vencido. Y el smoke del paso 9 abre /suscripcion esperando "Este local no
+# tiene cobro". En prod el canario ya existe (la migración dejó a todos los
+# locales que había exentos) y el paso 14 lo tolera: el flag importa la
+# primera vez contra un objetivo nuevo, y siempre contra stage.
 NOMBRE_CANARIO_STAGE="Canario de stage"
 docker run --rm --network arandano-stage_default \
   -e MIGRATE_DATABASE_URL="postgres://arandano_owner:efimero-owner@postgres:5432/arandano_stage" \
@@ -697,7 +708,8 @@ docker run --rm --network arandano-stage_default \
   --nombre="$NOMBRE_CANARIO_STAGE" \
   --modulos=ORDENES_DE_TRABAJO \
   --duenio="$MAIL_CANARIO" \
-  --duenio-nombre="Canario"
+  --duenio-nombre="Canario" \
+  --exento
 
 # La contraseña del canario de stage. Sin esto, el smoke autenticado del paso 9
 # no tiene con qué entrar: `crear-tenant.mts` crea al dueño pero no le define
@@ -1079,7 +1091,8 @@ salida_canario=$(docker run --rm --network "$RED_OBJETIVO" \
     --nombre="$NOMBRE_CANARIO" \
     --modulos=ORDENES_DE_TRABAJO \
     --duenio="$MAIL_CANARIO" \
-    --duenio-nombre="Canario" 2>&1) || rc_canario=$?
+    --duenio-nombre="Canario" \
+    --exento 2>&1) || rc_canario=$?
 printf '%s\n' "$salida_canario"
 if [[ "$rc_canario" -ne 0 ]]; then
   if grep -q 'ya existe un tenant con el subdominio' <<<"$salida_canario"; then

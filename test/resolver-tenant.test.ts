@@ -114,11 +114,10 @@ describe('resolverTenant', () => {
   })
 
   // Suspendido a mano Y con fecha, y no "vencido hace 20 días" con estado
-  // ACTIVO: los archivos de test corren en paralelo contra la misma base, y
-  // test/suscripcion-schema.test.ts afirma que hay_locales_con_cobro() da
-  // false con todos los locales exentos. Un local ACTIVO con acceso_hasta,
-  // aunque sea por milisegundos, lo pone en rojo de forma intermitente; uno
-  // SUSPENDIDO no cuenta para esa función. La aritmética de gracia y
+  // ACTIVO. Nació para no poner en rojo la aserción "false con todos
+  // exentos" de test/suscripcion-schema.test.ts; desde Task 10 esa aserción
+  // arma sus propios locales exentos en una transacción con ROLLBACK y ya no
+  // depende de lo que commiteen otros archivos. La aritmética de gracia y
   // suspensión por pago ya la fija lib/suscripcion/acceso.test.ts: acá lo
   // que importa es el tipo de `accesoHasta` y que `acceso` venga calculado.
   it('devuelve accesoHasta como Date y el acceso calculado', async () => {

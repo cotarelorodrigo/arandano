@@ -1,4 +1,5 @@
 import { pool } from '@/lib/db'
+import { configuracionMercadoPago } from '@/lib/suscripcion/configuracion'
 import type { HealthCheck } from './types'
 
 const postgresCheck: HealthCheck = {
@@ -186,6 +187,44 @@ const tenantCheck: HealthCheck = {
 }
 
 /**
+ * Que ningún local que paga esté sin forma de pagar.
+ *
+ * Sin credenciales de Mercado Pago el cobro falla cerrado: /suscripcion dice
+ * que no está disponible y no se puede suscribir nadie. Eso es inocuo mientras
+ * todos los locales sean exentos —como queda prod tras la migración—, así que
+ * el deploy de este ciclo no queda atado a tener la cuenta productiva lista
+ * (spec 2026-12-02, "Integración"). Pero un local con `acceso_hasta` corre
+ * hacia la suspensión sin poder evitarlo, y eso sí amerita el rollback.
+ *
+ * Con credenciales no se pregunta nada a la base: el caso que importa ya está
+ * cubierto, y es un ida y vuelta menos en cada sondeo.
+ *
+ * `hay_locales_con_cobro()` y no un SELECT sobre `tenants`: la app, sin GUC,
+ * no ve ninguna fila (RLS), y la función devuelve un booleano y nada más.
+ */
+const cobroCheck: HealthCheck = {
+  name: 'cobro',
+  timeoutMs: 2000,
+  run: async () => {
+    if (configuracionMercadoPago() !== null) return 'mercadopago=configurado'
+
+    const { rows } = await pool.query('SELECT hay_locales_con_cobro() AS hay')
+    const hay = rows[0]?.hay
+    // Falla cerrado ante una respuesta que no sea un booleano: un `undefined`
+    // leído como "no hay" dejaría pasar justo el caso que este check atrapa.
+    if (typeof hay !== 'boolean') {
+      throw new Error(`hay_locales_con_cobro() devolvió ${JSON.stringify(hay)} y no un booleano`)
+    }
+    if (hay) {
+      throw new Error(
+        'hay locales que pagan y Mercado Pago no está configurado: cargar MP_ACCESS_TOKEN y MP_WEBHOOK_SECRET',
+      )
+    }
+    return 'mercadopago=sin configurar, ningún local paga'
+  },
+}
+
+/**
  * La lista de checks del healthcheck.
  *
  * Sólo entra acá lo que puede FALLAR. El SHA y el uptime del proceso son
@@ -194,4 +233,4 @@ const tenantCheck: HealthCheck = {
  * PENDIENTE — ver CLAUDE.md: falta el check de pg-boss, que espera a que
  * pg-boss se configure.
  */
-export const checks: HealthCheck[] = [postgresCheck, rolCheck, tenantCheck]
+export const checks: HealthCheck[] = [postgresCheck, rolCheck, tenantCheck, cobroCheck]

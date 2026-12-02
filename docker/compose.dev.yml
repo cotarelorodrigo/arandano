@@ -91,6 +91,13 @@ services:
       # stacks distintos, y un token compartido entre entornos entrena a
       # copiarlo también al que sí tiene datos de clientes.
       ARANDANO_SALUD_TOKEN: dev-salud-no-es-secreto
+      # MP_ACCESS_TOKEN y MP_WEBHOOK_SECRET NO van en este bloque, a
+      # diferencia de compose.prod.yml: llegan por `env_file: ../.env.dev`
+      # (ver .env.example). Un `MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}` acá se
+      # interpolaría desde docker/.env —que no existe—, no desde .env.dev, y
+      # `environment:` le gana a `env_file`: dejaría las dos vacías en el
+      # contenedor aunque .env.dev las tenga. En prod no pasa porque los dos
+      # caminos leen el mismo /srv/arandano/prod/.env.
     volumes:
       - ../:/app
       - node_modules:/app/node_modules

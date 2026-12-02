@@ -84,6 +84,19 @@ services:
       # fallaba contra un canario ausente y disparaba el rollback automático
       # de un deploy sano.
       TENANT_CANARIO_SUBDOMINIO: canario
+      # Las credenciales de Mercado Pago (spec 2026-12-02, "Integración").
+      # Compose las interpola desde /srv/arandano/prod/.env —el mismo archivo
+      # que el `env_file` de arriba—, así que el valor es idéntico por los dos
+      # caminos: declararlas acá deja versionado que el stack las lee.
+      #
+      # `:-` y NO `:?`, al revés que CLOUDFLARE_API_TOKEN: vacías, el cobro
+      # falla cerrado (/suscripcion dice que no está disponible) y el deploy no
+      # queda atado a tener la cuenta productiva de Mercado Pago. Lo que sí
+      # duele lo atrapa el check `cobro` del healthcheck: sin ellas y con algún
+      # local que paga, rollback. Cargarlas en el .env antes del primer local
+      # no exento.
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
+      MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
     # Sin cap de CPU: con cpu_shares alto gana bajo contención y aprovecha
     # los dos cores cuando dev está quieto.
     cpu_shares: 1024

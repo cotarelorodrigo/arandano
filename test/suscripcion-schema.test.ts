@@ -224,8 +224,19 @@ describe('las funciones nuevas', () => {
   it('hay_locales_con_cobro: false con todos exentos, true con uno que paga', async () => {
     // En una transacción del owner con ROLLBACK: otro archivo de tests que
     // mire esta función no tiene que ver el local que acá se vuelve pago.
+    //
+    // Y "todos exentos" lo arma el test, sin commitear, en vez de suponerlo:
+    // los archivos corren en paralelo contra la misma base y varios dejan
+    // locales con acceso_hasta commiteado (el alta de crear-tenant.mts, sin
+    // --exento, nace en trial). El LOCK frena a los escritores de `tenants`
+    // —no a los lectores— mientras dura la transacción: en READ COMMITTED,
+    // un alta commiteada entre el UPDATE y el SELECT volvería a poner un
+    // local que paga. La función es STABLE y SECURITY DEFINER pero corre en
+    // esta transacción, así que ve el UPDATE sin commitear.
     await owner.query('BEGIN')
     try {
+      await owner.query('LOCK TABLE tenants IN SHARE ROW EXCLUSIVE MODE')
+      await owner.query('UPDATE tenants SET acceso_hasta = NULL WHERE acceso_hasta IS NOT NULL')
       const antes = await owner.query('SELECT hay_locales_con_cobro() AS hay')
       expect(antes.rows[0].hay).toBe(false)
       await owner.query('UPDATE tenants SET acceso_hasta = now() WHERE id = $1', [idTenant])
