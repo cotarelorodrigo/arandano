@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { accesoEfectivo, accesoTrasCobro, extenderAcceso, DIAS_DE_GRACIA } from './acceso'
+
+const T0 = new Date('2026-12-10T12:00:00Z')
+const DIA = 24 * 60 * 60 * 1000
+const mas = (d: Date, ms: number) => new Date(d.getTime() + ms)
+
+describe('accesoEfectivo', () => {
+  it('un tenant SUSPENDIDO está suspendido sin importar la fecha', () => {
+    expect(accesoEfectivo({ estado: 'SUSPENDIDO', accesoHasta: null }, T0)).toBe('suspendido')
+    expect(accesoEfectivo({ estado: 'SUSPENDIDO', accesoHasta: mas(T0, DIA) }, T0)).toBe('suspendido')
+  })
+
+  it('sin accesoHasta (exento) el acceso es normal', () => {
+    expect(accesoEfectivo({ estado: 'ACTIVO', accesoHasta: null }, T0)).toBe('normal')
+  })
+
+  it('recorre normal, gracia y suspendido_por_pago en los bordes exactos', () => {
+    const t = { estado: 'ACTIVO' as const, accesoHasta: T0 }
+    const fin = mas(T0, DIAS_DE_GRACIA * DIA)
+    expect(accesoEfectivo(t, mas(T0, -1))).toBe('normal')
+    expect(accesoEfectivo(t, T0)).toBe('gracia')
+    expect(accesoEfectivo(t, mas(fin, -1))).toBe('gracia')
+    expect(accesoEfectivo(t, fin)).toBe('suspendido_por_pago')
+  })
+})
+
+describe('extenderAcceso', () => {
+  it('nunca retrocede', () => {
+    expect(extenderAcceso(T0, mas(T0, -DIA))).toEqual(T0)
+    expect(extenderAcceso(T0, mas(T0, DIA))).toEqual(mas(T0, DIA))
+  })
+
+  it('el exento sigue exento', () => {
+    expect(extenderAcceso(null, T0)).toBeNull()
+  })
+})
+
+describe('accesoTrasCobro', () => {
+  it('sin próximo débito suma un mes calendario, sin pasarse de fin de mes', () => {
+    const r = accesoTrasCobro({ fechaDebito: new Date('2026-01-31T12:00:00Z'), proximoDebito: null })
+    expect(r).toEqual(new Date('2026-02-28T12:00:00Z'))
+  })
+
+  it('con próximo débito lo devuelve tal cual', () => {
+    const p = new Date('2026-03-05T00:00:00Z')
+    expect(accesoTrasCobro({ fechaDebito: T0, proximoDebito: p })).toBe(p)
+  })
+})
