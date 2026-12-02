@@ -1,6 +1,6 @@
 import type { RolUsuario } from '@/lib/auth/sesion'
 import type { TenantResuelto } from '@/lib/tenant/resolver'
-import { finDeGracia } from './acceso'
+import { finDeGracia, graciaSilenciosa } from './acceso'
 import type { PrecioPlan } from './precios'
 
 /**
@@ -10,7 +10,8 @@ import type { PrecioPlan } from './precios'
  * Sin copy acá: sólo QUÉ avisar y con qué datos. El texto, que cambia según el
  * rol, es de `components/suscripcion/aviso-de-cobro.tsx`.
  *
- * - **gracia**: dueño y empleado. El empleado no puede pagar, pero es quien
+ * - **gracia**: dueño y empleado, pasados los `DIAS_DE_GRACIA_SILENCIOSA`
+ *   de un local que paga (Ruling 12; un trial vencido, desde el primer día). El empleado no puede pagar, pero es quien
  *   está en el mostrador el día que el local se suspende: tiene que saberlo
  *   antes para avisarle al dueño.
  * - **suba**: sólo el dueño, y sólo la de SU plan. Un local exento no paga, así
@@ -39,7 +40,9 @@ export function avisosDeCobro(e: {
   const avisos: Aviso[] = []
   // `acceso` ya viene calculado (accesoEfectivo) y es lo que decide si la app
   // deja entrar: el aviso de gracia sale de ahí para no contradecirlo.
-  if (tenant.acceso === 'gracia') {
+  // Los primeros días de gracia de un local que paga son, casi siempre, el
+  // webhook del cobro que todavía no llegó (Ruling 12): ahí no se avisa nada.
+  if (tenant.acceso === 'gracia' && !graciaSilenciosa(tenant, e.ahora)) {
     avisos.push({
       tipo: 'gracia',
       suspendeEl: finDeGracia(tenant.accesoHasta),

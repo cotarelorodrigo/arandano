@@ -7,6 +7,11 @@ export const DIAS_DE_GRACIA = 10
 export const DIAS_DE_TRIAL = 5
 export const DIAS_DE_AVISO_DE_PRECIO = 30
 export const HORAS_DE_ACCESO_PROVISORIO = 48
+// Ruling 12 (revisión final, I3): acceso_hasta es el instante del próximo
+// débito, así que todo local que paga entra en gracia hasta que llega el
+// webhook del cobro aprobado. Durante estos primeros días de gracia no se
+// avisa nada; el acceso y la fecha de suspensión no cambian.
+export const DIAS_DE_GRACIA_SILENCIOSA = 3
 // Mercado Pago pide `end_date` cuando hay `start_date`: ponemos uno lejano.
 export const ANIOS_DE_HORIZONTE = 10
 
@@ -30,6 +35,18 @@ export function accesoEfectivo(
   if (ahora < t.accesoHasta) return 'normal'
   if (ahora < finDeGracia(t.accesoHasta)) return 'gracia'
   return 'suspendido_por_pago'
+}
+
+/**
+ * Si el local está en los primeros días de gracia de un cobro que todavía puede
+ * entrar (Ruling 12). Sólo un local ACTIVO: un trial vencido no espera ningún
+ * cobro y su aviso ("Tu prueba terminó", ruling 7) sale desde el primer día.
+ * No cambia el acceso: es para los avisos y la línea de estado.
+ */
+export function graciaSilenciosa(t: { estado: EstadoTenant; accesoHasta: Date | null }, ahora: Date): boolean {
+  if (t.estado !== 'ACTIVO' || t.accesoHasta === null) return false
+  if (accesoEfectivo(t, ahora) !== 'gracia') return false
+  return ahora.getTime() < t.accesoHasta.getTime() + DIAS_DE_GRACIA_SILENCIOSA * MS_POR_DIA
 }
 
 /** Nunca retrocede: max(actual, propuesto). null (exento) se queda null. */

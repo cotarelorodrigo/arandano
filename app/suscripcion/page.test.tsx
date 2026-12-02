@@ -143,6 +143,24 @@ describe('/suscripcion', () => {
     expect(html).toContain('Dar de baja')
   })
 
+  // Ruling 12 (revisión final, I3): los primeros días de gracia de un local
+  // que paga son, casi siempre, el webhook del cobro que todavía no llegó.
+  it('ACTIVO en los primeros días de gracia: no dice que el pago no entró', async () => {
+    estado.sesion = sesion({ estado: 'ACTIVO', planId: 'p-n', accesoHasta: new Date(Date.now() - DIA), acceso: 'gracia' })
+    estado.viva = viva('authorized')
+    const html = await render()
+    expect(html).not.toContain('El pago no entró')
+    expect(html).toContain('se está procesando')
+    expect(html).toContain('Cambiar de plan')
+  })
+
+  it('ACTIVO pasados los días de silencio: "El pago no entró"', async () => {
+    estado.sesion = sesion({ estado: 'ACTIVO', planId: 'p-n', accesoHasta: new Date(Date.now() - 4 * DIA), acceso: 'gracia' })
+    estado.viva = viva('authorized')
+    const html = await render()
+    expect(html).toContain('El pago no entró')
+  })
+
   it('suspendido por pago: lo dice, y no ofrece "Volver" a pantallas que lo traen de vuelta', async () => {
     estado.sesion = sesion({ estado: 'ACTIVO', accesoHasta: new Date(Date.now() - 12 * DIA), acceso: 'suspendido_por_pago' })
     const html = await render()

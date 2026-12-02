@@ -13,6 +13,10 @@ import { diasRestantes, type Aviso } from '@/lib/suscripcion/avisos'
  * esto", todavía se puede resolver— y no rojo; trial y suba son información,
  * en el gris de siempre.
  *
+ * Qué avisos llegan acá lo decide `avisosDeCobro`, no este archivo: entre
+ * otras cosas, el silencio de los primeros días de gracia de un local que paga
+ * (Ruling 12, `DIAS_DE_GRACIA_SILENCIOSA`). Si llega una gracia, se dibuja.
+ *
  * `role="status"` y no `alert`: se dibuja en cada pantalla, y un lector de
  * pantalla que interrumpe en cada navegación entrena a ignorarlo.
  */

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { accesoEfectivo, accesoTrasCobro, extenderAcceso, DIAS_DE_GRACIA } from './acceso'
+import {
+  accesoEfectivo,
+  accesoTrasCobro,
+  extenderAcceso,
+  graciaSilenciosa,
+  DIAS_DE_GRACIA,
+  DIAS_DE_GRACIA_SILENCIOSA,
+} from './acceso'
 
 const T0 = new Date('2026-12-10T12:00:00Z')
 const DIA = 24 * 60 * 60 * 1000
@@ -62,5 +69,32 @@ describe('accesoTrasCobro', () => {
     expect(accesoTrasCobro({ fechaDebito: debito, proximoDebito: debito })).toEqual(
       new Date('2026-02-28T12:00:00Z'),
     )
+  })
+})
+
+// Ruling 12 (revisión final, I3): acceso_hasta es el instante del próximo
+// débito, así que todo local que paga pasa por la gracia hasta que entra el
+// webhook del cobro. Los primeros días no se avisa nada; el acceso no cambia.
+describe('graciaSilenciosa', () => {
+  const activo = { estado: 'ACTIVO' as const, accesoHasta: T0 }
+
+  it(`un local ACTIVO en los primeros ${DIAS_DE_GRACIA_SILENCIOSA} días de gracia está en silencio`, () => {
+    expect(graciaSilenciosa(activo, T0)).toBe(true)
+    expect(graciaSilenciosa(activo, mas(T0, DIAS_DE_GRACIA_SILENCIOSA * DIA - 1))).toBe(true)
+    expect(graciaSilenciosa(activo, mas(T0, DIAS_DE_GRACIA_SILENCIOSA * DIA))).toBe(false)
+  })
+
+  it('fuera de la gracia no hay silencio que guardar', () => {
+    expect(graciaSilenciosa(activo, mas(T0, -1))).toBe(false)
+    expect(graciaSilenciosa(activo, mas(T0, DIAS_DE_GRACIA * DIA))).toBe(false)
+    expect(graciaSilenciosa({ estado: 'ACTIVO', accesoHasta: null }, T0)).toBe(false)
+  })
+
+  it('un trial vencido no espera ningún cobro: no hay silencio (ruling 7)', () => {
+    expect(graciaSilenciosa({ estado: 'TRIAL', accesoHasta: T0 }, mas(T0, DIA))).toBe(false)
+  })
+
+  it('el acceso no cambia: sigue siendo gracia', () => {
+    expect(accesoEfectivo(activo, mas(T0, DIA))).toBe('gracia')
   })
 })

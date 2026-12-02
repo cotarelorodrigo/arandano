@@ -231,7 +231,8 @@ describe('layout de la aplicación', () => {
         id: 'un-id',
         nombre: 'Local de prueba',
         estado: 'ACTIVO',
-        accesoHasta: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+        // Pasados los días de gracia silenciosa (Ruling 12): antes no hay aviso.
+        accesoHasta: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
         planId: null,
         acceso: 'gracia',
       },

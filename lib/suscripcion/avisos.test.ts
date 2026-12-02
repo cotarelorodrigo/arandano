@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { avisosDeCobro, diasRestantes } from './avisos'
-import { DIAS_DE_GRACIA } from './acceso'
+import { DIAS_DE_GRACIA, DIAS_DE_GRACIA_SILENCIOSA } from './acceso'
 import type { PrecioPlan } from './precios'
 import type { TenantResuelto } from '@/lib/tenant/resolver'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -57,7 +57,7 @@ describe('avisosDeCobro', () => {
   })
 
   it(`un DUENO en gracia ve la fecha de suspensión: accesoHasta + ${DIAS_DE_GRACIA} días`, () => {
-    const accesoHasta = new Date(AHORA.getTime() - 2 * DIA)
+    const accesoHasta = new Date(AHORA.getTime() - (DIAS_DE_GRACIA_SILENCIOSA + 1) * DIA)
     const t = tenant({ accesoHasta, acceso: 'gracia' })
     expect(avisosDeCobro({ rol: 'DUENO', tenant: t, precios: SIN_SUBAS, ahora: AHORA })).toEqual([
       {
@@ -69,10 +69,29 @@ describe('avisosDeCobro', () => {
   })
 
   it('un EMPLEADO en gracia también ve el aviso (con otro copy, que decide el componente)', () => {
-    const accesoHasta = new Date(AHORA.getTime() - 2 * DIA)
+    const accesoHasta = new Date(AHORA.getTime() - (DIAS_DE_GRACIA_SILENCIOSA + 1) * DIA)
     const t = tenant({ accesoHasta, acceso: 'gracia' })
     const avisos = avisosDeCobro({ rol: 'EMPLEADO', tenant: t, precios: SIN_SUBAS, ahora: AHORA })
     expect(avisos.map((a) => a.tipo)).toEqual(['gracia'])
+  })
+
+  // Ruling 12 (revisión final, I3): el webhook del cobro llega después del
+  // instante del débito. Los primeros días de gracia de un local que paga no
+  // se avisa nada, ni al dueño ni al empleado.
+  it(`un local ACTIVO en los primeros ${DIAS_DE_GRACIA_SILENCIOSA} días de gracia no ve el aviso`, () => {
+    for (const dias of [0, 1, DIAS_DE_GRACIA_SILENCIOSA - 0.01]) {
+      const t = tenant({ accesoHasta: new Date(AHORA.getTime() - dias * DIA), acceso: 'gracia' })
+      for (const rol of ['DUENO', 'EMPLEADO'] as const) {
+        expect(avisosDeCobro({ rol, tenant: t, precios: SIN_SUBAS, ahora: AHORA })).toEqual([])
+      }
+    }
+  })
+
+  it(`a los ${DIAS_DE_GRACIA_SILENCIOSA} días justos de gracia, el aviso aparece`, () => {
+    const t = tenant({ accesoHasta: new Date(AHORA.getTime() - DIAS_DE_GRACIA_SILENCIOSA * DIA), acceso: 'gracia' })
+    expect(avisosDeCobro({ rol: 'DUENO', tenant: t, precios: SIN_SUBAS, ahora: AHORA }).map((a) => a.tipo)).toEqual([
+      'gracia',
+    ])
   })
 
   // Ruling del coordinador: un trial que vence sin pagar no tiene "un pago que

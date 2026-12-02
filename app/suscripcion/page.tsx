@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ArrowLeft, LogOut } from 'lucide-react'
 import { exigirDuenioParaSuscripcion, type Sesion } from '@/lib/auth/sesion'
 import { formatearFechaCorta, formatearPrecio } from '@/lib/formato/mostrar'
-import { finDeGracia } from '@/lib/suscripcion/acceso'
+import { finDeGracia, graciaSilenciosa } from '@/lib/suscripcion/acceso'
 import { configuracionMercadoPago } from '@/lib/suscripcion/configuracion'
 import { suscripcionDelLocal } from '@/lib/suscripcion/consultar'
 import { puertoMercadoPago } from '@/lib/suscripcion/mercadopago'
@@ -81,7 +81,7 @@ export default async function PaginaSuscripcion() {
       <Card titulo="Estado del local">
         <div className="flex flex-col gap-1 p-[14px] lg:p-[18px]">
           <p className="text-sm text-foreground">
-            {lineaDeEstado({ tenant, accesoHasta, autorizada })}
+            {lineaDeEstado({ tenant, accesoHasta, autorizada, ahora })}
           </p>
           {planActual ? (
             <p className="text-sm text-muted-foreground">
@@ -132,10 +132,12 @@ function lineaDeEstado({
   tenant,
   accesoHasta,
   autorizada,
+  ahora,
 }: {
   tenant: Sesion['tenant']
   accesoHasta: Date
   autorizada: boolean
+  ahora: Date
 }): string {
   const suspende = formatearFechaCorta(finDeGracia(accesoHasta))
   // Un trial vencido nunca pagó: no se le dice que un pago falló (ruling 7,
@@ -145,6 +147,12 @@ function lineaDeEstado({
   if (tenant.acceso === 'suspendido_por_pago') {
     if (trial) return 'Tu prueba terminó y el local está suspendido. Elegí un plan para volver a usarlo.'
     return `El local está suspendido por falta de pago desde el ${suspende}. Elegí un plan para volver a usarlo.`
+  }
+  // Ruling 12: los primeros días de gracia de un local que paga no se dice que
+  // el pago no entró — casi siempre es el webhook del cobro que no llegó.
+  if (tenant.acceso === 'gracia' && graciaSilenciosa({ estado: tenant.estado, accesoHasta }, ahora)) {
+    if (autorizada) return `Activo. El débito del ${formatearFechaCorta(accesoHasta)} se está procesando.`
+    return `Activo hasta el ${formatearFechaCorta(accesoHasta)}.`
   }
   if (tenant.acceso === 'gracia') {
     if (trial) return `Tu prueba terminó. El local sigue andando hasta el ${suspende}: elegí un plan antes para no perder el acceso.`
