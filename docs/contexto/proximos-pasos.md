@@ -4294,8 +4294,44 @@ Y del producto:
     falla después de que Mercado Pago creó el `PreApproval`, lo cancela allá
     (mejor esfuerzo); si no, sus cobros quedarían `ignorada` para siempre.
   - **`suscribir` rechaza, en el servidor, un local con suscripción
-    `authorized`**: el cambio va por `cambiarDePlan`. Sin esto, abandonar un
-    checkout le saca un débito vivo y le deja un plan más caro sin pagar.
+    `authorized` y el acceso al día** (`YA_SUSCRIPTO`): el cambio va por
+    `cambiarDePlan`. Sin esto, abandonar un checkout le saca un débito vivo y
+    le deja un plan más caro sin pagar. El chequeo vive en
+    `administrar.suscribir`, contra la misma lectura con la que cancela la
+    previa.
+  - **`accesoTrasCobro` no le cree a ciegas a `next_payment_date`**: usa la más
+    tardía entre esa fecha y la del débito más un mes. Una fecha vieja (Mercado
+    Pago todavía no la corrió, o es la de un PreApproval cancelado) dejaba sin
+    acreditar un cobro aprobado (revisión final, I2).
+  - **Un cobro aprobado pasa a `authorized` una suscripción viva todavía
+    `pending`**, sin las 48 h: si la notificación `authorized` se pierde,
+    `aplicar-precios` la saltearía para siempre.
+
+  **Decisiones de la revisión final, del controller: las revisa el dueño.**
+  - **Ruling 12 — los primeros 3 días de gracia de un local que paga no
+    avisan.** `acceso_hasta` es el instante del débito, así que todo local que
+    paga pasaba por "Tu pago no entró" hasta que llegaba el webhook. El aviso y
+    la línea de estado de `/suscripcion` callan durante
+    `DIAS_DE_GRACIA_SILENCIOSA` (3, en `lib/suscripcion/acceso.ts`); el acceso
+    no cambia y el trial vencido avisa igual. Si estuviera mal: un dueño cuyo
+    pago falló de verdad se entera 3 días después (le quedan 7 de gracia); es
+    una constante. A confirmar con lo que mida la verificación (cuánto tarda el
+    webhook del cobro).
+  - **Ruling 13 — las 48 h provisorias, una vez por local.** Sólo si el local
+    no tiene otra suscripción que terminó sin ningún cobro, y nunca para una
+    que Arándano ya canceló. Corta el ciclo baja → alta → tarjeta que autoriza
+    y no paga, que compraba 48 h + 10 días de gracia por vuelta. Si estuviera
+    mal: un dueño legítimo cuya primera tarjeta falló —o que abandonó un
+    checkout antes— no tiene las 48 h en el segundo intento y espera al primer
+    cobro (que en un local vencido sale en el momento).
+  - **Ruling 14 — un local atrasado con la suscripción viva paga con otro
+    medio.** Mercado Pago cancela recién al tercer débito rechazado, así que al
+    vencer la gracia la suscripción seguía `authorized` y la pantalla no
+    ofrecía cómo pagar. En gracia (pasado el silencio) o suspendido,
+    `/suscripcion` ofrece *Pagar con otro medio* y `suscribir` deja pasar sobre
+    una `authorized`, cancelándola primero. Si estuviera mal: podría crearse un
+    segundo PreApproval mientras el primero reintenta; lo acota cancelar el
+    anterior antes de crear.
   - **El layout de `(app)` nunca da 500 por los avisos de cobro**: si cargarlos
     falla, se registra y se dibuja sin avisos.
   - **`compose.dev.yml` no lleva líneas `${MP_*:-}`**: `environment:` pisa a
@@ -4305,17 +4341,13 @@ Y del producto:
     volvió determinista porque el gate corre la suite.
 
   **Menores diferidos, a sabiendas.**
-  - Un `authorized` tardío de una suscripción que Arándano ya canceló pisa
-    `estado_mp` y podría dar las 48 h (habría que saltearlo si `cancelada_en`
-    está puesto).
   - `cambiarPlan`: si Mercado Pago ya cambió el monto y la escritura a la base
     falla, queda desfasado, y `aplicar-precios` (la base manda) lo devuelve al
     monto viejo al día siguiente. Ídem el `UPDATE` de `aplicar-precios` sin
     compare-and-set: un cambio de plan entre su `SELECT` y su `PUT` se pisa por
     un día.
   - La action `cambiarDePlan` no exige, del lado del servidor, que la
-    suscripción viva esté `authorized`; el chequeo de `suscribir` queda fuera de
-    la lectura de Task 7 (carrera acotada); `preciosDePlanes` que tire sigue
+    suscripción viva esté `authorized`; `preciosDePlanes` que tire sigue
     dando 500 en `/suscripcion` (es un error de datos).
   - `darDeBaja` usa `new Date()` y `cambiarPlan` al mismo plan igual llama a
     Mercado Pago. `health-cobro` asevera `toBeDefined` en sus casos verdes.

@@ -1154,8 +1154,13 @@ cuentas y pagar. El orden:
      de la app: es lo que hace con una firma que no valida);
    - a cuánto tiempo del alta llega el primer cobro (el spec infiere ~1 hora);
    - que `acceso_hasta` y `estado` quedan como pide el spec: `estado = ACTIVO`
-     y `acceso_hasta` en la `next_payment_date` de la suscripción, o a un mes
-     del cobro si no vino; y mientras no hay cobro, al menos `ahora + 48 h`.
+     y `acceso_hasta` en la más tardía entre la `next_payment_date` de la
+     suscripción y un mes después del cobro; y mientras no hay cobro, al menos
+     `ahora + 48 h`;
+   - **cuánto tarda el webhook del cobro aprobado respecto de la fecha del
+     débito** (en el segundo débito, o mirando `date_created` del
+     `authorized_payment` contra la llegada): de eso depende que alcancen los
+     `DIAS_DE_GRACIA_SILENCIOSA` (ver *Cuando un cobro no entra*).
 8. **El punto que decide el ciclo: cambiar el monto sobre una suscripción
    `authorized`.** Desde `/suscripcion`, cambiar a otro plan (llama a
    `cambiarMonto`: `PUT /preapproval/{id}` con `auto_recurring.transaction_amount`).
@@ -1222,6 +1227,36 @@ antes de tener la cuenta productiva lista. Para encenderlo:
 5. **Comprobar:** el healthcheck detallado tiene que decir
    `cobro: mercadopago=configurado`, y `/suscripcion` de un local no exento ya
    ofrece los planes en vez de "el cobro no está disponible".
+
+### Cuando un cobro no entra
+
+Lo que hace la app sola, para saber qué está viendo un dueño que escribe
+(decisiones de la revisión final, Rulings 12–14; las tres son del controller y
+las revisa el dueño):
+
+- **Los primeros 3 días de gracia no se avisa nada.** `acceso_hasta` es el
+  instante del próximo débito, así que todo local que paga queda en gracia
+  hasta que llega el webhook del cobro aprobado. Durante
+  `DIAS_DE_GRACIA_SILENCIOSA` (`lib/suscripcion/acceso.ts`) ni el dueño ni el
+  empleado ven "Tu pago no entró", y `/suscripcion` dice que el débito "se está
+  procesando". El acceso y la fecha de suspensión (10 días después de
+  `acceso_hasta`) no cambian. Un trial vencido avisa desde el primer día.
+- **Pasado el silencio, el dueño puede pagar con otro medio.** Mercado Pago no
+  cancela la suscripción hasta el tercer débito rechazado, así que un local en
+  gracia o suspendido suele tener todavía una `authorized` viva. `/suscripcion`
+  le ofrece *Pagar con otro medio*: elegir plan y mail de nuevo; `suscribir`
+  cancela la anterior en Mercado Pago **antes** de crear la nueva (nunca dos
+  débitos vivos) y la nueva cobra ya. Con el acceso al día, volver a
+  suscribirse sigue rechazado (`YA_SUSCRIPTO`): eso es un cambio de plan.
+- **Las 48 h provisorias al autorizar van una vez por local.** No se dan si el
+  local ya tiene una suscripción que terminó sin ningún cobro (cortan el ciclo
+  baja → alta → tarjeta que autoriza pero no paga). Un checkout abandonado que
+  después se reemplazó también cuenta: ese dueño espera al primer cobro, que
+  en un local vencido sale en el momento.
+- **Un cobro acredita aunque `next_payment_date` venga vieja**: el acceso va a
+  la más tardía entre esa fecha y un mes después del débito. Y un cobro
+  aprobado de una suscripción todavía `pending` (la notificación `authorized`
+  se perdió) la pasa a `authorized`, así `aplicar-precios` la alcanza.
 
 ### El timer diario de precios
 
