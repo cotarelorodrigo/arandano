@@ -1094,10 +1094,14 @@ cuentas y pagar. El orden:
    ```
 
 5. **Exponer dev con Tailscale Funnel, sólo durante la prueba.** Dev escucha
-   únicamente por Tailscale, así que Mercado Pago no le llega sin esto:
+   únicamente por Tailscale, así que Mercado Pago no le llega sin esto. **El
+   destino tiene que ser la IP de Tailscale, no el puerto pelado**: dev publica
+   la app sólo en `100.64.81.63:3000` (`docker/compose.dev.yml`), y
+   `tailscale funnel 3000` apunta a `127.0.0.1:3000`, donde no escucha nada
+   (el funnel quedaría apuntando a nada y el webhook nunca llegaría).
 
    ```bash
-   tailscale funnel --bg 3000
+   tailscale funnel --bg http://100.64.81.63:3000
    tailscale funnel status        # anotar la URL https://….ts.net
    ```
 
@@ -1113,9 +1117,30 @@ cuentas y pagar. El orden:
    de pagar: Mercado Pago reintenta una notificación durante horas con la firma
    original, así que se paga primero con la base normal (el checkout y el
    `back_url` necesitan `cobro.dev.arandano.app`) y después se cambia
-   `DOMINIO_BASE` para recibir los webhooks. Restaurar la línea al terminar. Si
-   esto resulta incómodo, decidirlo con el dueño en el momento; lo que importa
-   es poder ver llegar los webhooks reales.
+   `DOMINIO_BASE` para recibir los webhooks. Restaurar la línea al terminar.
+
+   **Alternativa que no toca dev: un proxy local descartable delante del
+   funnel**, que reescribe el `Host` a `dev.arandano.app`. Un Caddyfile de un
+   solo uso, fuera del repo (por ejemplo `/tmp/funnel-host.Caddyfile`):
+
+   ```
+   {
+     auto_https off
+   }
+   http://127.0.0.1:8088 {
+     reverse_proxy 100.64.81.63:3000 {
+       header_up Host dev.arandano.app
+     }
+   }
+   ```
+
+   Se corre con `caddy run --config /tmp/funnel-host.Caddyfile` (o con la imagen
+   de Caddy del stack, en otra terminal) y el funnel apunta al proxy en vez de a
+   dev: `tailscale funnel --bg http://127.0.0.1:8088`. Así dev no se toca y el
+   webhook llega con el `Host` correcto, también en el pago inicial. Apagarlo al
+   terminar junto con el funnel. **Cuál de las dos se usa lo decide el dueño en
+   el momento de la verificación**; lo que importa es poder ver llegar los
+   webhooks reales.
 6. **En el panel de la aplicación de prueba**, configurar el webhook en
    `<URL del funnel>/api/mercadopago`, evento **Planes y suscripciones**, y
    copiar el secreto a `MP_WEBHOOK_SECRET` si no era el mismo.
@@ -1146,9 +1171,10 @@ cuentas y pagar. El orden:
 9. **Pagar con un mail distinto del `payer_email`** y anotar el error que ve el
    pagador. Si es confuso, ajustar la aclaración sobre el mail en
    `app/suscripcion/`.
-10. **Apagar el funnel** (`tailscale funnel --bg off 3000`, o `tailscale funnel
-    reset`) y comprobar con `tailscale funnel status` que no queda nada
-    expuesto.
+10. **Apagar el funnel** con `tailscale funnel reset` (la ayuda de la CLI sólo
+    ofrece `<destino>`, `status` y `reset`) y comprobar con `tailscale funnel
+    status` que no queda nada expuesto. Si se usó el proxy descartable, matarlo
+    también.
 11. **Anotar lo medido** en la entrada del ciclo de
     `docs/contexto/proximos-pasos.md` (reemplazar el "pendiente") y corregir lo
     que el spec marcó como *inferencia* y salió distinto.
