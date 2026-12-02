@@ -8,6 +8,8 @@ const SIN_TENANT_ID: Record<string, string> = {
   tenants: 'es la raíz; se aísla por id en vez de por tenant_id',
   _prisma_migrations: 'metadatos de Prisma; no tiene datos de ningún tenant',
   arca_store: 'el store de la librería `facturas` (reservas de número, tickets de ARCA, bloqueo de secuencia): las claves llevan entorno y CUIT, y el ticket es de Arándano, no de un local; sólo la toca lib/facturacion/arca.ts',
+  planes_comerciales: 'catálogo global de planes de Arándano; la app sólo lee, escribe el owner con `npm run planes:precio`',
+  precios_de_plan: 'catálogo global de planes de Arándano; la app sólo lee, escribe el owner con `npm run planes:precio`',
   leads: 'un interesado de la landing no es cliente de ningún tenant todavía; la protege el privilegio (REVOKE SELECT en setup-db-roles.sh), no RLS',
 }
 

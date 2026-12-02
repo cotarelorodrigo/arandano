@@ -351,6 +351,40 @@ BEGIN
 END
 $$;
 
+-- planes_comerciales y precios_de_plan: el catálogo global de planes de
+-- Arándano. Igual que leads, no tienen tenant_id, así que no hay policy que
+-- las proteja y lo único que queda es el privilegio. A diferencia de leads,
+-- acá el SELECT se conserva: la landing y /suscripcion muestran los precios.
+-- Lo que se saca es escribir: un precio que la app pudiera tocar es un precio
+-- que cualquier query inyectada baja a $1 o sube sin el aviso de 30 días que
+-- exige el CHECK de la migración. Las escribe el owner, con la migración que
+-- las carga y con `npm run planes:precio`.
+--
+-- cobros_de_suscripcion: la séptima tabla-libro. Su propia línea por el mismo
+-- motivo que las de arriba: el default privilege le da UPDATE y DELETE a toda
+-- tabla nueva. Es lo que la plata del plan efectivamente cobró, y de donde va
+-- a leer la facturación: un cobro que se edita es una factura que se emite
+-- por otro monto. La puerta de atrás por cascada está cerrada en el schema:
+-- suscripcion_id es ON DELETE RESTRICT, así que borrar una suscripción con
+-- cobros falla. El UPDATE sobre `suscripciones` se conserva: ahí se escriben
+-- estado_mp, monto_en_mp y cancelada_en.
+--
+-- Mismo guard to_regclass que los otros: este script corre también antes de
+-- la primera migración, cuando las tablas todavía no existen.
+DO $$
+BEGIN
+  IF to_regclass('public.planes_comerciales') IS NOT NULL THEN
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE ON public.planes_comerciales FROM arandano_app';
+  END IF;
+  IF to_regclass('public.precios_de_plan') IS NOT NULL THEN
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE ON public.precios_de_plan FROM arandano_app';
+  END IF;
+  IF to_regclass('public.cobros_de_suscripcion') IS NOT NULL THEN
+    EXECUTE 'REVOKE UPDATE, DELETE ON public.cobros_de_suscripcion FROM arandano_app';
+  END IF;
+END
+$$;
+
 -- Las funciones NO llevan default privilege de EXECUTE, y es deliberado. Una
 -- función SECURITY DEFINER es la vía por la que la app lee lo que RLS le esconde
 -- por diseño: es la superficie que SALTEA el aislamiento, no una que el
@@ -413,6 +447,16 @@ DO $$
 BEGIN
   IF to_regprocedure('public.resolver_tenant(text)') IS NOT NULL THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.resolver_tenant(text) TO arandano_app';
+  END IF;
+  -- Las tres del cobro del plan (migración 20261202120000_suscripcion).
+  IF to_regprocedure('public.resolver_tenant_acceso(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.resolver_tenant_acceso(text) TO arandano_app';
+  END IF;
+  IF to_regprocedure('public.tenant_de_preapproval(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.tenant_de_preapproval(text) TO arandano_app';
+  END IF;
+  IF to_regprocedure('public.hay_locales_con_cobro()') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.hay_locales_con_cobro() TO arandano_app';
   END IF;
 END
 $$;

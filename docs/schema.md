@@ -121,6 +121,18 @@ erDiagram
     timestamptz(3) creado_en
     timestamptz(3) actualizado_en
   }
+  cobros_de_suscripcion {
+    uuid id PK
+    uuid tenant_id FK
+    uuid suscripcion_id FK
+    uuid plan_id FK
+    text mp_authorized_payment_id UK
+    text mp_payment_id "opcional"
+    decimal(12,2) monto
+    text estado
+    timestamptz(3) fecha_debito
+    timestamptz(3) creado_en
+  }
   configuraciones_de_canje {
     uuid tenant_id PK, FK
     moneda moneda
@@ -286,6 +298,13 @@ erDiagram
     timestamptz(3) pagado_en
     timestamptz(3) creado_en
   }
+  planes_comerciales {
+    uuid id PK
+    clave_plan clave UK
+    text nombre
+    integer orden
+    boolean activo
+  }
   planes_de_pago {
     uuid id PK
     uuid tenant_id FK "único junto a medio, nombre"
@@ -297,6 +316,14 @@ erDiagram
     timestamptz(3) desactivado_en "opcional"
     timestamptz(3) creado_en
     timestamptz(3) actualizado_en
+  }
+  precios_de_plan {
+    uuid id PK
+    uuid plan_id FK
+    decimal(12,2) monto
+    timestamptz(3) anunciado_en
+    timestamptz(3) vigente_desde
+    boolean carga_inicial
   }
   rangos_de_bateria {
     uuid id PK
@@ -317,6 +344,17 @@ erDiagram
     timestamptz(3) creado_en
     timestamptz(3) actualizado_en
   }
+  suscripciones {
+    uuid id PK
+    uuid tenant_id FK
+    uuid plan_id FK
+    text mp_preapproval_id UK
+    text estado_mp
+    decimal(12,2) monto_en_mp
+    text payer_email
+    timestamptz(3) creada_en
+    timestamptz(3) cancelada_en "opcional"
+  }
   tenant_modules {
     uuid tenant_id PK, FK
     modulo modulo PK
@@ -332,6 +370,8 @@ erDiagram
     integer proximo_numero_orden
     decimal(12,2) cotizacion_usd "opcional"
     timestamptz(3) cotizacion_usd_en "opcional"
+    timestamptz(3) acceso_hasta "opcional"
+    uuid plan_id FK "opcional"
     timestamptz(3) creado_en
     timestamptz(3) actualizado_en
   }
@@ -423,14 +463,20 @@ erDiagram
   ediciones_venta ||--o{ pagos_archivados : "ON DELETE CASCADE"
   modelos_de_canje ||--o{ valores_de_canje : "ON DELETE CASCADE"
   ordenes_de_trabajo ||--o{ eventos_orden : "ON DELETE CASCADE"
+  planes_comerciales |o--o{ tenants : "ON DELETE RESTRICT"
+  planes_comerciales ||--o{ cobros_de_suscripcion : "ON DELETE RESTRICT"
+  planes_comerciales ||--o{ precios_de_plan : "ON DELETE RESTRICT"
+  planes_comerciales ||--o{ suscripciones : "ON DELETE RESTRICT"
   planes_de_pago |o--o{ pagos : "ON DELETE RESTRICT"
   planes_de_pago |o--o{ pagos_archivados : "ON DELETE RESTRICT"
   rangos_de_bateria ||--o{ valores_de_canje : "ON DELETE CASCADE"
+  suscripciones ||--o{ cobros_de_suscripcion : "ON DELETE RESTRICT"
   tenants ||--o{ accounts : "ON DELETE CASCADE"
   tenants ||--o{ articulos : "ON DELETE CASCADE"
   tenants ||--o{ cajas : "ON DELETE CASCADE"
   tenants ||--o{ categorias : "ON DELETE CASCADE"
   tenants ||--o{ clientes : "ON DELETE CASCADE"
+  tenants ||--o{ cobros_de_suscripcion : "ON DELETE CASCADE"
   tenants ||--o{ conversaciones_bot : "ON DELETE CASCADE"
   tenants ||--o{ cotizaciones_del_dolar : "ON DELETE CASCADE"
   tenants ||--o{ ediciones_venta : "ON DELETE CASCADE"
@@ -446,6 +492,7 @@ erDiagram
   tenants ||--o{ planes_de_pago : "ON DELETE CASCADE"
   tenants ||--o{ rangos_de_bateria : "ON DELETE CASCADE"
   tenants ||--o{ sessions : "ON DELETE CASCADE"
+  tenants ||--o{ suscripciones : "ON DELETE CASCADE"
   tenants ||--o{ tenant_modules : "ON DELETE CASCADE"
   tenants ||--o{ unidades_articulo : "ON DELETE CASCADE"
   tenants ||--o{ users : "ON DELETE CASCADE"
@@ -483,6 +530,7 @@ erDiagram
 
 ## Enums
 
+- **clave_plan**: `BASICO`, `NEGOCIO`, `PROFESIONAL`
 - **condicion_fiscal**: `MONOTRIBUTO`, `RESPONSABLE_INSCRIPTO`, `EXENTO`, `NO_ALCANZADO`
 - **direccion_mensaje**: `ENTRANTE`, `SALIENTE`
 - **estado_fiscal**: `SIN_VERIFICAR`, `VERIFICADA`
