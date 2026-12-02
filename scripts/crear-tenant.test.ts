@@ -4,6 +4,7 @@ import { promisify } from 'node:util'
 import { Client } from 'pg'
 import { parsearArgumentos } from './crear-tenant.mts'
 import { urlOwner } from '../test/postgres-efimero'
+import { DIAS_DE_TRIAL } from '../lib/suscripcion/acceso.ts'
 
 const ejecutar = promisify(execFile)
 
@@ -80,6 +81,25 @@ describe('parsearArgumentos', () => {
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.motivo).toContain('--preset')
   })
+
+  it('sin --exento el local nace con cobro; --exento lo deja exento', () => {
+    const sin = parsearArgumentos(BASE)
+    expect(sin.ok && sin.args.exento).toBe(false)
+    const con = parsearArgumentos([...BASE, '--exento'])
+    expect(con.ok && con.args.exento).toBe(true)
+  })
+
+  it('--exento no lleva valor: --exento=si es un argumento inválido', () => {
+    // Aceptar `--exento=no` y leerlo como exento sería peor que rechazarlo: el
+    // operador escribió "no" y el local queda sin cobro.
+    for (const arg of ['--exento=si', '--exento=no', '--exento=']) {
+      const r = parsearArgumentos([...BASE, arg])
+      expect(r.ok, arg).toBe(false)
+      // "no lleva valor" y no sólo "--exento": un "argumento desconocido:
+      // --exento" también lo nombra, y pasaría sin que el flag exista.
+      if (!r.ok) expect(r.motivo).toBe('--exento no lleva valor: se pasa solo, sin =')
+    }
+  })
 })
 
 /**
@@ -132,6 +152,57 @@ describe('el binario (npx tsx scripts/crear-tenant.mts)', () => {
       expect(rows).toHaveLength(1)
       expect(rows[0].email).toBe('dueno-tenant-binario@ejemplo.test')
       expect(rows[0].rol).toBe('DUENO')
+    } finally {
+      await owner.end()
+    }
+  }, 30_000)
+
+  /** Corre el alta con los argumentos extra y devuelve el `acceso_hasta` del
+   *  tenant creado, medido contra `now()` de la base en días. */
+  async function altaYAcceso(owner: Client, extra: string[]) {
+    const subdominio = `binario-acceso-${Date.now()}`
+    await ejecutar(
+      'npx',
+      [
+        'tsx',
+        'scripts/crear-tenant.mts',
+        `--subdominio=${subdominio}`,
+        '--nombre=Tenant del trial',
+        `--duenio=dueno-${subdominio}@ejemplo.test`,
+        '--duenio-nombre=Dueño',
+        ...extra,
+      ],
+      { env: envDelProceso() },
+    )
+    const { rows } = await owner.query(
+      `SELECT acceso_hasta,
+              extract(epoch FROM acceso_hasta - now()) / 86400 AS dias
+         FROM tenants WHERE subdominio = $1`,
+      [subdominio],
+    )
+    expect(rows).toHaveLength(1)
+    return rows[0] as { acceso_hasta: Date | null; dias: string | null }
+  }
+
+  it(`sin --exento, el local nace en trial: acceso_hasta a ${DIAS_DE_TRIAL} días`, async () => {
+    const owner = new Client({ connectionString: urlOwner() })
+    await owner.connect()
+    try {
+      const { acceso_hasta, dias } = await altaYAcceso(owner, [])
+      expect(acceso_hasta).toBeInstanceOf(Date)
+      // ±1 minuto: entre el INSERT y este SELECT pasa el arranque de tsx.
+      expect(Math.abs(Number(dias) - DIAS_DE_TRIAL)).toBeLessThan(1 / (24 * 60))
+    } finally {
+      await owner.end()
+    }
+  }, 30_000)
+
+  it('con --exento, el local nace sin cobro: acceso_hasta NULL', async () => {
+    const owner = new Client({ connectionString: urlOwner() })
+    await owner.connect()
+    try {
+      const { acceso_hasta } = await altaYAcceso(owner, ['--exento'])
+      expect(acceso_hasta).toBeNull()
     } finally {
       await owner.end()
     }

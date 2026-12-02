@@ -15,7 +15,7 @@ const estado = vi.hoisted(() => ({ tenantId: '', subdominio: '', cookie: '' }))
 vi.mock('@/lib/tenant/desde-request', () => ({
   tenantDelRequest: async () => ({
     tipo: 'tenant',
-    tenant: { id: estado.tenantId, nombre: 'Ventas acciones test', estado: 'TRIAL' },
+    tenant: { id: estado.tenantId, nombre: 'Ventas acciones test', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
     subdominio: estado.subdominio,
   }),
 }))
@@ -475,7 +475,7 @@ describe('corregirPagos', () => {
 
   it('sin VENTAS_EDITAR no llega al motor', async () => {
     sesionMock.mockResolvedValue({
-      tenant: { id: TENANT, nombre: 'Local de prueba', estado: 'TRIAL' },
+      tenant: { id: TENANT, nombre: 'Local de prueba', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'local-de-prueba',
       usuario: { id: USUARIO, nombre: 'Un empleado', email: 'e@ejemplo.test', rol: 'EMPLEADO' },
     })

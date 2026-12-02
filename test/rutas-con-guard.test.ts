@@ -16,6 +16,9 @@ const FUERA_DEL_GRUPO: Record<string, string> = {
     'la cachea el service worker y se sirve a alguien SIN conexión: exigir sesión ' +
     'sería exigir un viaje a la base justo cuando no hay red. No muestra ningún ' +
     'dato: es un cartel que no nombra al local',
+  'app/suscripcion/page.tsx':
+    'tiene que abrir para un dueño suspendido por falta de pago, y el layout de (app) ' +
+    'lo redirige acá: adentro del grupo sería un bucle; llama a exigirDuenioParaSuscripcion()',
 }
 
 // Las cuatro extensiones que Next resuelve, no sólo .tsx: una página escrita
@@ -52,6 +55,14 @@ describe('cobertura del guard de sesión', () => {
           `guard, o hay que declarar por qué no lo necesita`,
       ).toBe(true)
     }
+  })
+
+  // La lista blanca dice por qué cada página no necesita el layout del grupo;
+  // para /suscripcion el motivo es que trae su propia guarda, y eso se
+  // comprueba en vez de creérselo a la razón escrita.
+  it('/suscripcion llama a su propia guarda', () => {
+    const fuente = readFileSync('app/suscripcion/page.tsx', 'utf8')
+    expect(fuente).toContain('exigirDuenioParaSuscripcion()')
   })
 
   it('el layout del grupo exige sesión', () => {

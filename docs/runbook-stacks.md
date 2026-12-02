@@ -859,6 +859,14 @@ DOMINIO_BASE=dev.arandano.app \
     --modulos=ORDENES_DE_TRABAJO --duenio=flor@ejemplo.com --duenio-nombre="Flor"
 ```
 
+**Desde el ciclo de cobro, `tenant:crear` crea el local en un trial de 5
+días** (`acceso_hasta = ahora + 5 días`): es lo que va a hacer el registro
+público, y a los 15 días (5 de trial y 10 de gracia) el local se suspende por falta
+de pago. Un local que no tiene que pagar nunca (el canario,
+uno propio, una demo que se quiere dejar viva) se da de alta con `--exento`
+(`acceso_hasta` queda en `NULL`). Los locales que ya existían antes del ciclo
+quedaron exentos por la migración.
+
 El dueño se crea sin contraseña: `tenant:crear` corre como `arandano_owner`,
 con `pg` pelado, y no tiene de dónde sacar un hash en el formato correcto que
 Better Auth después pueda verificar. Definirla es el paso siguiente.
@@ -994,8 +1002,11 @@ de `tenants` y con uno inventado devuelva 0.
   paso 14 en el gate, ni ensayo ni prod necesitan un alta manual previa,
   ni siquiera en el primer deploy que introduce el check.
 - En **dev** sí hay que crearlo a mano, una vez, con el comando de arriba
-  (con `--subdominio=canario` en vez de `flor`): `deploy.sh` nunca corre
-  contra dev, así que ningún paso automático lo va a crear ahí.
+  (con `--subdominio=canario` en vez de `flor`, **y con `--exento`**):
+  `deploy.sh` nunca corre contra dev, así que ningún paso automático lo va a
+  crear ahí. Sin `--exento`, el canario nace en un trial de 5 días y después
+  entra en la gracia y se suspende por falta de pago, como cualquier local
+  (ver *Cobro con Mercado Pago*). En stage, ensayo y prod el gate ya lo pasa.
 
 **La fila del canario es dato de producción load-bearing, no un dato de
 prueba descartable.** Detalle completo, y por qué no se puede borrar ni
@@ -1038,3 +1049,315 @@ docker run --rm --network arandano-prod_default \
 El aviso de que llegó uno lo emite `lib/leads/notificar.ts`, que hoy escribe un
 log estructurado con el prefijo `[lead]`. Mientras no exista la Cloud API de
 Meta, ése es el lugar donde mirar — o directamente este comando.
+
+## Cobro con Mercado Pago
+
+Cómo se verifica, se enciende y se opera el cobro del plan a cada local
+(ciclo del 2026-12-02; spec en
+`docs/superpowers/specs/2026-12-02-suscripcion-mercado-pago-design.md`). El
+código cobra con una suscripción de Mercado Pago por local; Arándano guarda
+hasta cuándo tiene acceso pago cada uno (`tenants.acceso_hasta`) y todo lo
+demás se deriva de esa fecha.
+
+### Verificación contra Mercado Pago: PENDIENTE, y bloquea el deploy que enciende el cobro
+
+**Estado: sin hacer.** La integración (`lib/suscripcion/mercadopago.ts` y
+`notificacion.ts`) está escrita sólo contra la documentación y probada contra un
+doble del puerto. Nunca habló con Mercado Pago. Se verifica **después del merge
+a `main` y antes del deploy**, con el dueño, porque dev monta `/root/arandano`
+(no el worktree donde se construyó) y porque hace falta el dueño para crear las
+cuentas y pagar. El orden:
+
+1. **Merge a `main`.** Dev ya sirve ese código.
+2. **El dueño crea las cuentas de prueba** en el panel de Mercado Pago
+   Developers (o con el MCP de Mercado Pago): una cuenta **vendedora** de
+   prueba con una aplicación de *Suscripciones*, y una cuenta **compradora** de
+   prueba. Son **dos aplicaciones distintas** a la de producción: la prueba
+   manual nunca puede desviar notificaciones de prod.
+3. **Cargar las credenciales de prueba en `.env.dev`**, sin comillas:
+   `MP_ACCESS_TOKEN` (el de la vendedora de prueba) y `MP_WEBHOOK_SECRET` (el de
+   la aplicación de prueba). Recrear la app de dev para que las lea
+   (`env_file` se lee al arrancar):
+
+   ```bash
+   docker compose -p arandano-dev -f docker/compose.dev.yml up -d --force-recreate app
+   ```
+
+4. **Dar de alta un local de dev en trial** (sin `--exento`; mismo reescrito de
+   host que en *Crear un tenant*) y definirle clave con `usuario:clave`:
+
+   ```bash
+   MIGRATE_DATABASE_URL="$(grep -m1 MIGRATE_DATABASE_URL .env.dev | cut -d= -f2- | sed 's/@postgres:5432/@100.64.81.63:5433/')" \
+   DOMINIO_BASE=dev.arandano.app \
+     npm run tenant:crear -- --subdominio=cobro --nombre="Local de cobro" \
+       --duenio=cobro@ejemplo.com --duenio-nombre="Cobro"
+   ```
+
+5. **Exponer dev con Tailscale Funnel, sólo durante la prueba.** Dev escucha
+   únicamente por Tailscale, así que Mercado Pago no le llega sin esto. **El
+   destino tiene que ser la IP de Tailscale, no el puerto pelado**: dev publica
+   la app sólo en `100.64.81.63:3000` (`docker/compose.dev.yml`), y
+   `tailscale funnel 3000` apunta a `127.0.0.1:3000`, donde no escucha nada
+   (el funnel quedaría apuntando a nada y el webhook nunca llegaría).
+
+   ```bash
+   tailscale funnel --bg http://100.64.81.63:3000
+   tailscale funnel status        # anotar la URL https://….ts.net
+   ```
+
+   **Ojo con el `Host`, que es el obstáculo de esta prueba.** La ruta
+   `/api/mercadopago` sólo responde en el ápex (`tenantDelRequest()` tiene que
+   dar `apex`, si no contesta 404), y el ápex de dev es `dev.arandano.app`
+   (`DOMINIO_BASE` en `docker/compose.dev.yml`). Un request que entra por el
+   funnel trae `Host: <algo>.ts.net`, que la app trata como dominio ajeno: 404,
+   y Mercado Pago lo ve como un webhook roto. Funnel no reescribe el `Host`.
+   Salida: durante la fase del webhook, recrear la app de dev con
+   `DOMINIO_BASE=<host del funnel>` (editando la línea del compose a mano, sin
+   commitearla) para que el ápex sea el del funnel. Se puede hacer **después**
+   de pagar: Mercado Pago reintenta una notificación durante horas con la firma
+   original, así que se paga primero con la base normal (el checkout y el
+   `back_url` necesitan `cobro.dev.arandano.app`) y después se cambia
+   `DOMINIO_BASE` para recibir los webhooks. Restaurar la línea al terminar.
+
+   **Alternativa que no toca dev: un proxy local descartable delante del
+   funnel**, que reescribe el `Host` a `dev.arandano.app`. Un Caddyfile de un
+   solo uso, fuera del repo (por ejemplo `/tmp/funnel-host.Caddyfile`):
+
+   ```
+   {
+     auto_https off
+   }
+   http://127.0.0.1:8088 {
+     reverse_proxy 100.64.81.63:3000 {
+       header_up Host dev.arandano.app
+     }
+   }
+   ```
+
+   Se corre con `caddy run --config /tmp/funnel-host.Caddyfile` (o con la imagen
+   de Caddy del stack, en otra terminal) y el funnel apunta al proxy en vez de a
+   dev: `tailscale funnel --bg http://127.0.0.1:8088`. Así dev no se toca y el
+   webhook llega con el `Host` correcto, también en el pago inicial. Apagarlo al
+   terminar junto con el funnel. **Cuál de las dos se usa lo decide el dueño en
+   el momento de la verificación**; lo que importa es poder ver llegar los
+   webhooks reales.
+6. **En el panel de la aplicación de prueba**, configurar el webhook en
+   `<URL del funnel>/api/mercadopago`, evento **Planes y suscripciones**, y
+   copiar el secreto a `MP_WEBHOOK_SECRET` si no era el mismo.
+7. **Suscribirse pagando con la cuenta compradora de prueba**, desde
+   `/suscripcion` del local `cobro`, con el mail de esa compradora como
+   `payer_email`. Anotar:
+   - qué webhooks llegan y en qué orden (`subscription_preapproval`,
+     `subscription_authorized_payment`);
+   - qué trae `data.id` en cada tipo;
+   - que `x-signature` viene y valida (si la ruta responde 404, mirar el log
+     de la app: es lo que hace con una firma que no valida);
+   - a cuánto tiempo del alta llega el primer cobro (el spec infiere ~1 hora);
+   - que `acceso_hasta` y `estado` quedan como pide el spec: `estado = ACTIVO`
+     y `acceso_hasta` en la más tardía entre la `next_payment_date` de la
+     suscripción y un mes después del cobro; y mientras no hay cobro, al menos
+     `ahora + 48 h`;
+   - **cuánto tarda el webhook del cobro aprobado respecto de la fecha del
+     débito** (en el segundo débito, o mirando `date_created` del
+     `authorized_payment` contra la llegada): de eso depende que alcancen los
+     `DIAS_DE_GRACIA_SILENCIOSA` (ver *Cuando un cobro no entra*).
+8. **El punto que decide el ciclo: cambiar el monto sobre una suscripción
+   `authorized`.** Desde `/suscripcion`, cambiar a otro plan (llama a
+   `cambiarMonto`: `PUT /preapproval/{id}` con `auto_recurring.transaction_amount`).
+   Entrar al panel de la **compradora** de prueba y mirar la suscripción:
+   **¿le pide volver a autorizar?** Anotar además desde qué débito rige el
+   monto nuevo.
+
+   > **Si pide volver a autorizar: FRENAR ACÁ y volver al dueño.** La decisión
+   > 3 del spec (las subas de precio alcanzan a los ya suscriptos, sin que
+   > nadie intervenga) deja de ser automática: cada suba obligaría a cada
+   > local a reautorizar. No se deploya el cobro hasta que el dueño decida qué
+   > hacer.
+9. **Pagar con un mail distinto del `payer_email`** y anotar el error que ve el
+   pagador. Si es confuso, ajustar la aclaración sobre el mail en
+   `app/suscripcion/`.
+10. **Apagar el funnel** con `tailscale funnel reset` (la ayuda de la CLI sólo
+    ofrece `<destino>`, `status` y `reset`) y comprobar con `tailscale funnel
+    status` que no queda nada expuesto. Si se usó el proxy descartable, matarlo
+    también.
+11. **Anotar lo medido** en la entrada del ciclo de
+    `docs/contexto/proximos-pasos.md` (reemplazar el "pendiente") y corregir lo
+    que el spec marcó como *inferencia* y salió distinto.
+
+Hasta que esto esté hecho, **no se enciende el cobro en producción**: se puede
+deployar el ciclo, pero sin credenciales (ver abajo) y con todos los locales
+exentos, que es como queda prod tras la migración.
+
+### Encender el cobro en producción
+
+El deploy del ciclo **no exige** las variables: sin credenciales el cobro falla
+cerrado (`/suscripcion` dice que no está disponible) y el healthcheck sólo se
+pone rojo si además existe algún local no exento. Así el ciclo se puede deployar
+antes de tener la cuenta productiva lista. Para encenderlo:
+
+1. **Copiar el compose de prod, antes del próximo deploy.** El gate compara
+   `/srv/arandano/prod/docker-compose.yml` contra `docker/compose.prod.yml` y
+   aborta si difieren. **Esto es obligatorio para el PRIMER deploy de esta rama,
+   se encienda el cobro o no**: el compose trae las variables `MP_*` nuevas.
+
+   ```bash
+   cp docker/compose.prod.yml /srv/arandano/prod/docker-compose.yml
+   ```
+
+2. **Crear la aplicación de Suscripciones de Mercado Pago en la cuenta personal
+   del dueño** (decisión del dueño por ahora; costo de cambiarla después en
+   `docs/contexto/riesgos-y-decisiones-abiertas.md`). En esa aplicación:
+   - webhook en `https://arandano.app/api/mercadopago`, evento **Planes y
+     suscripciones**;
+   - el **Access Token** de producción y la **clave secreta del webhook**.
+3. **Cargarlos en `/srv/arandano/prod/.env`, SIN comillas.**
+
+   ```
+   MP_ACCESS_TOKEN=APP_USR-xxxxxxxx
+   MP_WEBHOOK_SECRET=xxxxxxxx
+   ```
+
+   Sin comillas porque `scripts/aplicar-precios.sh` lee este archivo con
+   `docker run --env-file`, que **no** las saca (el `env_file:` de Compose sí):
+   un `MP_ACCESS_TOKEN="APP_USR-…"` llegaría al contenedor con las comillas
+   adentro y Mercado Pago contestaría 401 todos los días. El script lo chequea y
+   se niega a correr con comillas.
+4. **Recrear la app** para que tome las variables (se leen al arrancar), o
+   deployar: el siguiente `deploy.sh` las toma solo.
+5. **Comprobar:** el healthcheck detallado tiene que decir
+   `cobro: mercadopago=configurado`, y `/suscripcion` de un local no exento ya
+   ofrece los planes en vez de "el cobro no está disponible".
+
+### Cuando un cobro no entra
+
+Lo que hace la app sola, para saber qué está viendo un dueño que escribe
+(decisiones de la revisión final, Rulings 12–14; las tres son del controller y
+las revisa el dueño):
+
+- **Los primeros 3 días de gracia no se avisa nada.** `acceso_hasta` es el
+  instante del próximo débito, así que todo local que paga queda en gracia
+  hasta que llega el webhook del cobro aprobado. Durante
+  `DIAS_DE_GRACIA_SILENCIOSA` (`lib/suscripcion/acceso.ts`) ni el dueño ni el
+  empleado ven "Tu pago no entró", y `/suscripcion` dice que el débito "se está
+  procesando". El acceso y la fecha de suspensión (10 días después de
+  `acceso_hasta`) no cambian. Un trial vencido avisa desde el primer día.
+- **Pasado el silencio, el dueño puede pagar con otro medio.** Mercado Pago no
+  cancela la suscripción hasta el tercer débito rechazado, así que un local en
+  gracia o suspendido suele tener todavía una `authorized` viva. `/suscripcion`
+  le ofrece *Pagar con otro medio*: elegir plan y mail de nuevo; `suscribir`
+  cancela la anterior en Mercado Pago **antes** de crear la nueva (nunca dos
+  débitos vivos) y la nueva cobra ya. Con el acceso al día, volver a
+  suscribirse sigue rechazado (`YA_SUSCRIPTO`): eso es un cambio de plan.
+- **Las 48 h provisorias al autorizar van una vez por local.** No se dan si el
+  local ya tiene una suscripción que terminó sin ningún cobro (cortan el ciclo
+  baja → alta → tarjeta que autoriza pero no paga). Un checkout abandonado que
+  después se reemplazó también cuenta: ese dueño espera al primer cobro, que
+  en un local vencido sale en el momento.
+- **Un cobro acredita aunque `next_payment_date` venga vieja**: el acceso va a
+  la más tardía entre esa fecha y un mes después del débito. Y un cobro
+  aprobado de una suscripción todavía `pending` (la notificación `authorized`
+  se perdió) la pasa a `authorized`, así `aplicar-precios` la alcanza.
+
+### El timer diario de precios
+
+Las subas de precio anunciadas se aplican a las suscripciones de Mercado Pago
+con `scripts/aplicar-precios.sh`, que dispara un timer de systemd del host a las
+09:00 UTC (06:00 ART): hasta que exista pg-boss no hay dónde colgar un job. Como
+los backups, **un timer que deja de correr no avisa**, así que lleva su propio
+dead man's switch. Una sola vez:
+
+1. En healthchecks.io, crear un check **separado** (no compartir el de los
+   backups: uno sano taparía al otro): `arandano-aplicar-precios`, period 1
+   día, grace 2 horas. Anotar la URL de ping.
+2. Agregarla a `/etc/arandano/backup.env` (el mismo archivo 0600 de los
+   backups; `sudo -e` lo edita sin cambiar permisos):
+
+   ```
+   ARANDANO_DMS_PRECIOS_URL=https://hc-ping.com/XXXXXXXX
+   ```
+
+3. Instalar el timer (idempotente):
+
+   ```bash
+   sudo ./scripts/setup-host.sh
+   systemctl list-timers arandano-aplicar-precios.timer
+   ```
+
+4. Probarlo una vez a mano **con `MP_*` ya cargadas en el `.env` de prod**:
+
+   ```bash
+   sudo ./scripts/aplicar-precios.sh
+   journalctl -u arandano-aplicar-precios.service -n 50
+   ```
+
+   Sin suscripciones atrasadas no hace nada y pinga igual: lo que prueba es que
+   la imagen, la red y el `.env` andan. Si falta la URL del dead man's switch o
+   hay comillas en una variable, sale con el motivo en el log.
+
+Sin `ARANDANO_DMS_PRECIOS_URL` el script se niega a correr (error explícito, no
+silencio): sin alarma, el día que el timer se pare nadie se entera, y una suba
+anunciada quedaría sin aplicar.
+
+### Anunciar una suba de precio
+
+`npm run planes:precio` inserta un precio nuevo con `vigente_desde = ahora + 30
+días` (no acepta menos: es una promesa al cliente, y la base la repite con un
+`CHECK`). Desde ese momento los dueños de los locales de ese plan ven el aviso
+en la app, y el día que rige el timer diario se la aplica a cada suscripción.
+Corre como `arandano_owner`, así que se llega igual que a `leads` y a
+`definir-clave`. Contra **dev**:
+
+```bash
+MIGRATE_DATABASE_URL="$(grep -m1 MIGRATE_DATABASE_URL .env.dev | cut -d= -f2- | sed 's/@postgres:5432/@100.64.81.63:5433/')" \
+  npm run planes:precio -- --plan=PROFESIONAL --monto=89900
+```
+
+Contra **producción**, adentro de la imagen de migración, enganchada a la red
+del stack (el Postgres de prod no publica puertos; el host de la URL ya es
+`@postgres:5432`, sin reescribir):
+
+```bash
+SHA=$(docker inspect --format '{{.Config.Image}}' arandano-prod-app-1 | cut -d: -f2)
+docker run --rm --network arandano-prod_default \
+  -e MIGRATE_DATABASE_URL="$(grep -m1 MIGRATE_DATABASE_URL /srv/arandano/prod/.env | cut -d= -f2-)" \
+  --entrypoint npx "arandano-migrate:$SHA" \
+  tsx scripts/precio-de-plan.mts --plan=PROFESIONAL --monto=89900
+```
+
+`--plan` es `BASICO`, `NEGOCIO` o `PROFESIONAL` (Premium es a medida) y `--monto`
+son pesos enteros, IVA incluido. Imprime la fecha desde la que rige. **No hay
+comando para borrar o corregir un precio anunciado**: las filas son el historial
+y no se editan ni se borran. **Verificar plan y monto antes de apretar Enter**:
+un anuncio equivocado ya se le mostró a los dueños y no hay camino prolijo para
+retirarlo (el spec no construyó uno); corregirlo es una decisión del dueño, no
+un `DELETE` a mano.
+
+Para aplicar a mano (sin esperar al timer) un precio que ya rige: `sudo
+./scripts/aplicar-precios.sh`.
+
+### El check `cobro` del healthcheck
+
+Pasa en dos casos: hay credenciales de Mercado Pago
+(`cobro: mercadopago=configurado`) o no las hay pero **ningún local paga**
+(`mercadopago=sin configurar, ningún local paga`). Se pone **rojo**, y por lo
+tanto el deploy revierte, en un solo caso:
+
+> `hay locales que pagan y Mercado Pago no está configurado: cargar
+> MP_ACCESS_TOKEN y MP_WEBHOOK_SECRET`
+
+Significa que existe al menos un local con `acceso_hasta` no nulo —no exento—
+y la app no ve las dos variables. Ese local corre hacia la suspensión sin
+poder pagar. Qué hacer:
+
+- **Primero, ¿es un error o es un local de más?** Un `tenant:crear` sin
+  `--exento` (el canario, una demo) crea un local que paga. Si no debía pagar,
+  se corrige en la base como `arandano_owner` (`UPDATE tenants SET
+  acceso_hasta = NULL …`); no se cargan credenciales para tapar un alta mal
+  hecha.
+- Si el local sí paga: cargar `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en
+  `/srv/arandano/prod/.env` (sin comillas) y recrear la app, como en *Encender
+  el cobro en producción*.
+- También sale rojo, con otro mensaje, si `hay_locales_con_cobro()` falla o
+  devuelve algo que no es un booleano: es falla cerrada a propósito. Ahí el
+  problema es el `EXECUTE` de la función (`setup-db-roles.sh` lo otorga por
+  nombre; ver *El `EXECUTE` de una función nueva no es automático*).

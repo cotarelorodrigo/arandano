@@ -122,19 +122,40 @@ describe('Rubros', () => {
 })
 
 describe('Planes', () => {
-  const html = () => renderToStaticMarkup(<Planes />)
+  // Los vigentes que la página lee de `precios_de_plan`: acá van por prop, que
+  // es justamente el punto — la sección ya no tiene un precio propio.
+  const VIGENTES = { BASICO: 24900, NEGOCIO: 44900, PROFESIONAL: 79900 } as const
+  const html = (precios: Partial<Record<'BASICO' | 'NEGOCIO' | 'PROFESIONAL', number>> = VIGENTES) =>
+    renderToStaticMarkup(<Planes precios={precios} />)
+  /** El texto como lo lee una persona: sin etiquetas y con los espacios juntados. */
+  const texto = (marcado: string) => marcado.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
   it('trae su título y su bajada', () => {
     expect(html()).toContain('Precios claros, en pesos')
     expect(html()).toContain('El plan limita capacidad, no rubro.')
   })
 
-  it('muestra los cuatro planes con su precio', () => {
+  it('muestra los cuatro planes', () => {
     const salida = html()
-    for (const plan of PLANES) {
-      expect(salida).toContain(plan.nombre)
-      expect(salida).toContain(plan.precio ?? plan.textoSinPrecio ?? '')
-    }
+    for (const plan of PLANES) expect(salida).toContain(plan.nombre)
+  })
+
+  it('el precio es el vigente que recibe, no uno escrito en el código', () => {
+    expect(texto(html())).toContain('$ 79.900')
+    // Una suba ya vigente se ve sin tocar el código de la landing.
+    expect(texto(html({ ...VIGENTES, PROFESIONAL: 89900 }))).toContain('$ 89.900')
+    expect(texto(html({ ...VIGENTES, PROFESIONAL: 89900 }))).not.toContain('79.900')
+  })
+
+  it('Premium sigue diciendo "A medida", sin número', () => {
+    expect(html()).toContain('A medida')
+  })
+
+  it('un plan sin precio (apagado, o la base no respondió) no se ofrece', () => {
+    const salida = html({ BASICO: 24900, NEGOCIO: 44900 })
+    expect(salida).not.toContain('Profesional')
+    expect(salida).toContain('Básico')
+    expect(salida).toContain('A medida')
   })
 
   it('uno solo lleva Más elegido', () => {

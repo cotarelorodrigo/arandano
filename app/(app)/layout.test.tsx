@@ -29,6 +29,11 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/vender' }))
 // 'use server' y su contrato ya lo fija test/use-server.test.ts.
 vi.mock('./acciones', () => ({ salir: vi.fn() }))
 
+// Los precios de los planes, para el aviso de suba. Por default devuelve
+// vacío; el caso del ruling 3 lo hace tirar.
+const preciosDePlanes = vi.fn<() => Promise<unknown[]>>()
+vi.mock('@/lib/suscripcion/precios', () => ({ preciosDePlanes: () => preciosDePlanes() }))
+
 async function render() {
   const { default: LayoutApp } = await import('@/app/(app)/layout')
   const elemento = await LayoutApp({ children: <p>contenido</p> })
@@ -42,6 +47,8 @@ describe('layout de la aplicación', () => {
     exigirSesion.mockReset()
     permisosDe.mockReset()
     permisosDe.mockResolvedValue(new Set())
+    preciosDePlanes.mockReset()
+    preciosDePlanes.mockResolvedValue([])
     exigirSesion.mockResolvedValue({
       tenant: { id: 'un-id', nombre: 'Local de prueba', estado: 'ACTIVO' },
       usuario: { id: 'otro-id', nombre: 'Quien sea', rol: 'DUENO' },
@@ -213,6 +220,59 @@ describe('layout de la aplicación', () => {
   it('el trigger de mobile ya no lo emite el layout — vive en Encabezado', async () => {
     const html = await render()
     expect(html).not.toContain('data-slot="sidebar-trigger"')
+  })
+
+  // Los avisos de cobro (lib/suscripcion/avisos.ts) van arriba de toda
+  // pantalla, con el copy según el rol: al dueño le dice qué hacer, al
+  // empleado a quién avisarle.
+  describe('avisos de cobro', () => {
+    const enGracia = (rol: 'DUENO' | 'EMPLEADO') => ({
+      tenant: {
+        id: 'un-id',
+        nombre: 'Local de prueba',
+        estado: 'ACTIVO',
+        // Pasados los días de gracia silenciosa (Ruling 12): antes no hay aviso.
+        accesoHasta: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
+        planId: null,
+        acceso: 'gracia',
+      },
+      usuario: { id: 'otro-id', nombre: 'Quien sea', rol },
+      subdominio: 'prueba',
+    })
+
+    it('un local exento no ve ninguno', async () => {
+      expect(await render()).not.toContain('data-aviso=')
+    })
+
+    it('al dueño en gracia le dice cuándo se suspende y lo manda a /suscripcion', async () => {
+      exigirSesion.mockResolvedValue(enGracia('DUENO'))
+      const html = await render()
+      expect(html).toContain('data-aviso="gracia"')
+      expect(html).toContain('Tu pago no entró. Si no se regulariza, el local se suspende el')
+      expect(html).toContain('Ir a suscripción')
+    })
+
+    it('al empleado en gracia le dice que avise al dueño, sin link a una pantalla que le da 403', async () => {
+      exigirSesion.mockResolvedValue(enGracia('EMPLEADO'))
+      const html = await render()
+      expect(html).toContain('Hay un problema con el pago del local. Avisale al dueño.')
+      expect(html).not.toContain('Ir a suscripción')
+    })
+
+    // Ruling del coordinador: un aviso es accesorio, la pantalla no. Si los
+    // precios no cargan, la app sigue andando sin avisos y queda en el log.
+    it('si cargar los precios tira, la pantalla se dibuja igual, sin avisos, y lo deja en el log', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      preciosDePlanes.mockRejectedValue(new Error('el plan PROFESIONAL no tiene precio vigente'))
+      const sesion = enGracia('DUENO')
+      exigirSesion.mockResolvedValue({ ...sesion, tenant: { ...sesion.tenant, planId: 'p-p' } })
+      const html = await render()
+      expect(preciosDePlanes).toHaveBeenCalled()
+      expect(html).toContain('contenido')
+      expect(html).not.toContain('data-aviso=')
+      expect(error).toHaveBeenCalled()
+      error.mockRestore()
+    })
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MODULOS, NUCLEO, PLANES, RUBROS, loQueFalta, moduloPorClave, queActiva } from './datos'
+import { MODULOS, NUCLEO, PLANES, RUBROS, loQueFalta, moduloPorClave, montoDeLista, queActiva } from './datos'
 
 /**
  * El contenido de la landing, probado como dato y no como marcado.
@@ -90,23 +90,27 @@ describe('los datos de la landing', () => {
   })
 
   describe('los planes', () => {
-    it('son cuatro, con los precios de la maqueta', () => {
-      expect(PLANES.map((plan) => plan.precio)).toEqual(['24.900', '44.900', '79.900', null])
+    it('son cuatro, y los tres con precio se cruzan con la base por clave', () => {
+      // El número vive en `precios_de_plan` (spec de suscripción, "Subir un
+      // precio"): si también viviera acá, una suba dejaría a la landing
+      // cotizando el precio viejo sin que nada avise.
+      expect(PLANES.map((plan) => plan.clave)).toEqual(['BASICO', 'NEGOCIO', 'PROFESIONAL', null])
+      for (const plan of PLANES) expect(plan).not.toHaveProperty('precio')
     })
 
-    it('sólo Premium no lleva número, y dice qué va en su lugar', () => {
+    it('sólo Premium no lleva clave, y dice qué va en su lugar', () => {
       const premium = PLANES.at(-1)
-      expect(premium?.precio).toBeNull()
+      expect(premium?.clave).toBeNull()
       expect(premium?.textoSinPrecio).toBe('A medida')
     })
 
-    it('los precios no traen el signo pegado', () => {
+    it('el monto de lista va agrupado, en pesos enteros y sin el signo pegado', () => {
       // El `$` se dibuja aparte, con su propio rol tipográfico, igual que en la
       // banda del total del punto de venta. Un signo adentro del string
       // volvería a romper esa unidad sin que nada avise.
-      for (const plan of PLANES) {
-        expect(plan.precio ?? '').not.toContain('$')
-      }
+      expect(montoDeLista(79900)).toBe('79.900')
+      expect(montoDeLista(124900)).toBe('124.900')
+      expect(montoDeLista(79900)).not.toContain('$')
     })
 
     /**

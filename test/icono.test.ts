@@ -51,8 +51,15 @@ describe('el ícono del local', () => {
   // Un local suspendido no tiene ícono: si no, queda instalable y su inicial
   // —el dato que las otras seis guardas del repo dejan de mostrar sin
   // sesión— sigue dibujándose. Mismo corte que app/manifest.ts.
-  it('corta ante un tenant suspendido', () => {
-    expect(fuente).toContain("resolucion.tenant.estado === 'SUSPENDIDO') notFound()")
+  //
+  // Mira el ACCESO efectivo, no `estado`: un local suspendido por falta de
+  // pago sigue en ACTIVO y tiene que dar 404 igual. Lista positiva (sólo
+  // normal y gracia pasan) para que un valor nuevo de Acceso corte solo.
+  it('corta ante un tenant suspendido, a mano o por falta de pago', () => {
+    expect(fuente).toContain(
+      "if (acceso !== 'normal' && acceso !== 'gracia') notFound()",
+    )
+    expect(fuente).not.toContain("estado === 'SUSPENDIDO'")
   })
 })
 

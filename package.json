@@ -13,6 +13,8 @@
     "usuario:clave": "tsx scripts/definir-clave.mts",
     "leads": "tsx scripts/leads.mts",
     "delegaciones": "tsx scripts/delegaciones.mts",
+    "planes:precio": "tsx scripts/precio-de-plan.mts",
+    "planes:aplicar-precios": "tsx scripts/aplicar-precios.mts",
     "ventas:sembrar": "tsx scripts/sembrar-ventas-dev.mts",
     "catalogo:sembrar": "tsx scripts/sembrar-catalogo-dev.mts",
     "ordenes:sembrar": "tsx scripts/sembrar-ordenes-dev.mts",

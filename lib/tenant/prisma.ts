@@ -5,7 +5,7 @@ import { prisma } from '@/lib/db'
  *  existe el tenant, así que el tenant_id de sus filas lo pone esta extensión. */
 const MODELOS_CON_TENANT = new Set([
   'User', 'Cliente', 'Articulo', 'TenantModule', 'ConfiguracionFiscal',
-  'Session', 'Account', 'Verification',
+  'Session', 'Account', 'Verification', 'Suscripcion', 'CobroDeSuscripcion',
 ])
 
 /** Operaciones que escriben filas nuevas. */

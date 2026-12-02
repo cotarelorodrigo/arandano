@@ -41,14 +41,18 @@ describe('GET /api/health', () => {
       headers: token ? { 'X-Arandano-Salud': token } : {},
     })
 
-  // Los tres checks en verde, para que el veredicto sea 'ok' y lo único que
+  // Todos los checks en verde, para que el veredicto sea 'ok' y lo único que
   // varíe entre casos sea el nivel de detalle.
   const todoSano = () => {
     process.env.GIT_SHA = 'abc1234'
-    // Despachado por SQL, porque los tres checks corren en paralelo contra el
-    // mismo mock: postgres pregunta la base, rol pregunta pg_roles, y tenant
-    // resuelve el canario por resolver_tenant().
+    // Despachado por SQL, porque los checks corren en paralelo contra el
+    // mismo mock: postgres pregunta la base, rol pregunta pg_roles, tenant
+    // resuelve el canario por resolver_tenant(), y cobro —sin credenciales de
+    // Mercado Pago en el entorno de test— pregunta hay_locales_con_cobro().
     query.mockImplementation((sql: string) => {
+      if (/hay_locales_con_cobro/.test(sql)) {
+        return Promise.resolve({ rows: [{ hay: false }] })
+      }
       if (/pg_roles/.test(sql)) {
         return Promise.resolve({
           rows: [{ rol: 'arandano_test_role', super: false, bypassrls: false, es_dueno: false }],

@@ -36,7 +36,13 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   // notFound() y no forbidden(): el spec de este ciclo dice "fuera de un
   // tenant, 404", y acá no hay que inventar qué significa un 403 en un
   // manifest.
-  if (resolucion.tenant.estado === 'SUSPENDIDO') notFound()
+  //
+  // Suspendido a mano o por falta de pago, da igual: el dueño de un local que
+  // no pagó entra a /suscripcion por el navegador, no por la app instalada.
+  // Lista positiva y no `=== 'suspendido…'`: un valor nuevo de Acceso corta
+  // solo en vez de pasar sin que nadie lo note.
+  const { acceso } = resolucion.tenant
+  if (acceso !== 'normal' && acceso !== 'gracia') notFound()
 
   const nombre = resolucion.tenant.nombre
 

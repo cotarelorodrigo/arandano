@@ -57,7 +57,10 @@ export async function POST(request: Request): Promise<Response> {
 
   const resolucion = await tenantDelRequest()
   if (resolucion.tipo !== 'tenant') return nada()
-  if (resolucion.tenant.estado === 'SUSPENDIDO') return nada()
+  // Suspendido a mano o por falta de pago: el bot no contesta en nombre de un
+  // local que no puede operar. Lista positiva, como en app/manifest.ts.
+  const { acceso } = resolucion.tenant
+  if (acceso !== 'normal' && acceso !== 'gracia') return nada()
   // El gate del rollout, con el mismo 404 genérico que todo el resto de los
   // rechazos. Hoy es redundante —un local fuera de la lista nunca pudo conectar
   // un número, así que Kapso no le manda nada— y va igual: es la última de las

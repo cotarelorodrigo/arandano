@@ -45,6 +45,20 @@ vi.mock('next/headers', () => ({
   headers: async () => new Headers({ 'x-forwarded-proto': cabeceras.proto }),
 }))
 
+// Los precios de la landing salen de `precios_de_plan`. Se mockea la lectura y
+// no la base: lo que esta página decide es qué hace con lo que recibe, incluido
+// que la lectura tire.
+const preciosDePlanes = vi.fn()
+vi.mock('@/lib/suscripcion/precios', () => ({
+  preciosDePlanes: (ahora: Date) => preciosDePlanes(ahora),
+}))
+
+const PRECIOS_DE_LA_BASE = [
+  { planId: 'p1', clave: 'BASICO', nombre: 'Básico', vigente: 24900, proximo: null },
+  { planId: 'p2', clave: 'NEGOCIO', nombre: 'Negocio', vigente: 44900, proximo: null },
+  { planId: 'p3', clave: 'PROFESIONAL', nombre: 'Profesional', vigente: 89900, proximo: null },
+]
+
 async function render() {
   const { default: Home } = await import('@/app/page')
   return Home()
@@ -58,6 +72,8 @@ describe('página raíz', () => {
     notFound.mockClear()
     forbidden.mockClear()
     redirect.mockClear()
+    preciosDePlanes.mockReset()
+    preciosDePlanes.mockResolvedValue(PRECIOS_DE_LA_BASE)
   })
 
   it('404 para un dominio ajeno', async () => {
@@ -85,12 +101,28 @@ describe('página raíz', () => {
   it('403 para un tenant suspendido', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 'x', nombre: 'Flor', estado: 'SUSPENDIDO' },
+      tenant: { id: 'x', nombre: 'Flor', estado: 'SUSPENDIDO', accesoHasta: null, planId: null, acceso: 'suspendido' },
     })
     await expect(render()).rejects.toThrow('NEXT_FORBIDDEN')
     expect(notFound).not.toHaveBeenCalled()
     expect(exigirSesion).not.toHaveBeenCalled()
     expect(redirect).not.toHaveBeenCalled()
+  })
+
+  // La suspensión por falta de pago NO es el 403 de arriba: sigue a
+  // exigirSesion, que es quien manda al dueño a /suscripcion (decisión 11).
+  // Si / cortara acá, el dueño no tendría por dónde llegar a pagar.
+  it('un tenant suspendido por falta de pago delega en exigirSesion', async () => {
+    tenantDelRequest.mockResolvedValue({
+      tipo: 'tenant',
+      tenant: { id: 'x', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: new Date('2026-01-01T00:00:00Z'), planId: null, acceso: 'suspendido_por_pago' },
+    })
+    exigirSesion.mockImplementation(() => {
+      throw new Error('NEXT_REDIRECT:/suscripcion')
+    })
+    await expect(render()).rejects.toThrow('NEXT_REDIRECT:/suscripcion')
+    expect(exigirSesion).toHaveBeenCalled()
+    expect(forbidden).not.toHaveBeenCalled()
   })
 
   // Con el guard puesto, un tenant sin sesión ya no renderiza nada de la home:
@@ -101,7 +133,7 @@ describe('página raíz', () => {
   it('sin sesión, / delega en exigirSesion (que redirige a /login)', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL' },
+      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
     })
     exigirSesion.mockImplementation(() => {
       throw new Error('NEXT_REDIRECT:/login')
@@ -118,7 +150,7 @@ describe('página raíz', () => {
   it('con sesión, un DUENO va a /dashboard', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL' },
+      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
     })
     exigirSesion.mockResolvedValue({ usuario: { id: 'u1', rol: 'DUENO' } })
     await expect(render()).rejects.toThrow('NEXT_REDIRECT:/dashboard')
@@ -128,7 +160,7 @@ describe('página raíz', () => {
   it('con sesión, un EMPLEADO va a /vender', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL' },
+      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
     })
     exigirSesion.mockResolvedValue({ usuario: { id: 'u1', rol: 'EMPLEADO' } })
     await expect(render()).rejects.toThrow('NEXT_REDIRECT:/vender')
@@ -151,6 +183,31 @@ describe('página raíz', () => {
     const html = renderToStaticMarkup(elemento)
     expect(html).toContain('Todo el local en un solo lugar')
     expect(html).not.toContain('data-testid="tenant-nombre"')
+  })
+
+  it('la landing cotiza el precio vigente de la base', async () => {
+    process.env.DOMINIO_BASE = 'arandano.app'
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const html = renderToStaticMarkup(await render())
+    expect(preciosDePlanes).toHaveBeenCalled()
+    expect(html).toContain('89.900')
+    expect(html).not.toContain('79.900')
+  })
+
+  it('si la lectura de precios tira, la landing sale igual, sin los planes con precio', async () => {
+    process.env.DOMINIO_BASE = 'arandano.app'
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    preciosDePlanes.mockRejectedValue(new Error('el plan PROFESIONAL no tiene precio vigente'))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const html = renderToStaticMarkup(await render())
+      expect(html).toContain('Todo el local en un solo lugar')
+      expect(html).toContain('A medida')
+      expect(html).not.toContain('Más elegido')
+      expect(error).toHaveBeenCalled()
+    } finally {
+      error.mockRestore()
+    }
   })
 
   // El link de "Ya tengo cuenta" lo arma el navegador con las piezas que le baja

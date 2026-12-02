@@ -4232,6 +4232,158 @@ Y del producto:
   Vigilar el vencimiento del certificado. Que el contador revise la regla de
   reparto del importe entre alícuotas antes del plan 2.
 
+- **Cobrarle el plan a cada local con una suscripción de Mercado Pago.**
+  **Construido, sin deployar y con la verificación contra Mercado Pago
+  PENDIENTE** (2026-12-02). Spec en
+  `docs/superpowers/specs/2026-12-02-suscripcion-mercado-pago-design.md`; plan
+  en `docs/superpowers/plans/2026-12-02-suscripcion-mercado-pago.md`; el
+  runbook, en *Cobro con Mercado Pago* de `docs/runbook-stacks.md`. El objetivo
+  *(dueño)* es tener el cobro listo **antes de abrir el registro público**, no
+  cobrarle a un local puntual; este ciclo **no abre el registro**.
+
+  **Qué quedó.** `Tenant.accesoHasta`: el acceso es una fecha, no un estado que
+  cambie un job (`NULL` = exento). 5 días de trial, 10 de gracia con aviso y
+  después suspensión por falta de pago, que deja entrar al dueño y sólo a
+  `/suscripcion`. Tablas `planes_comerciales` y `precios_de_plan` (globales; el
+  precio vigente sale de la base, y la landing los lee de ahí), `suscripciones`
+  y `cobros_de_suscripcion` (con RLS). `lib/suscripcion/` con el puerto
+  `PuertoMercadoPago` y su única implementación por HTTP directo, sin el SDK
+  (no cubre `authorized_payments`). La pantalla `/suscripcion`, el webhook
+  `POST /api/mercadopago` en el ápex, `npm run planes:precio`, el timer diario
+  `aplicar-precios.sh` con su dead man's switch, y el check `cobro` del
+  healthcheck. Un local nuevo nace en trial; los que existían (canario
+  incluido) quedaron exentos por la migración, y `tenant:crear` suma
+  `--exento`.
+
+  **Las decisiones.** *(dueño)* Suscripciones de Mercado Pago, con **una
+  suscripción por local** y los planes en la base de Arándano (Mercado Pago sólo
+  ve un monto mensual). *(dueño)* **10 días de gracia** —empezaron en 7; al
+  saber que Mercado Pago reintenta un cobro fallido durante 10 días, el dueño la
+  subió— para que la suspensión llegue recién cuando Mercado Pago dejó de
+  intentar. *(dueño)* **Las subas alcanzan a los ya suscriptos, con 30 días de
+  aviso** (el aviso de 30 es *llamada propia*). *(dueño)* **No se factura en
+  este ciclo**: cada cobro queda guardado para facturarlo después. *(dueño)* Si
+  al local le quedan días pagos, el primer cobro arranca cuando se le terminan
+  (`start_date = accesoHasta`, con `end_date` a 10 años porque Mercado Pago
+  exige las dos). *(dueño)* Se cobra con **la cuenta personal** del dueño por
+  ahora (riesgo en `riesgos-y-decisiones-abiertas.md`). *(llamada propia)* Desde
+  el trial se cobra en el momento y los días de prueba que sobraban no se
+  acreditan; el cambio de plan no prorratea; la baja deja el local activo hasta
+  el fin del período pagado; `Suscripcion` es una fila **por `PreApproval`
+  creado**, con un índice único parcial que permite una sola viva por local.
+
+  **Alternativas descartadas.** Los *planes* de Mercado Pago (`preapproval_plan`):
+  no está documentado que cambiar el monto del plan alcance a los ya adheridos,
+  y adherir pide tarjeta tokenizada. Un link de pago por mes (Checkout Pro): sin
+  débito automático, cada mes es una ocasión de caer en gracia. Un job que
+  suspenda: no hay pg-boss, y un job que no corre deja locales entrando gratis o
+  suspendidos de más; la fecha se evalúa en la misma resolución de tenant.
+
+  **Los fallos de la implementación que conviene releer** (rulings de la
+  ejecución, no del spec):
+  - **La firma del webhook no vence.** `firmaMercadoPagoValida` sólo mira la
+    antigüedad de `ts` si se le pasa tolerancia, y la ruta no se la pasa: Mercado
+    Pago reintenta durante horas con la firma original, y como el recurso se
+    vuelve a pedir y los cobros son idempotentes, un replay no le da nada a un
+    atacante. Si estuviera mal, el costo es un GET extra a Mercado Pago.
+  - **Un cobro actualiza `tenants.plan_id` sólo si su suscripción está viva**
+    (`cancelada_en IS NULL`): un cobro tardío de una suscripción ya reemplazada
+    se registra y extiende el acceso, pero no pisa el plan que el dueño eligió
+    después.
+  - **`suscribir` compensa un huérfano**: si el `INSERT` de la `Suscripcion`
+    falla después de que Mercado Pago creó el `PreApproval`, lo cancela allá
+    (mejor esfuerzo); si no, sus cobros quedarían `ignorada` para siempre.
+  - **`suscribir` rechaza, en el servidor, un local con suscripción
+    `authorized` y el acceso al día** (`YA_SUSCRIPTO`): el cambio va por
+    `cambiarDePlan`. Sin esto, abandonar un checkout le saca un débito vivo y
+    le deja un plan más caro sin pagar. El chequeo vive en
+    `administrar.suscribir`, contra la misma lectura con la que cancela la
+    previa.
+  - **`accesoTrasCobro` no le cree a ciegas a `next_payment_date`**: usa la más
+    tardía entre esa fecha y la del débito más un mes. Una fecha vieja (Mercado
+    Pago todavía no la corrió, o es la de un PreApproval cancelado) dejaba sin
+    acreditar un cobro aprobado (revisión final, I2).
+  - **Un cobro aprobado pasa a `authorized` una suscripción viva todavía
+    `pending`**, sin las 48 h: si la notificación `authorized` se pierde,
+    `aplicar-precios` la saltearía para siempre.
+
+  **Decisiones de la revisión final, del controller: las revisa el dueño.**
+  - **Ruling 12 — los primeros 3 días de gracia de un local que paga no
+    avisan.** `acceso_hasta` es el instante del débito, así que todo local que
+    paga pasaba por "Tu pago no entró" hasta que llegaba el webhook. El aviso y
+    la línea de estado de `/suscripcion` callan durante
+    `DIAS_DE_GRACIA_SILENCIOSA` (3, en `lib/suscripcion/acceso.ts`); el acceso
+    no cambia y el trial vencido avisa igual. Si estuviera mal: un dueño cuyo
+    pago falló de verdad se entera 3 días después (le quedan 7 de gracia); es
+    una constante. A confirmar con lo que mida la verificación (cuánto tarda el
+    webhook del cobro).
+  - **Ruling 13 — las 48 h provisorias, una vez por local.** Sólo si el local
+    no tiene otra suscripción que terminó sin ningún cobro, y nunca para una
+    que Arándano ya canceló. Corta el ciclo baja → alta → tarjeta que autoriza
+    y no paga, que compraba 48 h + 10 días de gracia por vuelta. Si estuviera
+    mal: un dueño legítimo cuya primera tarjeta falló —o que abandonó un
+    checkout antes— no tiene las 48 h en el segundo intento y espera al primer
+    cobro (que en un local vencido sale en el momento).
+  - **Ruling 14 — un local atrasado con la suscripción viva paga con otro
+    medio.** Mercado Pago cancela recién al tercer débito rechazado, así que al
+    vencer la gracia la suscripción seguía `authorized` y la pantalla no
+    ofrecía cómo pagar. En gracia (pasado el silencio) o suspendido,
+    `/suscripcion` ofrece *Pagar con otro medio* y `suscribir` deja pasar sobre
+    una `authorized`, cancelándola primero. Si estuviera mal: podría crearse un
+    segundo PreApproval mientras el primero reintenta; lo acota cancelar el
+    anterior antes de crear.
+  - **El layout de `(app)` nunca da 500 por los avisos de cobro**: si cargarlos
+    falla, se registra y se dibuja sin avisos.
+  - **`compose.dev.yml` no lleva líneas `${MP_*:-}`**: `environment:` pisa a
+    `env_file`, y las vacías blanquearían las de `.env.dev`. Dev lee `MP_*` de
+    `.env.dev`.
+  - **El flaky de `test/auth.test.ts` (Step 6)** leía `users` sin `ORDER BY`; se
+    volvió determinista porque el gate corre la suite.
+
+  **Menores diferidos, a sabiendas.**
+  - `cambiarPlan`: si Mercado Pago ya cambió el monto y la escritura a la base
+    falla, queda desfasado, y `aplicar-precios` (la base manda) lo devuelve al
+    monto viejo al día siguiente. Ídem el `UPDATE` de `aplicar-precios` sin
+    compare-and-set: un cambio de plan entre su `SELECT` y su `PUT` se pisa por
+    un día.
+  - La action `cambiarDePlan` no exige, del lado del servidor, que la
+    suscripción viva esté `authorized`; `preciosDePlanes` que tire sigue
+    dando 500 en `/suscripcion` (es un error de datos).
+  - `darDeBaja` usa `new Date()` y `cambiarPlan` al mismo plan igual llama a
+    Mercado Pago. `health-cobro` asevera `toBeDefined` en sus casos verdes.
+
+  **Pendiente, y bloquea el deploy que enciende el cobro.**
+  1. **La verificación contra las cuentas de prueba de Mercado Pago, con el
+     dueño, después del merge y antes del deploy.** No se hizo: dev monta
+     `/root/arandano`, no el worktree donde se construyó, y la integración
+     (`mercadopago.ts`, `notificacion.ts`) sólo se probó contra el doble del
+     puerto. El checklist, en orden y copiable, está en el runbook. Cuatro cosas
+     por medir: si cambiar el monto de una suscripción `authorized` le pide al
+     pagador volver a autorizar (y desde qué débito rige); cuándo llega el
+     primer cobro y qué webhooks llegan en qué orden; qué trae `data.id` y si
+     `x-signature` valida; y qué error ve quien paga con un mail distinto del
+     `payer_email`. **Condición de parada: si cambiar el monto exige
+     reautorizar, se frena y se vuelve al dueño** — la decisión 3 (las subas
+     alcanzan a los ya suscriptos) deja de ser automática. Hay además un
+     obstáculo conocido para el webhook en dev: la ruta sólo responde en el
+     ápex y Funnel no reescribe el `Host` (ver el runbook). Al hacerla, reemplazar
+     este pendiente por lo medido.
+  2. **Dropear `resolver_tenant(text)`** (contract) en un deploy posterior: el
+     ciclo la reemplazó por `resolver_tenant_acceso`, que devuelve también
+     `acceso_hasta` y `plan_id`, y la vieja queda mientras el rollback a la
+     imagen anterior siga siendo posible.
+  3. **Copiar `docker/compose.prod.yml` a `/srv/arandano/prod/` antes del primer
+     deploy de esta rama**, se encienda el cobro o no: el gate compara los dos
+     archivos y aborta.
+  4. **El ciclo de límites por plan** (usuarios, sucursales, bot, reportes):
+     hoy el plan sólo define cuánto se cobra y nada lo hace cumplir. Su propio
+     ciclo.
+  5. **Facturar estos cobros** cuando exista la emisión de ARCA (plan 2 de
+     facturación): `cobros_de_suscripcion` ya guarda lo necesario, sin ninguna
+     columna de factura todavía.
+  6. Abrir el registro público, prorrateo al cambiar de plan, pago anual, cupones
+     y mails: fuera de alcance, cada uno su ciclo.
+
 ### Bloqueantes antes del primer tenant real
 
 1. **Completar el healthcheck.** El check de identidad del rol de conexión ya

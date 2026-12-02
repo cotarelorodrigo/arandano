@@ -31,8 +31,10 @@ export async function GET(
   // Un local suspendido tampoco tiene ícono: si no, el nombre del local queda
   // legible sin sesión (Satori dibuja su inicial) y el local queda
   // instalable, para caer en un 403 sin barra de direcciones que lo explique.
-  // notFound() y no forbidden(), mismo motivo que en app/manifest.ts.
-  if (resolucion.tenant.estado === 'SUSPENDIDO') notFound()
+  // notFound() y no forbidden(), mismo motivo que en app/manifest.ts. Y lo
+  // mismo que ahí: suspendido a mano o por falta de pago, con lista positiva.
+  const { acceso } = resolucion.tenant
+  if (acceso !== 'normal' && acceso !== 'gracia') notFound()
 
   return new ImageResponse(
     (

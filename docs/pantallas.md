@@ -3257,6 +3257,69 @@ contra homologación el 2026-11-30, ARCA contesta "último comprobante: 0" tanto
 para un punto de venta recién dado de alta como para uno inexistente. Ese error
 recién aparece al emitir.
 
+## `/suscripcion`
+
+El plan del local con Arándano: suscribirse por Mercado Pago, cambiar de plan y
+darse de baja. Ciclo de suscripción con Mercado Pago (2026-12-02); spec en
+`docs/superpowers/specs/2026-12-02-suscripcion-mercado-pago-design.md`.
+
+No está dibujada en `design/arandano.pen`: reusa las cards de `/facturacion`.
+
+**Acciones**: `suscribir`, `cambiarDePlan`, `darDeBaja`
+(`app/suscripcion/acciones.ts`).
+
+**Qué se puede hacer**
+
+- Ver el estado del local (en prueba hasta / activo y próximo débito / en
+  gracia hasta / suspendido) y el plan actual.
+- Sin suscripción autorizada: elegir uno de los tres planes, con su precio
+  vigente y la suba anunciada si la hay, y escribir el mail de la cuenta de
+  Mercado Pago (precargado con el del usuario). La action redirige al checkout
+  de Mercado Pago.
+- Con suscripción autorizada: pasar a otro plan, o darse de baja detrás de un
+  diálogo que dice que es irreversible y hasta qué fecha sigue activo el local
+  (ninguna, si ya está suspendido).
+- Con suscripción autorizada y el local atrasado (en gracia pasados los 3 días
+  de silencio, o suspendido): *Pagar con otro medio* en lugar de cambiar de
+  plan — los tres planes y el mail, y la suscripción anterior se cancela antes
+  de crear la nueva (Ruling 14 de la revisión final).
+- Al volver de Mercado Pago, si autorizó: "Listo. El primer cobro entra en
+  unos minutos."
+
+**Decisiones**
+
+- **Fuera del grupo `(app)`, sin sidebar.** El layout de `(app)` manda acá a un
+  dueño suspendido por falta de pago; adentro del grupo sería un bucle. Por eso
+  la guarda es `exigirDuenioParaSuscripcion()`, en la página y en cada action, y
+  la pantalla trae su propio encabezado con "Salir" (y "Volver", salvo para un
+  local suspendido, al que cualquier otra pantalla lo trae de vuelta).
+- **Sólo el dueño**, con el acceso que sea; a un empleado, 403. Se entra desde
+  el pie del sidebar o desde los avisos de cobro.
+- **Exento: una línea y nada más** ("Este local no tiene cobro."). Sin
+  credenciales de Mercado Pago, la pantalla abre igual y dice que el cobro
+  todavía no está disponible: el smoke la visita.
+- **La vuelta de Mercado Pago no confía en el query string.** Si la base todavía
+  dice `pending`, la página le pregunta a Mercado Pago por la suscripción.
+- **Una suscripción `authorized` no se reemplaza con otra mientras el acceso
+  esté al día.** `suscribir` lo rechaza en el servidor (`YA_SUSCRIPTO`), no sólo
+  escondiendo el botón: lo que corresponde es un cambio de plan. Con el acceso
+  atrasado sí, porque es la única forma de pagar.
+- **Los primeros 3 días de gracia de un local que paga, la línea de estado no
+  dice que el pago no entró** sino que el débito se está procesando (Ruling 12):
+  casi siempre es el webhook del cobro que todavía no llegó.
+- **La clave del plan se valida contra el enum en el servidor.** El formulario
+  no decide nada que no se vuelva a chequear.
+
+**Los avisos de cobro** (`lib/suscripcion/avisos.ts`,
+`components/suscripcion/aviso-de-cobro.tsx`) no son una pantalla, pero viven por
+esta: franjas arriba de toda pantalla de `(app)`. Gracia —para un local que
+paga, recién pasados `DIAS_DE_GRACIA_SILENCIOSA`—, al dueño ("Tu pago no
+entró…" + "Ir a suscripción"; si lo que venció es la prueba, "Tu prueba
+terminó. Elegí un plan antes del…" + "Elegir plan") y al empleado ("Avisale al
+dueño"), y si cargarlos falla la pantalla se dibuja igual, sin avisos; suba de su
+plan, sólo al dueño; días de prueba, sólo al dueño (llamada propia del plan: sin
+él, un dueño en trial no se entera de que esta pantalla existe).
+
 <!-- pantallas:fin -->
 
 ## Lo que hereda toda pantalla de la aplicación

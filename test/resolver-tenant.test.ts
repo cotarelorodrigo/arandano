@@ -86,3 +86,55 @@ describe('resolver_tenant', () => {
     expect(rows[0].app).toBe(true)
   })
 })
+
+// La función de la aplicación, no la de Postgres: lo que tiene que fijar es que
+// `accesoHasta` llega como Date (no como string, que haría que `ahora <
+// accesoHasta` compare mal sin que TypeScript lo note) y que `acceso` viene ya
+// calculado, que es lo único que miran las guardas.
+describe('resolverTenant', () => {
+  let resolverTenant: typeof import('@/lib/tenant/resolver').resolverTenant
+
+  beforeAll(async () => {
+    // Import dinámico: lib/db.ts construye su Pool al importarse leyendo
+    // DATABASE_URL (mismo motivo que test/auth.test.ts).
+    process.env.DATABASE_URL = urlApp()
+    ;({ resolverTenant } = await import('@/lib/tenant/resolver'))
+  })
+
+  it('un local exento (acceso_hasta NULL) da acceso normal', async () => {
+    const t = await resolverTenant('resolver-flor')
+    expect(t).toEqual({
+      id: idFlor,
+      nombre: 'resolver-flor',
+      estado: 'TRIAL',
+      accesoHasta: null,
+      planId: null,
+      acceso: 'normal',
+    })
+  })
+
+  // Suspendido a mano Y con fecha, y no "vencido hace 20 días" con estado
+  // ACTIVO. Nació para no poner en rojo la aserción "false con todos
+  // exentos" de test/suscripcion-schema.test.ts; desde Task 10 esa aserción
+  // arma sus propios locales exentos en una transacción con ROLLBACK y ya no
+  // depende de lo que commiteen otros archivos. La aritmética de gracia y
+  // suspensión por pago ya la fija lib/suscripcion/acceso.test.ts: acá lo
+  // que importa es el tipo de `accesoHasta` y que `acceso` venga calculado.
+  it('devuelve accesoHasta como Date y el acceso calculado', async () => {
+    const fecha = new Date('2026-01-15T12:00:00.000Z')
+    await owner.query(
+      `UPDATE tenants SET estado = 'SUSPENDIDO', acceso_hasta = $1
+        WHERE subdominio = 'resolver-juan'`,
+      [fecha],
+    )
+    const t = await resolverTenant('resolver-juan')
+    expect(t?.accesoHasta).toBeInstanceOf(Date)
+    expect(t?.accesoHasta?.getTime()).toBe(fecha.getTime())
+    expect(t?.estado).toBe('SUSPENDIDO')
+    expect(t?.acceso).toBe('suspendido')
+  })
+
+  it('null para un subdominio inexistente', async () => {
+    expect(await resolverTenant('no-existe')).toBeNull()
+  })
+})

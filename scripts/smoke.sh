@@ -10,7 +10,8 @@
 # real contra /api/auth/sign-in/email y —con esa sesión— cada pantalla de
 # app/(app)/**/page.tsx, caso_home_redirige_al_destino_del_rol (/ ya no es una
 # pantalla propia, así que lo que se cubre es el redirect), y el login POR LA
-# PANTALLA, que es lo único que ejercita el redirect de un server action. Lo
+# PANTALLA, que es lo único que ejercita el redirect de un server action, y
+# /suscripcion del canario exento. Lo
 # que falta (venta, factura, orden de trabajo, catálogo público) entra cuando
 # exista ese código.
 #
@@ -455,6 +456,30 @@ caso_pantalla() {
   grep -qF "data-testid=\"tenant-nombre\">${NOMBRE_CANARIO}" <<<"$cuerpo"
 }
 
+# /suscripcion, con la sesión del canario. Caso explícito y no parte del
+# barrido: vive en app/suscripcion/, FUERA del grupo (app) —es la pantalla que
+# un local suspendido sigue sirviendo, así que no puede colgar del layout que
+# lo bloquea—, y el barrido deriva sus rutas sólo de app/(app)/**.
+#
+# El marcador es la línea del estado exento y no tenant-nombre, que esta
+# pantalla no tiene por qué llevar: el canario de stage se da de alta con
+# --exento (paso 8 de deploy.sh), así que eso es lo único que puede decir. Un
+# canario que naciera en trial —el --exento perdido en el alta— pinta este
+# caso de rojo, igual que una pantalla rota. Sin `-L` por lo mismo que
+# caso_pantalla: un rebote al login tiene que ser rojo.
+caso_suscripcion_sin_cobro() {
+  local respuesta codigo cuerpo
+  [[ -n "$COOKIE_SESION" ]] || return 1
+  respuesta=$(curl -s --max-time 15 -w $'\n%{http_code}' \
+    -H "Host: ${HOST_CANARIO}" \
+    -H "Cookie: ${COOKIE_SESION}" \
+    "${URL_BASE}/suscripcion" 2>/dev/null) || return 1
+  codigo="${respuesta##*$'\n'}"
+  cuerpo="${respuesta%$'\n'*}"
+  [[ "$codigo" == "200" ]] || return 1
+  grep -qF 'Este local no tiene cobro' <<<"$cuerpo"
+}
+
 # La lista sale del sistema de archivos, no de acá: ver scripts/lib/rutas-comun.sh.
 # Si la derivación falla —cero páginas, o una ruta con parámetro sin declarar—
 # el smoke entero corta acá, antes de reportar ningún verde.
@@ -526,11 +551,16 @@ if [[ -n "$COOKIE_SESION" ]]; then
   for ruta in "${RUTAS_APP[@]}"; do
     if caso_pantalla "$ruta"; then ok "pantalla ${ruta}"; else bad "pantalla ${ruta}"; fi
   done
+  if caso_suscripcion_sin_cobro; then
+    ok "/suscripcion: el canario no tiene cobro"
+  else
+    bad "/suscripcion: el canario no tiene cobro"
+  fi
 else
-  # +1: sin sesión tampoco corre caso_home_redirige_al_destino_del_rol, no
-  # sólo el barrido de RUTAS_APP — el conteo tiene que incluirlo o miente de
-  # menos.
-  omit "$((${#RUTAS_APP[@]} + 1)) chequeos omitidos: sin sesión (ver caso_login_devuelve_sesion)"
+  # +2: sin sesión tampoco corren caso_home_redirige_al_destino_del_rol ni
+  # caso_suscripcion_sin_cobro, no sólo el barrido de RUTAS_APP — el conteo
+  # tiene que incluirlos o miente de menos.
+  omit "$((${#RUTAS_APP[@]} + 2)) chequeos omitidos: sin sesión (ver caso_login_devuelve_sesion)"
 fi
 
 printf '\n%d ok, %d fallan\n' "$PASS" "$FAIL"

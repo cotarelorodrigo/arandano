@@ -1,4 +1,5 @@
-import { LogOut } from 'lucide-react'
+import Link from 'next/link'
+import { BadgeDollarSign, LogOut } from 'lucide-react'
 import type { RolUsuario } from '@/lib/auth/sesion'
 import type { Permiso } from '@/lib/permisos/catalogo'
 import {
@@ -154,6 +155,20 @@ export function SidebarArandano({
             dueño reparta entre sus empleados. Se esconde sola (estado
             'oculto') donde no aplica — Chrome sin el evento aún disparado,
             o la app ya instalada. */}
+        {/* Al pie, junto a quién sos, y no entre las pestañas: no es una
+            pantalla del trabajo del local sino de su cuenta con Arándano, y
+            vive FUERA del shell (app/suscripcion/, ver el porqué en
+            test/rutas-con-guard.test.ts). Sólo el dueño: a cualquier otro rol
+            /suscripcion le da 403. */}
+        {rol === 'DUENO' ? (
+          <Link
+            href="/suscripcion"
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+          >
+            <BadgeDollarSign aria-hidden="true" />
+            <span>Suscripción</span>
+          </Link>
+        ) : null}
         <Instalar />
         <Contexto className="text-[10px] text-muted-foreground" />
       </SidebarFooter>

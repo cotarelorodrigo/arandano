@@ -6,6 +6,8 @@ import { exigirSesion } from '@/lib/auth/sesion'
 import { destinoAlEntrar } from '@/lib/auth/destino'
 import { Landing } from '@/app/sitio/landing'
 import type { BaseDeTenant } from '@/app/sitio/entrar'
+import type { PreciosDeLista } from '@/app/sitio/datos'
+import { preciosDePlanes } from '@/lib/suscripcion/precios'
 
 const TITULO = 'Arándano — el sistema para tu negocio'
 const DESCRIPCION =
@@ -65,14 +67,41 @@ export const dynamic = 'force-dynamic'
 // fuera async, el elemento que devuelve Home dejaría de poder renderizarse con
 // renderToStaticMarkup, que es el único método de render que tienen los tests
 // de este repo (no hay jsdom). El await vive en Home, que ya era async.
-function PaginaApex({ base }: { base: BaseDeTenant }) {
+function PaginaApex({ base, precios }: { base: BaseDeTenant; precios: PreciosDeLista }) {
 
   // Sin default: un wa.me con un número vacío manda a la nada, y un número
   // inventado manda al WhatsApp de un desconocido. Si falta, la landing sale
   // sin el link.
   const whatsapp = process.env.WHATSAPP_CONTACTO ?? ''
 
-  return <Landing base={base} whatsapp={whatsapp} />
+  return <Landing base={base} whatsapp={whatsapp} precios={precios} />
+}
+
+/**
+ * Los precios de la landing, de `precios_de_plan`: lo que se cobra, y el único
+ * lugar donde vive el número (spec 2026-12-02-suscripcion-mercado-pago,
+ * "Subir un precio").
+ *
+ * SIN CACHÉ: la página ya es dinámica (ver `dynamic` arriba) y esto es una
+ * consulta de tres planes por visita, contra la base que está en la misma
+ * máquina. Un caché pediría además invalidarlo cuando una suba entra en
+ * vigencia — y una suba entra por el paso del tiempo, no por una escritura,
+ * así que no hay ningún evento del que colgar la invalidación.
+ *
+ * Si la lectura tira (la base no responde, o un plan activo sin precio
+ * vigente, que `preciosDePlanes` hace explotar a propósito), la landing sale
+ * igual sin las tarjetas con precio y el error queda en el log: es la única
+ * página que se indexa, y una tarjeta de plan es accesoria al resto de ella.
+ * Mismo criterio que los avisos de cobro en app/(app)/layout.tsx.
+ */
+async function preciosDeLaLanding(ahora: Date): Promise<PreciosDeLista> {
+  try {
+    const planes = await preciosDePlanes(ahora)
+    return Object.fromEntries(planes.map((p) => [p.clave, p.vigente]))
+  } catch (e) {
+    console.error('la landing no pudo leer los precios de los planes', e)
+    return {}
+  }
 }
 
 /**
@@ -98,7 +127,8 @@ export default async function Home() {
     // piezasDeOrigen() también tira si falta DOMINIO_BASE, igual que
     // tenantDelRequest(), así que acá no hay ningún caso nuevo que atajar.
     const { protocolo, dominioBase, puerto } = await piezasDeOrigen()
-    return <PaginaApex base={{ protocolo, dominio: dominioBase, puerto }} />
+    const precios = await preciosDeLaLanding(new Date())
+    return <PaginaApex base={{ protocolo, dominio: dominioBase, puerto }} precios={precios} />
   }
 
   // notFound() y forbidden() están tipadas como `never`, así que TypeScript
@@ -108,7 +138,11 @@ export default async function Home() {
   // ANTES del redirect, y no es cuestión de estilo: un tenant suspendido tiene
   // que ver el 403 y no ser mandado a su destino habitual para que ahí lo
   // rebote otra cosa sin decirle por qué.
-  if (resolucion.tenant.estado === 'SUSPENDIDO') forbidden()
+  //
+  // Sólo la suspensión MANUAL: la suspensión por falta de pago sigue de largo
+  // a exigirSesion, que manda al dueño a /suscripcion y le da 403 al empleado
+  // (decisión 11 del spec de suscripción).
+  if (resolucion.tenant.acceso === 'suspendido') forbidden()
 
   // El guard se llama acá a mano porque esta página no vive bajo (app) — el
   // ápex entra por la misma ruta y no tiene sesión. Está declarada en

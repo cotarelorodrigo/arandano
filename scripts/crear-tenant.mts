@@ -19,6 +19,7 @@
  */
 import { Client } from 'pg'
 import { validarSubdominio } from '../lib/tenant/subdominio.ts'
+import { DIAS_DE_TRIAL } from '../lib/suscripcion/acceso.ts'
 
 /** Los valores del enum `modulo` del schema. */
 const MODULOS_VALIDOS = ['ORDENES_DE_TRABAJO', 'TURNOS', 'GASTRONOMIA'] as const
@@ -29,6 +30,9 @@ export type ArgsAlta = {
   modulos: string[]
   duenio: string
   duenioNombre: string
+  /** Sin cobro: `acceso_hasta` NULL. Sólo para los canarios y los locales que
+   *  se dan de alta a mano sin pagar; el default es el trial. */
+  exento: boolean
 }
 
 export type ResultadoArgs = { ok: true; args: ArgsAlta } | { ok: false; motivo: string }
@@ -37,12 +41,23 @@ const CONOCIDOS = new Set([
   '--subdominio', '--nombre', '--modulos', '--duenio', '--duenio-nombre',
 ])
 
+/** Los flags que van solos, sin `=valor`: la excepción al `clave=valor`. */
+const SIN_VALOR = new Set(['--exento'])
+
 export function parsearArgumentos(argv: string[]): ResultadoArgs {
   const crudos = new Map<string, string>()
+  const presentes = new Set<string>()
 
   for (const arg of argv) {
     const i = arg.indexOf('=')
     const clave = i === -1 ? arg : arg.slice(0, i)
+    // `--exento=no` no puede leerse como exento ni ignorarse el valor: el
+    // operador escribió "no" y el local quedaría sin cobro. Se rechaza.
+    if (SIN_VALOR.has(clave)) {
+      if (i !== -1) return { ok: false, motivo: `${clave} no lleva valor: se pasa solo, sin =` }
+      presentes.add(clave)
+      continue
+    }
     // Un flag desconocido es un error y no algo que se ignora: ignorarlo
     // convierte un `--modulo=` (sin s) en un tenant sin módulos que después
     // nadie entiende por qué quedó así.
@@ -100,6 +115,7 @@ export function parsearArgumentos(argv: string[]): ResultadoArgs {
       // mayúsculas y sólo el lado de la búsqueda se lowercasea.
       duenio: crudos.get('--duenio')!.toLowerCase(),
       duenioNombre: crudos.get('--duenio-nombre')!,
+      exento: presentes.has('--exento'),
     },
   }
 }
@@ -123,11 +139,19 @@ async function crear(args: ArgsAlta): Promise<void> {
     // fila la crea Prisma, la columna no tiene default en la base, y la versión
     // del uuid no tiene consecuencia funcional sobre una tabla de pocas filas.
     // El helper de tests (test/datos.ts) ya hace lo mismo.
+    //
+    // Sin --exento, el local nace en trial: DIAS_DE_TRIAL días de acceso
+    // desde ahora, y después tiene que suscribirse (spec 2026-12-02). Con
+    // --exento, acceso_hasta NULL: nunca se le cobra. El número viaja como
+    // parámetro y no interpolado en el SQL, para que la constante de
+    // lib/suscripcion/acceso.ts sea la única fuente.
     const { rows } = await cliente.query(
-      `INSERT INTO tenants (id, subdominio, nombre, estado, creado_en, actualizado_en)
-       VALUES (gen_random_uuid(), $1, $2, 'TRIAL', now(), now())
+      `INSERT INTO tenants (id, subdominio, nombre, estado, acceso_hasta, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, 'TRIAL',
+               CASE WHEN $3::boolean THEN NULL ELSE now() + make_interval(days => $4::int) END,
+               now(), now())
        RETURNING id`,
-      [args.subdominio, args.nombre],
+      [args.subdominio, args.nombre, args.exento, DIAS_DE_TRIAL],
     )
     const tenantId: string = rows[0].id
 
@@ -156,6 +180,7 @@ async function crear(args: ArgsAlta): Promise<void> {
     console.log(`  url:     https://${args.subdominio}.${dominio}/`)
     console.log(`  dueño:   ${args.duenioNombre} <${args.duenio}>`)
     console.log(`  módulos: ${args.modulos.length ? args.modulos.join(', ') : '(ninguno)'}`)
+    console.log(`  cobro:   ${args.exento ? 'exento' : `trial de ${DIAS_DE_TRIAL} días`}`)
     console.log('')
     console.log('FALTA la contraseña del dueño. Sin ella no puede entrar:')
     console.log(
@@ -183,7 +208,7 @@ if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
     console.error(
       '\nuso: npm run tenant:crear -- --subdominio=flor --nombre="Flor Celulares" \\\n' +
         '       [--modulos=ORDENES_DE_TRABAJO,TURNOS] \\\n' +
-        '       --duenio=flor@ejemplo.com --duenio-nombre="Flor"',
+        '       --duenio=flor@ejemplo.com --duenio-nombre="Flor" [--exento]',
     )
     process.exit(2)
   }

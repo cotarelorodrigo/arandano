@@ -85,4 +85,11 @@ describe('el sidebar de Arándano', () => {
     expect(html).toContain('data-testid="stack"')
     expect(html).toContain('data-testid="sha"')
   })
+
+  // Un dueño en trial no tiene otra forma de enterarse de que /suscripcion
+  // existe; un empleado no tiene nada que hacer ahí (403).
+  it('le ofrece /suscripcion al dueño y no al empleado', () => {
+    expect(render({ rol: 'DUENO' })).toContain('href="/suscripcion"')
+    expect(render({ rol: 'EMPLEADO', permisos: [] })).not.toContain('href="/suscripcion"')
+  })
 })

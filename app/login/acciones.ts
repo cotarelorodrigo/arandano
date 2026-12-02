@@ -60,7 +60,9 @@ export async function entrar(_estado: EstadoLogin, datos: FormData): Promise<Est
 
   const resolucion = await tenantDelRequest()
   if (resolucion.tipo !== 'tenant') return falla(GENERICO)
-  if (resolucion.tenant.estado === 'SUSPENDIDO') {
+  // Sólo la suspensión MANUAL: por falta de pago se entra igual (el dueño va a
+  // /suscripcion), con el mismo criterio que app/login/page.tsx.
+  if (resolucion.tenant.acceso === 'suspendido') {
     return falla('Esta cuenta está suspendida.')
   }
 

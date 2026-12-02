@@ -247,9 +247,23 @@ model Tenant {
   cotizacionUsd      Decimal?     @map("cotizacion_usd") @db.Decimal(12, 2)
   // Ver el comentario de arriba: misma suerte, mismo DROP pendiente.
   cotizacionUsdEn    DateTime?    @map("cotizacion_usd_en") @db.Timestamptz(3)
+  // Hasta cuándo tiene acceso pago el local; el acceso efectivo (normal,
+  // gracia, suspendido por falta de pago) se DERIVA de esta fecha y de
+  // `estado` en lib/suscripcion/acceso.ts, en vez de que un job cambie
+  // `estado` cuando vence algo: un job que no corre deja locales entrando
+  // gratis o suspendidos de más, y una fecha no tiene esa ventana.
+  // NULL = EXENTO de cobro. Es lo que tiene todo local que existía antes del
+  // ciclo de la suscripción, canario incluido: sin eso el gate suspendería a
+  // su propio canario a los 5 días (spec 2026-12-02-suscripcion-mercado-pago,
+  // decisión 10).
+  accesoHasta        DateTime?    @map("acceso_hasta") @db.Timestamptz(3)
+  // El plan que el local paga hoy. NULL mientras no se suscribió (trial o
+  // exento). Lo que cobra Mercado Pago vive en `Suscripcion.montoEnMp`.
+  planId             String?      @map("plan_id") @db.Uuid
   creadoEn           DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn      DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
+  plan                PlanComercial?        @relation(fields: [planId], references: [id], onDelete: Restrict)
   modulos             TenantModule[]
   users               User[]
   clientes            Cliente[]
@@ -281,6 +295,8 @@ model Tenant {
   cotizaciones        CotizacionDelDolar[]
   movimientosDeCaja   MovimientoDeCaja[]
   configuracionFiscal ConfiguracionFiscal?
+  suscripciones       Suscripcion[]
+  cobrosDeSuscripcion CobroDeSuscripcion[]
 
   @@map("tenants")
 }
@@ -872,6 +888,129 @@ model ArcaStore {
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   @@map("arca_store")
+}
+
+/// Los planes que Arándano cobra por suscripción. Premium no está: es a
+/// medida y no se cobra por Mercado Pago.
+enum ClavePlan {
+  BASICO
+  NEGOCIO
+  PROFESIONAL
+
+  @@map("clave_plan")
+}
+
+// El catálogo de planes de Arándano. GLOBAL, sin tenant_id ni RLS: es lo mismo
+// para todos los locales. La app sólo lo lee (REVOKE INSERT, UPDATE, DELETE en
+// setup-db-roles.sh); lo escribe el owner, con la migración que lo carga y con
+// `npm run planes:precio`. Se llama PlanComercial y no Plan para no chocar con
+// `PlanDePago`, que es otra cosa (las cuotas de una venta).
+model PlanComercial {
+  id     String    @id @default(uuid(7)) @db.Uuid
+  clave  ClavePlan @unique
+  nombre String
+  // El orden en que se muestran, del más barato al más caro.
+  orden  Int
+  // Un plan que deja de ofrecerse no se borra: tiene locales y cobros que lo
+  // nombran. Se apaga.
+  activo Boolean   @default(true)
+
+  precios       PrecioDePlan[]
+  tenants       Tenant[]
+  suscripciones Suscripcion[]
+  cobros        CobroDeSuscripcion[]
+
+  @@map("planes_comerciales")
+}
+
+// El historial de precios de cada plan, y la única fuente del precio (la
+// landing lo lee de acá, para que no viva en dos lugares). El vigente es la
+// fila con el `vigenteDesde` más reciente que no sea futuro; una suba es una
+// fila con `vigenteDesde` futuro. Las filas no se editan ni se borran.
+//
+// La migración agrega a mano lo que Prisma no sabe escribir: un CHECK que
+// exige `vigenteDesde >= anunciadoEn + 30 días` (el aviso de las subas
+// alcanza a los ya suscriptos, decisión 3) salvo para la carga inicial, y un
+// índice único parcial que deja UNA sola carga inicial por plan — si no, la
+// excepción del CHECK serviría para meter cualquier suba sin aviso.
+model PrecioDePlan {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  planId       String   @map("plan_id") @db.Uuid
+  // ARS por mes, IVA incluido. Decimal y nunca Float.
+  monto        Decimal  @db.Decimal(12, 2)
+  anunciadoEn  DateTime @map("anunciado_en") @db.Timestamptz(3)
+  vigenteDesde DateTime @map("vigente_desde") @db.Timestamptz(3)
+  // Sólo los precios con los que arranca cada plan: no se anunciaron porque
+  // no había a quién avisarle.
+  cargaInicial Boolean  @default(false) @map("carga_inicial")
+
+  plan PlanComercial @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@map("precios_de_plan")
+}
+
+// Una fila por PreApproval que Arándano creó en Mercado Pago, NO una por
+// local. Un `init_point` abandonado sigue siendo válido: si se pisara la
+// referencia, un dueño que autoriza el viejo y el nuevo pagaría dos veces y
+// los cobros del viejo no encontrarían local. Con el historial, todo
+// PreApproval resuelve a su local (función `tenant_de_preapproval`, canceladas
+// incluidas). El índice único parcial de la migración deja a lo sumo UNA no
+// cancelada por tenant.
+model Suscripcion {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  planId          String    @map("plan_id") @db.Uuid
+  mpPreapprovalId String    @unique @map("mp_preapproval_id")
+  // El `status` que informa Mercado Pago, tal cual (pending, authorized,
+  // paused, cancelled/canceled). Texto y no enum: el vocabulario es de ellos,
+  // y ya escribe "cancelado" de dos maneras.
+  estadoMp        String    @map("estado_mp")
+  // Lo que Mercado Pago tiene hoy como monto mensual: compararlo con el precio
+  // vigente del plan es lo que dice si falta aplicar una suba.
+  montoEnMp       Decimal   @map("monto_en_mp") @db.Decimal(12, 2)
+  // El mail de la cuenta de Mercado Pago del dueño: tiene que coincidir con el
+  // de quien autoriza, y puede no ser el de su usuario en Arándano.
+  payerEmail      String    @map("payer_email")
+  creadaEn        DateTime  @default(now()) @map("creada_en") @db.Timestamptz(3)
+  canceladaEn     DateTime? @map("cancelada_en") @db.Timestamptz(3)
+
+  tenant Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   PlanComercial        @relation(fields: [planId], references: [id], onDelete: Restrict)
+  cobros CobroDeSuscripcion[]
+
+  @@map("suscripciones")
+}
+
+// Los cobros aprobados del plan, uno por authorized payment de Mercado Pago.
+// Tabla-libro: la app inserta y nada más (REVOKE UPDATE, DELETE en
+// setup-db-roles.sh). Es la tabla de la que va a leer la facturación cuando
+// exista; no lleva todavía columnas de factura, las suma el ciclo que las use.
+model CobroDeSuscripcion {
+  id                    String   @id @default(uuid(7)) @db.Uuid
+  tenantId              String   @map("tenant_id") @db.Uuid
+  // RESTRICT y no CASCADE: con CASCADE, borrar una suscripción se llevaría
+  // sus cobros sin tocar nunca esta tabla, la puerta de atrás que los otros
+  // libros ya cierran.
+  suscripcionId         String   @map("suscripcion_id") @db.Uuid
+  // El plan AL MOMENTO del cobro, que puede no ser el de hoy.
+  planId                String   @map("plan_id") @db.Uuid
+  // Único: es la idempotencia del webhook. Mercado Pago reenvía la misma
+  // notificación, y el segundo INSERT choca acá en vez de acreditar dos veces.
+  mpAuthorizedPaymentId String   @unique @map("mp_authorized_payment_id")
+  // El pago subyacente, cuando Mercado Pago ya lo informa.
+  mpPaymentId           String?  @map("mp_payment_id")
+  monto                 Decimal  @db.Decimal(12, 2)
+  // El `payment.status` de Mercado Pago, tal cual. Texto por lo mismo que
+  // `Suscripcion.estadoMp`.
+  estado                String
+  fechaDebito           DateTime @map("fecha_debito") @db.Timestamptz(3)
+  creadoEn              DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  suscripcion Suscripcion   @relation(fields: [suscripcionId], references: [id], onDelete: Restrict)
+  plan        PlanComercial @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@map("cobros_de_suscripcion")
 }
 
 // Append-only: nada se edita ni se borra. Es lo que permite responder "por qué

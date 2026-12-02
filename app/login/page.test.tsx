@@ -60,7 +60,7 @@ describe('página de login', () => {
   it('el pie muestra el subdominio del tenant junto al dominio base', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     sesionActual.mockResolvedValue(null)
@@ -74,7 +74,7 @@ describe('página de login', () => {
   it('el pie dice que cada local entra por su propia dirección', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     sesionActual.mockResolvedValue(null)
@@ -86,7 +86,7 @@ describe('página de login', () => {
   it('muestra la marca (Arándano) y la bajada bajo el nombre del local', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     sesionActual.mockResolvedValue(null)
@@ -104,7 +104,7 @@ describe('página de login', () => {
   it('el contenedor pasa de columna (teléfono) a fila (escritorio), sin md:/sm:', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     sesionActual.mockResolvedValue(null)
@@ -119,7 +119,7 @@ describe('página de login', () => {
   it('el paño mide 300px de alto en el teléfono y auto en escritorio (h-[300px] lg:h-auto)', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     sesionActual.mockResolvedValue(null)
@@ -140,7 +140,7 @@ describe('página de login', () => {
   it('el pie de escritorio (dentro del paño) es hidden lg:flex, no lg:hidden', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     sesionActual.mockResolvedValue(null)
@@ -155,7 +155,7 @@ describe('página de login', () => {
   it('el nombre del local lleva el testid pegado, sin span en el medio', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     sesionActual.mockResolvedValue(null)
@@ -172,10 +172,24 @@ describe('página de login', () => {
   it('403 con el tenant suspendido', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'SUSPENDIDO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'SUSPENDIDO', accesoHasta: null, planId: null, acceso: 'suspendido' },
       subdominio: 'flor',
     })
     await expect(render()).rejects.toThrow('NEXT_FORBIDDEN')
+  })
+
+  // Por falta de pago el login sigue abierto: el dueño tiene que poder entrar
+  // a pagar (decisión 11). El corte por rol lo hace exigirSesion en el destino.
+  it('con el tenant suspendido por falta de pago, el login se muestra', async () => {
+    tenantDelRequest.mockResolvedValue({
+      tipo: 'tenant',
+      tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: new Date('2026-01-01T00:00:00Z'), planId: null, acceso: 'suspendido_por_pago' },
+      subdominio: 'flor',
+    })
+    sesionActual.mockResolvedValue(null)
+    const html = renderToStaticMarkup(await render())
+    expect(html).toContain('FORMULARIO')
+    expect(forbidden).not.toHaveBeenCalled()
   })
 
   // El destino depende del ROL de la sesión (destinoAlEntrar,
@@ -185,7 +199,7 @@ describe('página de login', () => {
   it('ya logueado como DUENO, redirige a /dashboard', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     sesionActual.mockResolvedValue({ usuario: { id: 'u1', rol: 'DUENO' } })
@@ -195,7 +209,7 @@ describe('página de login', () => {
   it('ya logueado como EMPLEADO, redirige a /vender', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Celulares Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     sesionActual.mockResolvedValue({ usuario: { id: 'u1', rol: 'EMPLEADO' } })

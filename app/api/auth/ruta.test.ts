@@ -46,7 +46,7 @@ describe('el handler de auth', () => {
   it('delega en Better Auth cuando el tenant resuelve', async () => {
     resolucion.valor = {
       tipo: 'tenant',
-      tenant: { id: 'un-uuid', nombre: 'Flor', estado: 'ACTIVO' },
+      tenant: { id: 'un-uuid', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     }
     expect((await POST(pedir())).status).toBe(200)
@@ -56,10 +56,22 @@ describe('el handler de auth', () => {
   it('un tenant suspendido no puede entrar', async () => {
     resolucion.valor = {
       tipo: 'tenant',
-      tenant: { id: 'un-uuid', nombre: 'Flor', estado: 'SUSPENDIDO' },
+      tenant: { id: 'un-uuid', nombre: 'Flor', estado: 'SUSPENDIDO', accesoHasta: null, planId: null, acceso: 'suspendido' },
       subdominio: 'flor',
     }
     expect((await POST(pedir())).status).toBe(403)
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  // Por falta de pago SÍ se autentica: el dueño tiene que poder entrar a pagar
+  // (decisión 11). Qué puede usar adentro lo decide exigirSesion.
+  it('un tenant suspendido por falta de pago sí puede entrar', async () => {
+    resolucion.valor = {
+      tipo: 'tenant',
+      tenant: { id: 'un-uuid', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: new Date('2026-01-01T00:00:00Z'), planId: null, acceso: 'suspendido_por_pago' },
+      subdominio: 'flor',
+    }
+    expect((await POST(pedir())).status).toBe(200)
+    expect(handler).toHaveBeenCalledOnce()
   })
 })
