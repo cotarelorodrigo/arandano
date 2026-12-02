@@ -32,7 +32,7 @@ vi.mock('next/navigation', () => ({ redirect: redirigido, forbidden: prohibido }
 
 const { sesionActual, exigirSesion, exigirDuenio } = await import('./sesion')
 
-const TENANT = { tipo: 'tenant', tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO' }, subdominio: 'flor' }
+const TENANT = { tipo: 'tenant', tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' }, subdominio: 'flor' }
 const ACTIVO = { id: 'u1', name: 'Juan', email: 'j@x.test', rol: 'EMPLEADO', desactivadoEn: null }
 
 beforeEach(() => {
@@ -75,7 +75,7 @@ describe('sesionActual', () => {
   })
 
   it('es null si el local está suspendido', async () => {
-    estado.resolucion = { ...TENANT, tenant: { ...TENANT.tenant, estado: 'SUSPENDIDO' } }
+    estado.resolucion = { ...TENANT, tenant: { ...TENANT.tenant, estado: 'SUSPENDIDO', acceso: 'suspendido' } }
     expect(await sesionActual()).toBeNull()
   })
 })

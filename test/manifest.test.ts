@@ -31,7 +31,7 @@ describe('el manifest es del local, no del producto', () => {
   it('un tenant se instala con el nombre de su local', async () => {
     const m = await manifestPara({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Flor Celulares', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Flor Celulares', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     expect(m.name).toBe('Flor Celulares')
@@ -45,7 +45,7 @@ describe('el manifest es del local, no del producto', () => {
   it('abre en / y deja que el destino lo decida el rol', async () => {
     const m = await manifestPara({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     expect(m.start_url).toBe('/')
@@ -56,7 +56,7 @@ describe('el manifest es del local, no del producto', () => {
   it('los colores son los tokens reales y no un hex suelto', async () => {
     const m = await manifestPara({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     expect(m.theme_color).toBe(hexDelToken('--marca'))
@@ -70,7 +70,7 @@ describe('el manifest es del local, no del producto', () => {
   it('declara los tres íconos, con su tamaño y su purpose', async () => {
     const m = await manifestPara({
       tipo: 'tenant',
-      tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO' },
+      tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     expect(m.icons).toEqual([
@@ -101,7 +101,34 @@ describe('el manifest es del local, no del producto', () => {
     await expect(
       manifestPara({
         tipo: 'tenant',
-        tenant: { id: 't1', nombre: 'Flor', estado: 'SUSPENDIDO' },
+        tenant: {
+          id: 't1',
+          nombre: 'Flor',
+          estado: 'SUSPENDIDO',
+          accesoHasta: null,
+          planId: null,
+          acceso: 'suspendido',
+        },
+        subdominio: 'flor',
+      }),
+    ).rejects.toThrow('NEXT_NOT_FOUND')
+  })
+
+  // La suspensión por falta de pago deja entrar al dueño a /suscripcion, pero
+  // no hace al local instalable: el estado sigue en ACTIVO, así que el corte
+  // tiene que mirar el acceso efectivo y no `estado`.
+  it('un tenant suspendido por falta de pago tampoco tiene manifest', async () => {
+    await expect(
+      manifestPara({
+        tipo: 'tenant',
+        tenant: {
+          id: 't1',
+          nombre: 'Flor',
+          estado: 'ACTIVO',
+          accesoHasta: new Date('2026-01-01T00:00:00Z'),
+          planId: null,
+          acceso: 'suspendido_por_pago',
+        },
         subdominio: 'flor',
       }),
     ).rejects.toThrow('NEXT_NOT_FOUND')

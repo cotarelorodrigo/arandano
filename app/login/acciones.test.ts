@@ -13,7 +13,7 @@ const estado = vi.hoisted(() => ({ tenantId: '', subdominio: '' }))
 vi.mock('@/lib/tenant/desde-request', () => ({
   tenantDelRequest: async () => ({
     tipo: 'tenant',
-    tenant: { id: estado.tenantId, nombre: 'Login test', estado: 'TRIAL' },
+    tenant: { id: estado.tenantId, nombre: 'Login test', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
     subdominio: estado.subdominio,
   }),
 }))

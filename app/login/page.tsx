@@ -18,7 +18,10 @@ export default async function Login() {
 
   // No hay login en el ápex: entrar es siempre entrar a un local.
   if (resolucion.tipo !== 'tenant') notFound()
-  if (resolucion.tenant.estado === 'SUSPENDIDO') forbidden()
+  // Sólo la suspensión MANUAL cierra el login. Un local suspendido por falta de
+  // pago deja entrar: el dueño tiene que poder llegar a /suscripcion, y el
+  // corte por rol lo hace exigirSesion en el destino.
+  if (resolucion.tenant.acceso === 'suspendido') forbidden()
 
   // Ya logueado, esta pantalla no tiene sentido. Directo al destino del ROL
   // (destinoAlEntrar, lib/auth/destino.ts) y no a /: / redirige al mismo

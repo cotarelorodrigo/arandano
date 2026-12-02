@@ -17,9 +17,13 @@ async function atender(request: Request): Promise<Response> {
     return new Response('no encontrado', { status: 404 })
   }
 
-  // Un local suspendido no deja entrar a nadie, ni siquiera con la clave
-  // correcta. Los datos siguen ahí; el acceso no.
-  if (resolucion.tenant.estado === 'SUSPENDIDO') {
+  // Un local suspendido a mano no deja entrar a nadie, ni siquiera con la
+  // clave correcta. Los datos siguen ahí; el acceso no.
+  //
+  // La suspensión por falta de pago SÍ deja autenticar: el dueño tiene que
+  // poder entrar a pagar, y lo que puede usar una vez adentro lo decide
+  // exigirSesion (decisión 11 del spec de suscripción).
+  if (resolucion.tenant.acceso === 'suspendido') {
     return new Response('cuenta suspendida', { status: 403 })
   }
 

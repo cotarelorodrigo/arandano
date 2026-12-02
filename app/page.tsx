@@ -108,7 +108,11 @@ export default async function Home() {
   // ANTES del redirect, y no es cuestión de estilo: un tenant suspendido tiene
   // que ver el 403 y no ser mandado a su destino habitual para que ahí lo
   // rebote otra cosa sin decirle por qué.
-  if (resolucion.tenant.estado === 'SUSPENDIDO') forbidden()
+  //
+  // Sólo la suspensión MANUAL: la suspensión por falta de pago sigue de largo
+  // a exigirSesion, que manda al dueño a /suscripcion y le da 403 al empleado
+  // (decisión 11 del spec de suscripción).
+  if (resolucion.tenant.acceso === 'suspendido') forbidden()
 
   // El guard se llama acá a mano porque esta página no vive bajo (app) — el
   // ápex entra por la misma ruta y no tiene sesión. Está declarada en

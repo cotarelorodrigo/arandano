@@ -32,11 +32,11 @@ describe('tenantDelRequest', () => {
 
   it('resuelve un tenant existente', async () => {
     getHeader.mockReturnValue('flor.arandano.app')
-    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO' })
+    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' })
 
     expect(await correr()).toEqual({
       tipo: 'tenant',
-      tenant: { id: 'abc', nombre: 'Flor', estado: 'ACTIVO' },
+      tenant: { id: 'abc', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
     expect(resolverTenant).toHaveBeenCalledWith('flor')
@@ -88,11 +88,11 @@ describe('tenantDelRequest', () => {
     getHeader.mockImplementation((n: string) =>
       n === 'x-forwarded-host' ? 'flor.arandano.app' : 'localhost:3000',
     )
-    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO' })
+    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' })
 
     expect(await correr()).toEqual({
       tipo: 'tenant',
-      tenant: { id: 'abc', nombre: 'Flor', estado: 'ACTIVO' },
+      tenant: { id: 'abc', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
       subdominio: 'flor',
     })
   })
@@ -104,7 +104,7 @@ describe('tenantDelRequest', () => {
     getHeader.mockImplementation((n: string) =>
       n === 'x-forwarded-host' ? null : 'flor.arandano.app',
     )
-    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO' })
+    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' })
 
     expect(await correr()).toMatchObject({ tipo: 'tenant', subdominio: 'flor' })
   })
@@ -116,7 +116,7 @@ describe('tenantDelRequest', () => {
     getHeader.mockImplementation((n: string) =>
       n === 'x-forwarded-host' ? '' : 'flor.arandano.app',
     )
-    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO' })
+    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' })
 
     expect(await correr()).toMatchObject({ tipo: 'tenant', subdominio: 'flor' })
   })
@@ -128,7 +128,7 @@ describe('tenantDelRequest', () => {
     getHeader.mockImplementation((n: string) =>
       n === 'x-forwarded-host' ? 'flor.arandano.app, arandano.app' : 'localhost:3000',
     )
-    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO' })
+    resolverTenant.mockResolvedValue({ id: 'abc', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' })
 
     expect(await correr()).toMatchObject({ tipo: 'tenant', subdominio: 'flor' })
     expect(resolverTenant).toHaveBeenCalledWith('flor')

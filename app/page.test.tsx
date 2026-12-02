@@ -85,12 +85,28 @@ describe('página raíz', () => {
   it('403 para un tenant suspendido', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 'x', nombre: 'Flor', estado: 'SUSPENDIDO' },
+      tenant: { id: 'x', nombre: 'Flor', estado: 'SUSPENDIDO', accesoHasta: null, planId: null, acceso: 'suspendido' },
     })
     await expect(render()).rejects.toThrow('NEXT_FORBIDDEN')
     expect(notFound).not.toHaveBeenCalled()
     expect(exigirSesion).not.toHaveBeenCalled()
     expect(redirect).not.toHaveBeenCalled()
+  })
+
+  // La suspensión por falta de pago NO es el 403 de arriba: sigue a
+  // exigirSesion, que es quien manda al dueño a /suscripcion (decisión 11).
+  // Si / cortara acá, el dueño no tendría por dónde llegar a pagar.
+  it('un tenant suspendido por falta de pago delega en exigirSesion', async () => {
+    tenantDelRequest.mockResolvedValue({
+      tipo: 'tenant',
+      tenant: { id: 'x', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: new Date('2026-01-01T00:00:00Z'), planId: null, acceso: 'suspendido_por_pago' },
+    })
+    exigirSesion.mockImplementation(() => {
+      throw new Error('NEXT_REDIRECT:/suscripcion')
+    })
+    await expect(render()).rejects.toThrow('NEXT_REDIRECT:/suscripcion')
+    expect(exigirSesion).toHaveBeenCalled()
+    expect(forbidden).not.toHaveBeenCalled()
   })
 
   // Con el guard puesto, un tenant sin sesión ya no renderiza nada de la home:
@@ -101,7 +117,7 @@ describe('página raíz', () => {
   it('sin sesión, / delega en exigirSesion (que redirige a /login)', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL' },
+      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
     })
     exigirSesion.mockImplementation(() => {
       throw new Error('NEXT_REDIRECT:/login')
@@ -118,7 +134,7 @@ describe('página raíz', () => {
   it('con sesión, un DUENO va a /dashboard', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL' },
+      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
     })
     exigirSesion.mockResolvedValue({ usuario: { id: 'u1', rol: 'DUENO' } })
     await expect(render()).rejects.toThrow('NEXT_REDIRECT:/dashboard')
@@ -128,7 +144,7 @@ describe('página raíz', () => {
   it('con sesión, un EMPLEADO va a /vender', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
-      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL' },
+      tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
     })
     exigirSesion.mockResolvedValue({ usuario: { id: 'u1', rol: 'EMPLEADO' } })
     await expect(render()).rejects.toThrow('NEXT_REDIRECT:/vender')

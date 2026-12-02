@@ -78,7 +78,14 @@ beforeEach(() => {
   tenantDelRequest.mockResolvedValue({
     tipo: 'tenant',
     subdominio: 'flor',
-    tenant: { id: 'tenant-1', nombre: 'Celulares Flor', estado: 'ACTIVO' },
+    tenant: {
+      id: 'tenant-1',
+      nombre: 'Celulares Flor',
+      estado: 'ACTIVO',
+      accesoHasta: null,
+      planId: null,
+      acceso: 'normal',
+    },
   })
   buscarBot.mockResolvedValue(BOT_CONECTADO)
   registrarEntrante.mockResolvedValue({ conversacionId: 'conv-fila-1', esNuevo: true })
@@ -137,9 +144,34 @@ describe('el webhook de WhatsApp', () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
       subdominio: 'flor',
-      tenant: { id: 'tenant-1', nombre: 'Flor', estado: 'SUSPENDIDO' },
+      tenant: {
+        id: 'tenant-1',
+        nombre: 'Flor',
+        estado: 'SUSPENDIDO',
+        accesoHasta: null,
+        planId: null,
+        acceso: 'suspendido',
+      },
     })
     expect((await POST(pedido())).status).toBe(404)
+  })
+
+  // El estado sigue en ACTIVO: el corte tiene que mirar el acceso efectivo.
+  it('404 si el tenant está suspendido por falta de pago', async () => {
+    tenantDelRequest.mockResolvedValue({
+      tipo: 'tenant',
+      subdominio: 'flor',
+      tenant: {
+        id: 'tenant-1',
+        nombre: 'Flor',
+        estado: 'ACTIVO',
+        accesoHasta: new Date('2026-01-01T00:00:00Z'),
+        planId: null,
+        acceso: 'suspendido_por_pago',
+      },
+    })
+    expect((await POST(pedido())).status).toBe(404)
+    expect(registrarEntrante).not.toHaveBeenCalled()
   })
 
   it('404 si el local no tiene número conectado', async () => {
