@@ -11,7 +11,6 @@ import {
   type ErrorDeSuscripcion,
 } from '@/lib/suscripcion/administrar'
 import { configuracionMercadoPago } from '@/lib/suscripcion/configuracion'
-import { suscripcionDelLocal } from '@/lib/suscripcion/consultar'
 import { puertoMercadoPago } from '@/lib/suscripcion/mercadopago'
 import type { PuertoMercadoPago } from '@/lib/suscripcion/puerto'
 
@@ -27,6 +26,7 @@ const MENSAJES: Record<ErrorDeSuscripcion, string> = {
   MP_FALLO: 'Mercado Pago no respondió. Probá de nuevo en unos minutos.',
   SIN_SUSCRIPCION: 'Este local no tiene una suscripción activa.',
   MAIL_INVALIDO: 'Revisá el mail: tiene que ser el de tu cuenta de Mercado Pago.',
+  YA_SUSCRIPTO: 'Este local ya tiene una suscripción activa: cambiá de plan desde esta misma pantalla.',
 }
 
 const error = (mensaje: string): EstadoDeSuscripcion => ({ error: mensaje, aviso: null })
@@ -63,13 +63,10 @@ export async function suscribir(_e: EstadoDeSuscripcion, datos: FormData): Promi
   const r = await comoDuenio<{ initPoint: string }>(async (sesion, puerto) => {
     const clave = claveDe(datos)
     if (!clave) return error('Elegí un plan.')
-    // Decisión 6 del controller: con una `authorized` viva, suscribirse de
-    // nuevo cancelaría la que paga para crear otra igual. Lo que el dueño
-    // quiere ahí es un cambio de plan, y la pantalla se lo ofrece.
-    const viva = await suscripcionDelLocal(sesion.tenant.id)
-    if (viva?.estadoMp === 'authorized') {
-      return error('Este local ya tiene una suscripción activa: cambiá de plan desde esta misma pantalla.')
-    }
+    // La decisión 6 del controller (con una `authorized` viva y el acceso al
+    // día no se suscribe de nuevo: cambia de plan) la toma suscribirEnMp
+    // contra la misma lectura con la que cancela la previa, y vuelve como
+    // YA_SUSCRIPTO. Con el acceso atrasado deja pasar (Ruling 14).
     const hecho = await suscribirEnMp(
       {
         tenantId: sesion.tenant.id,

@@ -141,6 +141,44 @@ describe('/suscripcion', () => {
     expect(html).toContain('Pasar a Profesional')
     expect(html).not.toContain('Pasar a Negocio')
     expect(html).toContain('Dar de baja')
+    expect(html).not.toContain('Pagar con otro medio')
+  })
+
+  // Ruling 14 (revisión final, I1): Mercado Pago no cancela hasta el tercer
+  // débito rechazado. Un local atrasado con una authorized viva tiene que
+  // poder pagar desde acá, no sólo cambiar el monto de lo que no paga.
+  it('suspendido por pago con una authorized viva: puede pagar con otro medio', async () => {
+    estado.sesion = sesion({
+      estado: 'ACTIVO',
+      planId: 'p-n',
+      accesoHasta: new Date(Date.now() - 12 * DIA),
+      acceso: 'suspendido_por_pago',
+    })
+    estado.viva = viva('authorized')
+    const html = await render()
+    expect(html).toContain('Pagar con otro medio')
+    expect(html).toContain('Elegir Negocio')
+    expect(html).toContain('value="pagos@ejemplo.test"')
+    expect(html).not.toContain('Elegí un plan para volver a usarlo')
+    expect(html).not.toContain('sigue andando hasta')
+    expect(html).toContain('Dar de baja')
+  })
+
+  it('en gracia (pasado el silencio) con una authorized viva: puede pagar con otro medio', async () => {
+    estado.sesion = sesion({ estado: 'ACTIVO', planId: 'p-n', accesoHasta: new Date(Date.now() - 4 * DIA), acceso: 'gracia' })
+    estado.viva = viva('authorized')
+    const html = await render()
+    expect(html).toContain('Pagar con otro medio')
+    expect(html).toContain('Elegir Negocio')
+  })
+
+  // Durante el silencio del Ruling 12 el débito puede estar por acreditarse:
+  // ofrecer otro medio ahí invita a pagar dos veces el mismo mes.
+  it('en los días de gracia silenciosa con una authorized viva: no ofrece otro medio', async () => {
+    estado.sesion = sesion({ estado: 'ACTIVO', planId: 'p-n', accesoHasta: new Date(Date.now() - DIA), acceso: 'gracia' })
+    estado.viva = viva('authorized')
+    const html = await render()
+    expect(html).not.toContain('Pagar con otro medio')
   })
 
   // Ruling 12 (revisión final, I3): los primeros días de gracia de un local

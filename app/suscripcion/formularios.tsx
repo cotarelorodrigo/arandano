@@ -161,13 +161,14 @@ export function CambiarPlan({ planes }: { planes: PlanDePantalla[] }) {
 /**
  * La baja, detrás de una confirmación que dice que es irreversible y hasta
  * cuándo sigue andando el local (spec, *Cambiar de plan y darse de baja*).
+ * `activoHasta` null: el local ya está suspendido y no hay fecha que prometer.
  *
  * El botón que confirma es un submit común y no `AlertDialogAction`: aquél
  * cierra el diálogo al tocarlo, y un error de Mercado Pago tiene que verse
  * acá adentro. Si sale bien, la pantalla se revalida, la suscripción deja de
  * estar viva y este componente entero desaparece con el diálogo.
  */
-export function DarDeBaja({ activoHasta }: { activoHasta: string }) {
+export function DarDeBaja({ activoHasta }: { activoHasta: string | null }) {
   const [estado, accion, pendiente] = useActionState(darDeBaja, INICIAL)
 
   return (
@@ -183,7 +184,7 @@ export function DarDeBaja({ activoHasta }: { activoHasta: string }) {
             <AlertDialogTitle>¿Dar de baja la suscripción?</AlertDialogTitle>
             <AlertDialogDescription>
               Es irreversible: Mercado Pago deja de cobrarte y, para volver, vas a tener que suscribirte de
-              nuevo. El local sigue activo hasta el {activoHasta}.
+              nuevo.{activoHasta ? ` El local sigue activo hasta el ${activoHasta}.` : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Resultado estado={estado} />

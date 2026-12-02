@@ -30,7 +30,9 @@ export const dynamic = 'force-dynamic'
  *    el canario, y lo que asserta el smoke.
  * 2. **Sin credenciales de Mercado Pago**: el estado del local, y que el cobro
  *    todavía no está disponible. No es un 500: el barrido del smoke la visita.
- * 3. **Suscripción autorizada**: cambiar de plan y dar de baja.
+ * 3. **Suscripción autorizada**: cambiar de plan y dar de baja. Con el acceso
+ *    atrasado (gracia pasado el silencio del Ruling 12, o suspendido), pagar
+ *    con otro medio en lugar de cambiar de plan (Ruling 14).
  * 4. **Sin suscripción autorizada** (ninguna, o una pending abandonada): los
  *    tres planes y el mail de Mercado Pago.
  *
@@ -66,6 +68,20 @@ export default async function PaginaSuscripcion() {
     }
   }
   const autorizada = estadoMp === 'authorized'
+  // Ruling 14 (revisión final, I1): Mercado Pago no cancela la suscripción
+  // hasta el tercer débito rechazado, así que un local en gracia o suspendido
+  // suele seguir con una authorized viva. Ahí cambiarle el monto no sirve: lo
+  // que necesita es pagar con otro medio. No durante el silencio del Ruling
+  // 12: el débito puede estar por acreditarse, y otro medio sería pagar dos
+  // veces el mismo mes.
+  const atrasado =
+    tenant.acceso === 'suspendido_por_pago' ||
+    (tenant.acceso === 'gracia' && !graciaSilenciosa({ estado: tenant.estado, accesoHasta }, ahora))
+  // Hasta cuándo sigue andando si da de baja: suspendido, ya no anda.
+  const andaHasta =
+    tenant.acceso === 'suspendido_por_pago'
+      ? null
+      : formatearFechaCorta(tenant.acceso === 'gracia' ? finDeGracia(accesoHasta) : accesoHasta)
 
   const planes: PlanDePantalla[] = precios.map((p) => planDePantalla(p, tenant.planId))
   const planActual = precios.find((p) => p.planId === tenant.planId) ?? null
@@ -95,16 +111,30 @@ export default async function PaginaSuscripcion() {
         <p className="text-sm text-foreground">El cobro todavía no está disponible.</p>
       ) : autorizada ? (
         <>
-          <Card titulo="Cambiar de plan">
-            <div className="p-[14px] lg:p-[18px]">
-              <CambiarPlan planes={planes} />
-            </div>
-          </Card>
+          {atrasado ? (
+            <Card titulo="Pagar con otro medio">
+              <div className="flex flex-col gap-3 p-[14px] lg:p-[18px]">
+                <p className="text-sm text-muted-foreground">
+                  Suscribite de nuevo con otra tarjeta o cuenta de Mercado Pago. La suscripción actual se da de
+                  baja antes de crear la nueva, así no se te cobra dos veces.
+                </p>
+                <ElegirPlan planes={planes} mailInicial={viva?.payerEmail ?? sesion.usuario.email} />
+              </div>
+            </Card>
+          ) : (
+            <Card titulo="Cambiar de plan">
+              <div className="p-[14px] lg:p-[18px]">
+                <CambiarPlan planes={planes} />
+              </div>
+            </Card>
+          )}
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-            <p className="text-xs text-muted-foreground">
-              Si das de baja, el local sigue andando hasta el {formatearFechaCorta(accesoHasta)}.
-            </p>
-            <DarDeBaja activoHasta={formatearFechaCorta(accesoHasta)} />
+            {andaHasta ? (
+              <p className="text-xs text-muted-foreground">Si das de baja, el local sigue andando hasta el {andaHasta}.</p>
+            ) : (
+              <span />
+            )}
+            <DarDeBaja activoHasta={andaHasta} />
           </div>
         </>
       ) : (
@@ -146,6 +176,9 @@ function lineaDeEstado({
   const trial = tenant.estado === 'TRIAL'
   if (tenant.acceso === 'suspendido_por_pago') {
     if (trial) return 'Tu prueba terminó y el local está suspendido. Elegí un plan para volver a usarlo.'
+    // Con una authorized viva, "elegí un plan" no se entendería: ya tiene uno
+    // y el débito no entró (Ruling 14).
+    if (autorizada) return `El local está suspendido por falta de pago desde el ${suspende}. Pagá con otro medio para volver a usarlo.`
     return `El local está suspendido por falta de pago desde el ${suspende}. Elegí un plan para volver a usarlo.`
   }
   // Ruling 12: los primeros días de gracia de un local que paga no se dice que

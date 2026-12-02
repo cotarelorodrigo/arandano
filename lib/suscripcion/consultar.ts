@@ -4,10 +4,10 @@ import { prismaParaTenant } from '@/lib/tenant/prisma'
  * La suscripción viva del local (la no cancelada, que es una sola: `suscribir`
  * cancela la previa antes de crear otra), o `null`.
  *
- * La usan la pantalla —para decidir si ofrece suscribirse o cambiar de plan— y
- * la action `suscribir`, que rechaza en el servidor a un local con una
- * `authorized`: que la pantalla esconda el botón no es una defensa, una action
- * se invoca sin pasar por ella.
+ * La usa la pantalla para decidir si ofrece suscribirse o cambiar de plan. El
+ * rechazo en el servidor de un local con una `authorized` y el acceso al día
+ * no sale de acá: lo decide `suscribir` (lib/suscripcion/administrar.ts) con
+ * la misma lectura con la que cancela la previa.
  */
 export type SuscripcionDelLocal = {
   id: string

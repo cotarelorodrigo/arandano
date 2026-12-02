@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { origenDelRequest } from '@/lib/auth/origen'
 import { enTransaccionDeTenant } from '@/lib/tenant/transaccion'
 import type { ClavePlan } from '@/generated/prisma/enums'
+import { accesoEfectivo } from './acceso'
 import { precioDePlan } from './precios'
 import { ErrorDeMercadoPago, type PuertoMercadoPago } from './puerto'
 
@@ -32,7 +33,12 @@ import { ErrorDeMercadoPago, type PuertoMercadoPago } from './puerto'
  * Lo devuelve quien lo arma, cuando `configuracionMercadoPago()` da `null`.
  */
 
-export type ErrorDeSuscripcion = 'MP_NO_CONFIGURADO' | 'MP_FALLO' | 'SIN_SUSCRIPCION' | 'MAIL_INVALIDO'
+export type ErrorDeSuscripcion =
+  | 'MP_NO_CONFIGURADO'
+  | 'MP_FALLO'
+  | 'SIN_SUSCRIPCION'
+  | 'MAIL_INVALIDO'
+  | 'YA_SUSCRIPTO'
 export type Resultado<T> = { ok: true; valor: T } | { ok: false; error: ErrorDeSuscripcion }
 
 const falla = (error: ErrorDeSuscripcion) => ({ ok: false, error }) as const
@@ -89,9 +95,20 @@ export async function suscribir(
     }),
     previa: await tx.suscripcion.findFirst({
       where: { tenantId: e.tenantId, canceladaEn: null },
-      select: { id: true, mpPreapprovalId: true },
+      select: { id: true, mpPreapprovalId: true, estadoMp: true },
     }),
   }))
+
+  // Decisión 6 del controller, contra esta misma lectura (antes vivía en la
+  // action, con una lectura aparte): con una `authorized` viva y el acceso al
+  // día, suscribirse de nuevo cancelaría la que paga para crear otra igual; lo
+  // que el dueño quiere es un cambio de plan. Ruling 14 (revisión final, I1):
+  // con el acceso en gracia o suspendido sí pasa — Mercado Pago no cancela
+  // hasta el tercer débito rechazado, y "pagar con otro medio" es la única
+  // salida. La regla 1 cancela la previa antes de crear la nueva.
+  if (previa?.estadoMp === 'authorized' && accesoEfectivo(tenant, e.ahora) === 'normal') {
+    return falla('YA_SUSCRIPTO')
+  }
 
   // Regla 1: la previa se cancela antes de crear la nueva, o no se crea nada.
   if (previa) {

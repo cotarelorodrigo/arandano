@@ -221,6 +221,47 @@ describe('suscribir', () => {
     expect(await planDelLocal(l.tenantId)).toBe(planes.BASICO)
   })
 
+  // Ruling 6, ahora contra la misma lectura que usa suscribir (minor diferido
+  // de T8): con una authorized viva y el acceso al día, suscribirse de nuevo
+  // cancelaría la que paga. Eso es un cambio de plan.
+  it('con una authorized viva y el acceso normal: YA_SUSCRIPTO, sin tocar Mercado Pago', async () => {
+    const l = await local('ya-suscripto', { estado: 'ACTIVO', accesoHasta: new Date(AHORA.getTime() + 20 * DIA) })
+    await suscripcionPrevia(l.tenantId, 'pre-ya-suscripto', 'NEGOCIO', 'authorized')
+    const p = doble()
+
+    expect(await a.suscribir(entrada(l, { clave: 'BASICO' }), p)).toEqual({ ok: false, error: 'YA_SUSCRIPTO' })
+
+    expect(p.llamadas).toEqual([])
+    const filas = await suscripciones(l.tenantId)
+    expect(filas).toHaveLength(1)
+    expect(filas[0]).toMatchObject({ estado_mp: 'authorized', cancelada_en: null })
+  })
+
+  // Ruling 14 (revisión final, I1): Mercado Pago cancela recién al tercer
+  // débito rechazado, así que un local que cae en gracia o en suspensión
+  // sigue con una authorized viva. Tiene que poder pagar con otro medio: se
+  // cancela la previa primero (regla 1) y se cobra ya.
+  it.each([
+    ['en gracia', 2],
+    ['suspendido por pago', 12],
+  ])('con una authorized viva y el local %s: cancela la previa y crea otra que cobra ya', async (_caso, dias) => {
+    const l = await local(`otro-medio-${dias}`, {
+      estado: 'ACTIVO',
+      accesoHasta: new Date(AHORA.getTime() - dias * DIA),
+    })
+    const previa = await suscripcionPrevia(l.tenantId, `pre-otro-medio-${dias}`, 'NEGOCIO', 'authorized')
+    const p = doble()
+
+    expect((await a.suscribir(entrada(l), p)).ok).toBe(true)
+
+    expect(p.llamadas.map(([m]) => m)).toEqual(['cancelar', 'crearSuscripcion'])
+    expect(p.llamadas[0][1]).toBe(`pre-otro-medio-${dias}`)
+    expect(p.crearSuscripcion.mock.calls[0][0].inicio).toBeNull()
+    const filas = await suscripciones(l.tenantId)
+    expect(filas.find((f) => f.id === previa)).toMatchObject({ estado_mp: 'canceled', cancelada_en: AHORA })
+    expect(filas.filter((f) => f.cancelada_en === null)).toHaveLength(1)
+  })
+
   it('si cancelar la previa falla: MP_FALLO, nunca crea, la previa sigue viva', async () => {
     const l = await local('previa-falla', { accesoHasta: new Date(AHORA.getTime() + 3 * DIA) })
     const previa = await suscripcionPrevia(l.tenantId, 'pre-previa-falla')

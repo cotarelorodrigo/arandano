@@ -151,11 +151,21 @@ describe('suscribir', () => {
     expect(puertoUsado).toBe(puerto)
   })
 
-  it('con una suscripción authorized viva rechaza en el servidor: eso es un cambio de plan', async () => {
+  // La decisión 6 (rechazar con una authorized viva y el acceso al día) se
+  // toma en administrar.suscribir, contra la misma lectura con la que cancela
+  // la previa (lib/suscripcion/administrar.test.ts). Acá: que la action no la
+  // adelanta por su cuenta y que traduce el rechazo.
+  it('con una authorized viva y el local suspendido por pago, llega a suscribir (Ruling 14)', async () => {
     await suscripcionViva('authorized')
+    await expect(acciones.suscribir(INICIAL, datos())).rejects.toThrow(`REDIRECT:${INIT_POINT}`)
+    expect(administrar.suscribir).toHaveBeenCalledTimes(1)
+  })
+
+  it('YA_SUSCRIPTO se traduce a "cambiá de plan"', async () => {
+    administrar.suscribir.mockResolvedValueOnce({ ok: false, error: 'YA_SUSCRIPTO' })
     const r = await acciones.suscribir(INICIAL, datos())
     expect(r.error).toMatch(/ya tiene una suscripción activa/)
-    expect(administrar.suscribir).not.toHaveBeenCalled()
+    expect(nav.redirect).not.toHaveBeenCalled()
   })
 
   it('con una pending abandonada sí sigue: suscribir la reemplaza', async () => {
