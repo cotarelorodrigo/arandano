@@ -1852,6 +1852,46 @@ Detectado al construir la sección Video (2026-11-13).
 
 ---
 
+## 45. El logo es el arándano con anteojos, no un círculo liso
+
+- **Frames**: el logo del paño del login (`K0PRd` en escritorio, `rkk0s` en el
+  teléfono), la marca del Nav de `Sitio / Landing` (`g3oxH`) y la del Pie.
+
+La maqueta dibuja la marca como un **círculo liso** —`--marca-soft` en el
+login, `--primary` en la landing— con el texto "Arándano" en Archivo al lado.
+El 2026-12-02 la marca tuvo logo propio: un arándano con anteojos y el nombre
+`arandano.app`, generado ya en la paleta del sitio (cuerpo `--primary`, corona
+`--marca`, tinta `--foreground`). El código pasó al logo y la maqueta quedó
+atrás, a propósito.
+
+| Dónde | La maqueta | El código |
+|---|---|---|
+| Nav de la landing | círculo de 22/26 px + "Arándano" en Archivo | el logo horizontal `arandano.app`, 26/30 px de alto (`public/marca/arandano-logo-horizontal.svg`) |
+| Pie de la landing | círculo de 18 px + "Arándano, Buenos Aires" | el personaje de 18 px + el mismo texto |
+| Paño del login | círculo de 22/26 px en `--marca-soft` + "Arándano" | el personaje en su variante de fondo oscuro, mismas medidas, + el mismo texto |
+
+Dos cosas que la maqueta no tiene y el código sí, sin frame que las respalde:
+la **mascota animada** arriba del texto en la página 404 y en la pantalla sin
+conexión, y el **personaje en la tarjeta social** (`app/opengraph-image.tsx`).
+
+Y una diferencia de nombre que conviene decidir al redibujar: el logo escribe
+`arandano.app`, en minúscula y en Fredoka (en trazos, no se carga la fuente);
+el resto de la maqueta y de la app escribe "Arándano" en Archivo. Hoy conviven
+—el logo en la Nav, "Arándano" en el login, el pie y el sidebar—.
+
+Qué haría falta: reemplazar el círculo por el personaje en los tres frames (los
+SVG están en el paquete de marca; en el repo, `components/marca/personaje.tsx`
+es la geometría), y dibujar la mascota en el 404 y en "sin conexión" si se
+quiere que tengan frame.
+
+No se tocó, y sigue igual que en la maqueta: el sidebar de la app (sólo el
+texto "ARÁNDANO") y el ícono de la PWA de cada local, que es la inicial del
+local y no el logo del producto.
+
+Detectado al sumar el logo y la mascota (2026-12-02).
+
+---
+
 ## Cómo agregar una entrada
 
 Cuando un ciclo decida que la maqueta se equivocó, la entrada va acá **y** en el
