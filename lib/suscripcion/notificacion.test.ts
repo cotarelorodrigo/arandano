@@ -243,6 +243,39 @@ describe('subscription_authorized_payment', () => {
     expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(proximo.getTime())
   })
 
+  it('un cobro tardío de la suscripción cancelada acredita, pero no le pisa el plan a la viva', async () => {
+    const l = await local('cambio-de-plan', {
+      accesoHasta: new Date(AHORA.getTime() - DIA),
+      canceladaEn: new Date(AHORA.getTime() - 2 * DIA),
+      estadoMp: 'canceled',
+    })
+    const { rows } = await owner.query(`SELECT id FROM planes_comerciales WHERE clave = 'BASICO'`)
+    const planBasico: string = rows[0].id
+    // La cancelada era BASICO; la viva, NEGOCIO, y el local ya está en NEGOCIO.
+    await owner.query('UPDATE suscripciones SET plan_id = $1 WHERE id = $2', [planBasico, l.suscripcionId])
+    await owner.query(
+      `INSERT INTO suscripciones
+         (id, tenant_id, plan_id, mp_preapproval_id, estado_mp, monto_en_mp, payer_email)
+       VALUES (gen_random_uuid(), $1, $2, 'pre-cambio-de-plan-viva', 'authorized', 44900, 'duenio@ejemplo.test')`,
+      [l.tenantId, planNegocio],
+    )
+    await owner.query('UPDATE tenants SET plan_id = $1 WHERE id = $2', [planNegocio, l.tenantId])
+    const proximo = new Date(AHORA.getTime() + 30 * DIA)
+    const p = doble({
+      suscripcion: { id: l.preapproval, estado: 'canceled', proximoDebito: proximo },
+      cobro: { id: 'cobro-cambio-de-plan', preapprovalId: l.preapproval },
+    })
+
+    expect(await n.procesarNotificacion(notifCobro('cobro-cambio-de-plan'), p, AHORA)).toBe('procesada')
+
+    const filas = await cobros(l.tenantId)
+    expect(filas).toHaveLength(1)
+    expect(filas[0]).toMatchObject({ plan_id: planBasico, suscripcion_id: l.suscripcionId })
+    const t = await tenant(l.tenantId)
+    expect(t.acceso_hasta?.getTime()).toBe(proximo.getTime())
+    expect(t.plan_id).toBe(planNegocio)
+  })
+
   it('un cobro de un PreApproval que Arándano no creó: ignorada, sin escrituras', async () => {
     const p = doble({ cobro: { id: 'cobro-ajeno', preapprovalId: 'pre-que-no-existe' } })
 

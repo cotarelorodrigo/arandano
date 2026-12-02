@@ -136,7 +136,7 @@ async function cobro(dataId: string, puerto: PuertoMercadoPago): Promise<Resulta
   await enTransaccionDeTenant(tenantId, async (tx) => {
     const fila = await tx.suscripcion.findUnique({
       where: { mpPreapprovalId: c.preapprovalId },
-      select: { id: true, planId: true },
+      select: { id: true, planId: true, canceladaEn: true },
     })
     if (!fila) return
 
@@ -160,7 +160,11 @@ async function cobro(dataId: string, puerto: PuertoMercadoPago): Promise<Resulta
     if (count === 0) return
 
     // Un cobro de una suscripción ya cancelada o reemplazada se acredita igual
-    // (spec, *El webhook*): Mercado Pago cobró, el local pagó.
+    // (spec, *El webhook*): Mercado Pago cobró, el local pagó. Pero el plan del
+    // local lo fija sólo la suscripción viva: un cobro tardío de la vieja no
+    // puede deshacer un cambio de plan posterior. La fila del cobro sí lleva
+    // el plan de SU suscripción, que es lo que se cobró.
+    const planDelLocal = fila.canceladaEn === null ? fila.planId : null
     await tx.$executeRaw`
       UPDATE tenants
          SET acceso_hasta = CASE
@@ -168,7 +172,7 @@ async function cobro(dataId: string, puerto: PuertoMercadoPago): Promise<Resulta
                               ELSE GREATEST(acceso_hasta, ${nuevoAcceso}::timestamptz)
                             END,
              estado = CASE WHEN estado = 'TRIAL' THEN 'ACTIVO'::estado_tenant ELSE estado END,
-             plan_id = ${fila.planId}::uuid,
+             plan_id = COALESCE(${planDelLocal}::uuid, plan_id),
              actualizado_en = now()
        WHERE id = ${tenantId}::uuid
     `
