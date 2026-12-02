@@ -22,7 +22,11 @@
 
 // Se sube a mano cuando cambia este archivo: activate borra toda caché que no
 // coincida, así que una versión nueva limpia la anterior sola.
-const VERSION = 'v1'
+//
+// v2 (2026-12-02): /sin-conexion ganó la mascota. install es quien cachea esa
+// pantalla y sólo vuelve a correr cuando cambia este archivo, así que cualquier
+// cambio en lo que ella muestra pide subir este número.
+const VERSION = 'v2'
 const CACHE = `arandano-${VERSION}`
 const SIN_CONEXION = '/sin-conexion'
 

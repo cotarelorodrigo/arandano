@@ -1,4 +1,5 @@
 import { piezasDeOrigen } from '@/lib/auth/origen'
+import { Mascota } from '@/components/marca/mascota'
 
 /*
  * La página que Next renderiza cuando algo llama a notFound().
@@ -61,6 +62,11 @@ import { piezasDeOrigen } from '@/lib/auth/origen'
  * la landing). Esta página se mira dos segundos: no justifica reabrir esa
  * decisión. Sólo neutros, y --primary en el link porque es una acción, que es
  * exactamente para lo que ese token está declarado.
+ *
+ * La mascota no reabre eso: su corona lleva el hex de --marca, pero es un
+ * trazo del personaje y no una superficie pintada. Y no le agrega JavaScript a
+ * la página —se mueve con CSS que trae adentro del SVG—, que es la otra regla
+ * de este archivo.
  */
 /**
  * OBLIGATORIO, y lo descubrió el build de producción, no dev.
@@ -133,9 +139,10 @@ export default async function NoEncontrado() {
       className="flex min-h-full flex-col items-center justify-center px-6 py-16 text-center"
       data-testid="pagina-404"
     >
+      <Mascota ancho={112} />
       {/* La firma va chica y arriba, no como cartel: quien llega acá llegó por
           error, y lo que necesita es entender qué pasó y salir. */}
-      <p className="text-xs tracking-[0.06em] text-muted-foreground uppercase">Arándano</p>
+      <p className="mt-6 text-xs tracking-[0.06em] text-muted-foreground uppercase">Arándano</p>
       {/* `lg:` y no `md:`: el ciclo del teléfono dejó UN SOLO corte en 1024
           para todo el repo (hooks/use-mobile.ts), y éste era el último `md:`
           vivo de `app/`. */}

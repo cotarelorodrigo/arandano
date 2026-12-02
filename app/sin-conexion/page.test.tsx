@@ -57,4 +57,10 @@ describe('la pantalla sin conexión', () => {
     expect(html).toContain('Arándano')
     expect(html).toContain('style=')
   })
+
+  // Sirve desde la caché, sin hoja de estilos: la mascota tiene que traer su
+  // animación adentro, o acá aparece quieta y sin color.
+  it('muestra la mascota con su animación adentro del HTML', () => {
+    expect(renderToStaticMarkup(<SinConexion />)).toContain('@keyframes ar-breath')
+  })
 })
