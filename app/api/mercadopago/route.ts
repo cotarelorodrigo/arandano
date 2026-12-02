@@ -20,7 +20,10 @@ import { ErrorDeMercadoPago } from '@/lib/suscripcion/puerto'
  *   es 200.
  * - La firma va SIN ventana de antigüedad (ver lib/suscripcion/firma.ts):
  *   Mercado Pago reintenta durante horas con la firma original, y como el
- *   recurso siempre se vuelve a pedir, un replay no gana nada.
+ *   recurso siempre se vuelve a pedir, un replay no gana nada: los cobros son
+ *   idempotentes por `mp_authorized_payment_id`, y las 48 h provisorias se
+ *   dan sólo en el paso a `authorized` (lib/suscripcion/notificacion.ts), no
+ *   cada vez que llega una notificación que lo diga.
  */
 
 // Un webhook cacheado no es un webhook.

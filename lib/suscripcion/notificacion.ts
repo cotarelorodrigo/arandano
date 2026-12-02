@@ -86,10 +86,17 @@ async function preapproval(
   const provisorio = new Date(ahora.getTime() + HORAS_DE_ACCESO_PROVISORIO * MS_POR_HORA)
 
   await enTransaccionDeTenant(tenantId, async (tx) => {
-    const fila = await tx.suscripcion.findUnique({
-      where: { mpPreapprovalId: s.id },
-      select: { id: true, canceladaEn: true },
-    })
+    // FOR UPDATE: el estado anterior decide si hay extensión, así que dos
+    // notificaciones concurrentes no pueden leer las dos "todavía no
+    // autorizada". La segunda espera acá a que la primera confirme.
+    const [fila] = await tx.$queryRaw<
+      { id: string; estado_mp: string; cancelada_en: Date | null }[]
+    >`
+      SELECT id, estado_mp, cancelada_en
+        FROM suscripciones
+       WHERE mp_preapproval_id = ${s.id}
+         FOR UPDATE
+    `
     // tenant_de_preapproval la encontró: sólo falta si se borró en el medio.
     if (!fila) return
 
@@ -98,14 +105,19 @@ async function preapproval(
       data: {
         estadoMp: s.estado,
         // La primera fecha de cancelación es la que vale: un reenvío no la mueve.
-        ...(s.estado === 'canceled' && fila.canceladaEn === null ? { canceladaEn: ahora } : {}),
+        ...(s.estado === 'canceled' && fila.cancelada_en === null ? { canceladaEn: ahora } : {}),
       },
     })
 
     // La hora entre autorizar y el primer débito (spec, *El acceso es una
     // fecha*): un local suspendido que acaba de pagar no sigue bloqueado.
-    // Con cobros ya registrados el acceso lo maneja el cobro, no esto.
-    if (s.estado !== 'authorized') return
+    // Sólo en el PASO a authorized, no en cada notificación que lo diga: con
+    // el primer débito rechazado, Mercado Pago (o un cambiarMonto nuestro)
+    // sigue mandando notificaciones de una suscripción authorized, y cada una
+    // compraría otras 48 h en vez de dejar que la fecha venza y vuelva a la
+    // gracia. Lo mismo un replay de una notificación firmada. Con cobros ya
+    // registrados el acceso lo maneja el cobro, no esto.
+    if (s.estado !== 'authorized' || fila.estado_mp === 'authorized') return
     const conCobros = await tx.cobroDeSuscripcion.count({ where: { suscripcionId: fila.id } })
     if (conCobros > 0) return
     await tx.$executeRaw`

@@ -363,6 +363,33 @@ describe('subscription_preapproval', () => {
     expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(hasta.getTime())
   })
 
+  // Las 48 h son por el PASO a authorized, no por cada notificación que diga
+  // authorized: un cambiarMonto, un reintento de un débito rechazado o un
+  // replay de una notificación firmada no pueden comprar otra ventana.
+  it('ya authorized, sin cobros y con el acceso vencido: otra notificación no lo extiende', async () => {
+    const hasta = new Date(AHORA.getTime() - 12 * DIA)
+    const l = await local('ya-autorizada', { accesoHasta: hasta, estadoMp: 'authorized' })
+    const p = doble({ suscripcion: { id: l.preapproval, estado: 'authorized' } })
+
+    expect(await n.procesarNotificacion(notifPre(l.preapproval), p, AHORA)).toBe('procesada')
+
+    expect((await suscripcion(l.suscripcionId)).estado_mp).toBe('authorized')
+    expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(hasta.getTime())
+  })
+
+  it('la misma notificación authorized dos veces: la segunda, más tarde, no vuelve a extender', async () => {
+    const l = await local('autorizada-dos-veces', { accesoHasta: new Date(AHORA.getTime() - 12 * DIA) })
+    const p = doble({ suscripcion: { id: l.preapproval, estado: 'authorized' } })
+    await n.procesarNotificacion(notifPre(l.preapproval), p, AHORA)
+    const despues = new Date(AHORA.getTime() + 47 * 60 * 60 * 1000)
+
+    await n.procesarNotificacion(notifPre(l.preapproval), p, despues)
+
+    expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(
+      AHORA.getTime() + HORAS_DE_ACCESO_PROVISORIO * 60 * 60 * 1000,
+    )
+  })
+
   it('canceled: anota estado y cancelada_en, sin tocar el acceso', async () => {
     const hasta = new Date(AHORA.getTime() + 10 * DIA)
     const l = await local('cancela-mp', { accesoHasta: hasta, estadoMp: 'authorized' })
