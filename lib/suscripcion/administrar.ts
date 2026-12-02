@@ -14,7 +14,8 @@ import { ErrorDeMercadoPago, type PuertoMercadoPago } from './puerto'
  *
  * 1. **Nunca dos débitos vivos.** Antes de crear un PreApproval nuevo se
  *    cancela en Mercado Pago el anterior no cancelado; si esa cancelación
- *    falla, no se crea nada. Un dueño que autoriza el viejo y el nuevo pagaría
+ *    falla, no se crea nada — salvo que Mercado Pago confirme, leyéndolo, que
+ *    ya estaba cancelado. Un dueño que autoriza el viejo y el nuevo pagaría
  *    dos veces.
  * 2. **Mercado Pago primero, la base después.** Si Mercado Pago falla, la base
  *    no cambia: lo que guarda la base es lo que Mercado Pago ya aceptó.
@@ -45,6 +46,16 @@ async function enMercadoPago(llamada: () => Promise<unknown>): Promise<boolean> 
   try {
     await llamada()
     return true
+  } catch (e) {
+    if (e instanceof ErrorDeMercadoPago) return false
+    throw e
+  }
+}
+
+/** Si Mercado Pago dice que el PreApproval ya está cancelado. Si no contesta, `false`. */
+async function yaCanceladaEnMp(puerto: PuertoMercadoPago, id: string): Promise<boolean> {
+  try {
+    return (await puerto.leerSuscripcion(id)).estado === 'canceled'
   } catch (e) {
     if (e instanceof ErrorDeMercadoPago) return false
     throw e
@@ -84,7 +95,14 @@ export async function suscribir(
 
   // Regla 1: la previa se cancela antes de crear la nueva, o no se crea nada.
   if (previa) {
-    if (!(await enMercadoPago(() => puerto.cancelar(previa.mpPreapprovalId)))) return falla('MP_FALLO')
+    if (!(await enMercadoPago(() => puerto.cancelar(previa.mpPreapprovalId)))) {
+      // Mercado Pago puede rechazar cancelar lo que ya está cancelado (una
+      // pending abandonada, una baja hecha desde su lado). Ahí no hay ningún
+      // débito vivo que proteger, y negarse dejaría al dueño trabado para
+      // siempre. Cualquier otra cosa —sigue viva, o no se pudo ni leer— es
+      // MP_FALLO: la regla 1 no se negocia.
+      if (!(await yaCanceladaEnMp(puerto, previa.mpPreapprovalId))) return falla('MP_FALLO')
+    }
     await enTransaccionDeTenant(e.tenantId, (tx) =>
       tx.suscripcion.updateMany({
         // Si el webhook ya la marcó, su fecha es la que vale.

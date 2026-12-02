@@ -135,6 +135,15 @@ function doble(e: { falla?: Partial<Record<keyof PuertoMercadoPago, boolean>>; i
   return puerto satisfies PuertoMercadoPago
 }
 
+const mp = (id: string, estado: SuscripcionMp['estado']): SuscripcionMp => ({
+  id,
+  estado,
+  monto: 44900,
+  externalReference: null,
+  proximoDebito: null,
+  initPoint: null,
+})
+
 const entrada = (l: { tenantId: string; subdominio: string }, extra: Partial<{ payerEmail: string; clave: 'BASICO' | 'NEGOCIO' | 'PROFESIONAL' }> = {}) => ({
   tenantId: l.tenantId,
   subdominio: l.subdominio,
@@ -216,14 +225,51 @@ describe('suscribir', () => {
     const l = await local('previa-falla', { accesoHasta: new Date(AHORA.getTime() + 3 * DIA) })
     const previa = await suscripcionPrevia(l.tenantId, 'pre-previa-falla')
     const p = doble({ falla: { cancelar: true } })
+    // Mercado Pago la sigue viendo viva: cancelar falló de verdad.
+    p.leerSuscripcion.mockResolvedValue(mp('pre-previa-falla', 'pending'))
 
     expect(await a.suscribir(entrada(l, { clave: 'BASICO' }), p)).toEqual({ ok: false, error: 'MP_FALLO' })
 
+    expect(p.leerSuscripcion).toHaveBeenCalledWith('pre-previa-falla')
     expect(p.crearSuscripcion).not.toHaveBeenCalled()
     const filas = await suscripciones(l.tenantId)
     expect(filas).toHaveLength(1)
     expect(filas[0]).toMatchObject({ id: previa, cancelada_en: null, estado_mp: 'pending' })
     expect(await planDelLocal(l.tenantId)).toBe(planes.NEGOCIO)
+  })
+
+  it('si cancelar falla y tampoco se puede leer la previa: MP_FALLO, nunca crea', async () => {
+    const l = await local('previa-sin-lectura', { accesoHasta: new Date(AHORA.getTime() + 3 * DIA) })
+    const previa = await suscripcionPrevia(l.tenantId, 'pre-previa-sin-lectura')
+    const p = doble({ falla: { cancelar: true } })
+    p.leerSuscripcion.mockRejectedValue(new ErrorDeMercadoPago(503, 'leer falló'))
+
+    expect(await a.suscribir(entrada(l), p)).toEqual({ ok: false, error: 'MP_FALLO' })
+
+    expect(p.crearSuscripcion).not.toHaveBeenCalled()
+    expect((await suscripciones(l.tenantId))[0]).toMatchObject({ id: previa, cancelada_en: null })
+  })
+
+  // Ruling del coordinador sobre la Task 8: una previa que Mercado Pago ya
+  // canceló (el dueño la abandonó, o la canceló él desde Mercado Pago) puede
+  // rechazar un segundo cancel. Sin esto, ese dueño quedaba trabado en
+  // MP_FALLO para siempre, sin ningún débito vivo que proteger.
+  it('si cancelar falla pero Mercado Pago dice que ya está cancelada: la marca y sigue', async () => {
+    const l = await local('previa-ya-cancelada', { accesoHasta: new Date(AHORA.getTime() + 3 * DIA) })
+    const previa = await suscripcionPrevia(l.tenantId, 'pre-previa-ya-cancelada')
+    const p = doble({ falla: { cancelar: true } })
+    p.leerSuscripcion.mockResolvedValue(mp('pre-previa-ya-cancelada', 'canceled'))
+
+    const r = await a.suscribir(entrada(l, { clave: 'BASICO' }), p)
+
+    expect(r.ok).toBe(true)
+    expect(p.crearSuscripcion).toHaveBeenCalledTimes(1)
+    const filas = await suscripciones(l.tenantId)
+    expect(filas).toHaveLength(2)
+    const vieja = filas.find((f) => f.id === previa)!
+    expect(vieja.cancelada_en).toEqual(AHORA)
+    expect(vieja.estado_mp).toBe('canceled')
+    expect(filas.filter((f) => f.cancelada_en === null)).toHaveLength(1)
   })
 
   it('si crearSuscripcion falla: MP_FALLO y no queda fila', async () => {

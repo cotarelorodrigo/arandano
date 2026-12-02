@@ -1,6 +1,6 @@
 import { facturacionDisponible } from '@/lib/facturacion/verificar'
 import type { Metadata } from 'next'
-import { exigirSesion } from '@/lib/auth/sesion'
+import { exigirSesion, type Sesion } from '@/lib/auth/sesion'
 import { CLAVES_DE_PERMISO } from '@/lib/permisos/catalogo'
 import { permisosDe } from '@/lib/permisos/consultar'
 import { botHabilitadoEn } from '@/lib/bot/habilitado'
@@ -8,7 +8,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { SidebarArandano } from '@/components/shell/sidebar-arandano'
 import { RegistrarServiceWorker } from '@/components/service-worker'
 import { AvisosDeCobro } from '@/components/suscripcion/aviso-de-cobro'
-import { avisosDeCobro } from '@/lib/suscripcion/avisos'
+import { avisosDeCobro, type Aviso } from '@/lib/suscripcion/avisos'
 import { preciosDePlanes } from '@/lib/suscripcion/precios'
 import { salir } from './acciones'
 
@@ -20,6 +20,18 @@ export const dynamic = 'force-dynamic'
 // Ninguna pantalla de la aplicación se indexa: son datos de un local. Lo hereda
 // todo lo que cuelgue de (app), así que una pantalla nueva nace cubierta.
 export const metadata: Metadata = { robots: { index: false, follow: false } }
+
+async function avisosDeLaSesion(sesion: Sesion, ahora: Date): Promise<Aviso[]> {
+  const { tenant } = sesion
+  try {
+    const precios =
+      sesion.usuario.rol === 'DUENO' && tenant.accesoHasta && tenant.planId ? await preciosDePlanes(ahora) : []
+    return avisosDeCobro({ rol: sesion.usuario.rol, tenant, precios, ahora })
+  } catch (e) {
+    console.error(`layout: no se pudieron armar los avisos de cobro del local ${tenant.id}`, e)
+    return []
+  }
+}
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
   const sesion = await exigirSesion()
@@ -61,11 +73,12 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   // Los avisos de cobro (lib/suscripcion/avisos.ts). Los precios sólo hacen
   // falta para la suba, que sólo ve el dueño de un local con cobro y con plan:
   // para el resto, una consulta de menos en cada pantalla.
+  //
+  // Un aviso es accesorio y la pantalla no: si cargarlos tira (un plan sin
+  // precio vigente es un error de datos que `preciosDePlanes` hace explotar a
+  // propósito), la app sigue andando sin avisos y el error queda en el log.
   const ahora = new Date()
-  const { tenant } = sesion
-  const precios =
-    sesion.usuario.rol === 'DUENO' && tenant.accesoHasta && tenant.planId ? await preciosDePlanes(ahora) : []
-  const avisos = avisosDeCobro({ rol: sesion.usuario.rol, tenant, precios, ahora })
+  const avisos = await avisosDeLaSesion(sesion, ahora)
 
   return (
     // 15.5rem = 248 px, que es lo que dibuja design/arandano.pen. El default de

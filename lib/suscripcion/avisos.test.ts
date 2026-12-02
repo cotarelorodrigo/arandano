@@ -3,6 +3,9 @@ import { avisosDeCobro, diasRestantes } from './avisos'
 import { DIAS_DE_GRACIA } from './acceso'
 import type { PrecioPlan } from './precios'
 import type { TenantResuelto } from '@/lib/tenant/resolver'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createElement } from 'react'
+import { AvisosDeCobro } from '@/components/suscripcion/aviso-de-cobro'
 
 /**
  * Los avisos de cobro que la app dibuja arriba de cada pantalla (spec
@@ -57,7 +60,11 @@ describe('avisosDeCobro', () => {
     const accesoHasta = new Date(AHORA.getTime() - 2 * DIA)
     const t = tenant({ accesoHasta, acceso: 'gracia' })
     expect(avisosDeCobro({ rol: 'DUENO', tenant: t, precios: SIN_SUBAS, ahora: AHORA })).toEqual([
-      { tipo: 'gracia', suspendeEl: new Date(accesoHasta.getTime() + DIAS_DE_GRACIA * DIA) },
+      {
+        tipo: 'gracia',
+        suspendeEl: new Date(accesoHasta.getTime() + DIAS_DE_GRACIA * DIA),
+        trialVencido: false,
+      },
     ])
   })
 
@@ -68,11 +75,14 @@ describe('avisosDeCobro', () => {
     expect(avisos.map((a) => a.tipo)).toEqual(['gracia'])
   })
 
-  it('un trial vencido en gracia ve la gracia y no "te quedan 0 días"', () => {
+  // Ruling del coordinador: un trial que vence sin pagar no tiene "un pago que
+  // no entró". La gracia lleva la marca y el componente elige el copy.
+  it('un trial vencido en gracia ve la gracia marcada como trial vencido, y no "te quedan 0 días"', () => {
     const accesoHasta = new Date(AHORA.getTime() - 1 * DIA)
     const t = tenant({ estado: 'TRIAL', accesoHasta, acceso: 'gracia' })
-    const avisos = avisosDeCobro({ rol: 'DUENO', tenant: t, precios: SIN_SUBAS, ahora: AHORA })
-    expect(avisos.map((a) => a.tipo)).toEqual(['gracia'])
+    expect(avisosDeCobro({ rol: 'DUENO', tenant: t, precios: SIN_SUBAS, ahora: AHORA })).toEqual([
+      { tipo: 'gracia', suspendeEl: new Date(accesoHasta.getTime() + DIAS_DE_GRACIA * DIA), trialVencido: true },
+    ])
   })
 
   it('un local exento no ve la suba aunque esté anunciada en su plan', () => {
@@ -109,5 +119,34 @@ describe('diasRestantes', () => {
     expect(diasRestantes(new Date(AHORA.getTime() + 3 * 60 * 60 * 1000), AHORA)).toBe(1)
     expect(diasRestantes(new Date(AHORA.getTime() + 5 * DIA), AHORA)).toBe(5)
     expect(diasRestantes(new Date(AHORA.getTime() + 4.5 * DIA), AHORA)).toBe(5)
+  })
+})
+
+// Los dos copys del dueño en gracia (ruling del coordinador). El del empleado
+// es el mismo en los dos casos: él no elige plan ni paga.
+describe('el copy de la gracia', () => {
+  const suspendeEl = new Date('2026-12-10T15:00:00.000Z')
+  const html = (rol: 'DUENO' | 'EMPLEADO', trialVencido: boolean) =>
+    renderToStaticMarkup(
+      createElement(AvisosDeCobro, { avisos: [{ tipo: 'gracia', suspendeEl, trialVencido }], rol, ahora: AHORA }),
+    )
+
+  it('local que pagaba: "Tu pago no entró…" + Ir a suscripción', () => {
+    const h = html('DUENO', false)
+    expect(h).toContain('Tu pago no entró. Si no se regulariza, el local se suspende el 10/12/2026.')
+    expect(h).toContain('Ir a suscripción')
+  })
+
+  it('trial vencido: "Tu prueba terminó…" + Elegir plan', () => {
+    const h = html('DUENO', true)
+    expect(h).toContain('Tu prueba terminó. Elegí un plan antes del 10/12/2026 para no perder el acceso.')
+    expect(h).toContain('Elegir plan')
+    expect(h).not.toContain('Tu pago no entró')
+  })
+
+  it('el empleado ve lo mismo en los dos casos', () => {
+    for (const trialVencido of [false, true]) {
+      expect(html('EMPLEADO', trialVencido)).toContain('Hay un problema con el pago del local. Avisale al dueño.')
+    }
   })
 })

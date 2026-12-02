@@ -3304,7 +3304,9 @@ No está dibujada en `design/arandano.pen`: reusa las cards de `/facturacion`.
 **Los avisos de cobro** (`lib/suscripcion/avisos.ts`,
 `components/suscripcion/aviso-de-cobro.tsx`) no son una pantalla, pero viven por
 esta: franjas arriba de toda pantalla de `(app)`. Gracia, al dueño ("Tu pago no
-entró…" + "Ir a suscripción") y al empleado ("Avisale al dueño"); suba de su
+entró…" + "Ir a suscripción"; si lo que venció es la prueba, "Tu prueba
+terminó. Elegí un plan antes del…" + "Elegir plan") y al empleado ("Avisale al
+dueño"), y si cargarlos falla la pantalla se dibuja igual, sin avisos; suba de su
 plan, sólo al dueño; días de prueba, sólo al dueño (llamada propia del plan: sin
 él, un dueño en trial no se entera de que esta pantalla existe).
 

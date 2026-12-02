@@ -29,6 +29,11 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/vender' }))
 // 'use server' y su contrato ya lo fija test/use-server.test.ts.
 vi.mock('./acciones', () => ({ salir: vi.fn() }))
 
+// Los precios de los planes, para el aviso de suba. Por default devuelve
+// vacío; el caso del ruling 3 lo hace tirar.
+const preciosDePlanes = vi.fn<() => Promise<unknown[]>>()
+vi.mock('@/lib/suscripcion/precios', () => ({ preciosDePlanes: () => preciosDePlanes() }))
+
 async function render() {
   const { default: LayoutApp } = await import('@/app/(app)/layout')
   const elemento = await LayoutApp({ children: <p>contenido</p> })
@@ -42,6 +47,8 @@ describe('layout de la aplicación', () => {
     exigirSesion.mockReset()
     permisosDe.mockReset()
     permisosDe.mockResolvedValue(new Set())
+    preciosDePlanes.mockReset()
+    preciosDePlanes.mockResolvedValue([])
     exigirSesion.mockResolvedValue({
       tenant: { id: 'un-id', nombre: 'Local de prueba', estado: 'ACTIVO' },
       usuario: { id: 'otro-id', nombre: 'Quien sea', rol: 'DUENO' },
@@ -249,6 +256,21 @@ describe('layout de la aplicación', () => {
       const html = await render()
       expect(html).toContain('Hay un problema con el pago del local. Avisale al dueño.')
       expect(html).not.toContain('Ir a suscripción')
+    })
+
+    // Ruling del coordinador: un aviso es accesorio, la pantalla no. Si los
+    // precios no cargan, la app sigue andando sin avisos y queda en el log.
+    it('si cargar los precios tira, la pantalla se dibuja igual, sin avisos, y lo deja en el log', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      preciosDePlanes.mockRejectedValue(new Error('el plan PROFESIONAL no tiene precio vigente'))
+      const sesion = enGracia('DUENO')
+      exigirSesion.mockResolvedValue({ ...sesion, tenant: { ...sesion.tenant, planId: 'p-p' } })
+      const html = await render()
+      expect(preciosDePlanes).toHaveBeenCalled()
+      expect(html).toContain('contenido')
+      expect(html).not.toContain('data-aviso=')
+      expect(error).toHaveBeenCalled()
+      error.mockRestore()
     })
   })
 })

@@ -35,7 +35,17 @@ function AvisoDeCobro({ aviso, rol, ahora }: { aviso: Aviso; rol: RolUsuario; ah
     return (
       <div role="status" data-aviso="gracia" className={`${FRANJA} bg-warn-soft text-warn`}>
         <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
-        {rol === 'DUENO' ? (
+        {rol === 'DUENO' && aviso.trialVencido ? (
+          <>
+            <span className="min-w-0 flex-1">
+              Tu prueba terminó. Elegí un plan antes del {formatearFechaCorta(aviso.suspendeEl)} para no perder
+              el acceso.
+            </span>
+            <Link href="/suscripcion" className={BOTON}>
+              Elegir plan
+            </Link>
+          </>
+        ) : rol === 'DUENO' ? (
           <>
             <span className="min-w-0 flex-1">
               Tu pago no entró. Si no se regulariza, el local se suspende el{' '}

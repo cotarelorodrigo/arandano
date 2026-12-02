@@ -21,7 +21,9 @@ import type { PrecioPlan } from './precios'
  */
 export type Aviso =
   | { tipo: 'trial'; hasta: Date }
-  | { tipo: 'gracia'; suspendeEl: Date }
+  /** `trialVencido`: el local nunca pagó, se le terminó la prueba. El dueño
+   *  ve otro copy ("Tu prueba terminó…"): no hubo ningún pago que no entrara. */
+  | { tipo: 'gracia'; suspendeEl: Date; trialVencido: boolean }
   | { tipo: 'suba'; plan: string; monto: number; desde: Date }
 
 export function avisosDeCobro(e: {
@@ -38,7 +40,11 @@ export function avisosDeCobro(e: {
   // `acceso` ya viene calculado (accesoEfectivo) y es lo que decide si la app
   // deja entrar: el aviso de gracia sale de ahí para no contradecirlo.
   if (tenant.acceso === 'gracia') {
-    avisos.push({ tipo: 'gracia', suspendeEl: finDeGracia(tenant.accesoHasta) })
+    avisos.push({
+      tipo: 'gracia',
+      suspendeEl: finDeGracia(tenant.accesoHasta),
+      trialVencido: tenant.estado === 'TRIAL',
+    })
   }
   if (rol !== 'DUENO') return avisos
 
