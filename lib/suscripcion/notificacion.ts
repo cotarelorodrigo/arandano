@@ -100,6 +100,10 @@ async function preapproval(
     // tenant_de_preapproval la encontró: sólo falta si se borró en el medio.
     if (!fila) return
 
+    // Una suscripción que Arándano ya dio por cancelada no vuelve a la vida
+    // por un authorized tardío (minor diferido de T6): ni estado ni 48 h.
+    if (fila.cancelada_en !== null && s.estado !== 'canceled') return
+
     await tx.suscripcion.update({
       where: { id: fila.id },
       data: {
@@ -120,6 +124,21 @@ async function preapproval(
     if (s.estado !== 'authorized' || fila.estado_mp === 'authorized') return
     const conCobros = await tx.cobroDeSuscripcion.count({ where: { suscripcionId: fila.id } })
     if (conCobros > 0) return
+    // Ruling 13 (revisión final, I4): una vez por local. Dar de baja, volver
+    // a suscribirse y autorizar con una tarjeta que no paga compraba 48 h más
+    // una gracia nueva en cada vuelta. Si el local ya tiene una suscripción
+    // que terminó sin ningún cobro, esta autorización no extiende nada: el
+    // acceso lo da el primer cobro. Costo asumido: un checkout abandonado
+    // (pending que se canceló al volver a suscribirse) también cuenta.
+    const [{ terminadasSinCobro }] = await tx.$queryRaw<{ terminadasSinCobro: number }[]>`
+      SELECT count(*)::int AS "terminadasSinCobro"
+        FROM suscripciones s
+       WHERE s.tenant_id = ${tenantId}::uuid
+         AND s.id <> ${fila.id}::uuid
+         AND s.cancelada_en IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM cobros_de_suscripcion c WHERE c.suscripcion_id = s.id)
+    `
+    if (terminadasSinCobro > 0) return
     await tx.$executeRaw`
       UPDATE tenants
          SET acceso_hasta = GREATEST(acceso_hasta, ${provisorio}::timestamptz),
@@ -151,6 +170,15 @@ async function cobro(dataId: string, puerto: PuertoMercadoPago): Promise<Resulta
       select: { id: true, planId: true, canceladaEn: true },
     })
     if (!fila) return
+
+    // Un cobro aprobado prueba que la suscripción está autorizada (revisión
+    // final, minor 1): si la notificación authorized se perdió, sin esto queda
+    // pending para siempre y aplicar-precios nunca le actualiza el monto. Sólo
+    // la viva, y sin las 48 h: el acceso ya lo extiende este mismo cobro.
+    await tx.suscripcion.updateMany({
+      where: { id: fila.id, canceladaEn: null, estadoMp: 'pending' },
+      data: { estadoMp: 'authorized' },
+    })
 
     // createMany + skipDuplicates es INSERT … ON CONFLICT DO NOTHING: el
     // reenvío no inserta y no aborta la transacción.

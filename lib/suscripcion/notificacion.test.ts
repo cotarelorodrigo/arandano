@@ -154,14 +154,14 @@ describe('subscription_authorized_payment', () => {
 
   it('el mismo cobro dos veces: una sola fila, y la segunda no mueve acceso_hasta', async () => {
     const l = await local('doble', { accesoHasta: new Date(AHORA.getTime() + 2 * DIA) })
-    const primero = new Date(AHORA.getTime() + 30 * DIA)
+    const primero = new Date(AHORA.getTime() + 40 * DIA)
     const p = doble({
       suscripcion: { id: l.preapproval, proximoDebito: primero },
       cobro: { id: 'cobro-doble', preapprovalId: l.preapproval },
     })
     await n.procesarNotificacion(notifCobro('cobro-doble'), p, AHORA)
     // Si la segunda acreditara, esta fecha más lejana movería acceso_hasta.
-    p.suscripcion.proximoDebito = new Date(AHORA.getTime() + 60 * DIA)
+    p.suscripcion.proximoDebito = new Date(AHORA.getTime() + 70 * DIA)
 
     expect(await n.procesarNotificacion(notifCobro('cobro-doble'), p, AHORA)).toBe('procesada')
 
@@ -212,6 +212,54 @@ describe('subscription_authorized_payment', () => {
     expect((await tenant(l.tenantId)).acceso_hasta?.toISOString()).toBe('2027-01-02T12:00:00.000Z')
   })
 
+  // Revisión final, I2: un next_payment_date que Mercado Pago todavía no
+  // corrió (o el viejo de un PreApproval cancelado) no puede dejar sin acreditar
+  // un cobro: gana fechaDebito + 1 mes.
+  it('con un próximo débito viejo, el acceso va igual a la fecha del cobro más un mes', async () => {
+    const l = await local('proximo-viejo', { accesoHasta: new Date(AHORA.getTime() - DIA) })
+    const p = doble({
+      suscripcion: { id: l.preapproval, proximoDebito: new Date(AHORA.getTime() - DIA) },
+      cobro: { id: 'cobro-proximo-viejo', preapprovalId: l.preapproval },
+    })
+
+    await n.procesarNotificacion(notifCobro('cobro-proximo-viejo'), p, AHORA)
+
+    expect((await tenant(l.tenantId)).acceso_hasta?.toISOString()).toBe('2027-01-02T12:00:00.000Z')
+  })
+
+  // Revisión final, minor 1: si la notificación authorized se perdió, el
+  // primer cobro aprobado es la prueba de que está autorizada. Sin esto queda
+  // pending para siempre y aplicar-precios nunca le sube el monto.
+  it('un cobro aprobado de una suscripción todavía pending la pasa a authorized, sin las 48 h', async () => {
+    const l = await local('cobro-sin-authorized', { accesoHasta: new Date(AHORA.getTime() - 12 * DIA) })
+    const proximo = new Date(AHORA.getTime() + 40 * DIA)
+    const p = doble({
+      suscripcion: { id: l.preapproval, proximoDebito: proximo },
+      cobro: { id: 'cobro-sin-authorized', preapprovalId: l.preapproval },
+    })
+
+    await n.procesarNotificacion(notifCobro('cobro-sin-authorized'), p, AHORA)
+
+    expect((await suscripcion(l.suscripcionId)).estado_mp).toBe('authorized')
+    expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(proximo.getTime())
+  })
+
+  it('un cobro aprobado de una suscripción cancelada no la revive como authorized', async () => {
+    const l = await local('cobro-cancelada-pending', {
+      accesoHasta: new Date(AHORA.getTime() - DIA),
+      canceladaEn: new Date(AHORA.getTime() - 2 * DIA),
+      estadoMp: 'pending',
+    })
+    const p = doble({
+      suscripcion: { id: l.preapproval, estado: 'canceled' },
+      cobro: { id: 'cobro-cancelada-pending', preapprovalId: l.preapproval },
+    })
+
+    await n.procesarNotificacion(notifCobro('cobro-cancelada-pending'), p, AHORA)
+
+    expect((await suscripcion(l.suscripcionId)).estado_mp).toBe('pending')
+  })
+
   it('un local exento sigue exento: acceso_hasta NULL no se toca', async () => {
     const l = await local('exento', { accesoHasta: null })
     const p = doble({
@@ -231,7 +279,7 @@ describe('subscription_authorized_payment', () => {
       canceladaEn: new Date(AHORA.getTime() - 5 * DIA),
       estadoMp: 'canceled',
     })
-    const proximo = new Date(AHORA.getTime() + 30 * DIA)
+    const proximo = new Date(AHORA.getTime() + 40 * DIA)
     const p = doble({
       suscripcion: { id: l.preapproval, estado: 'canceled', proximoDebito: proximo },
       cobro: { id: 'cobro-cancelada', preapprovalId: l.preapproval },
@@ -260,7 +308,7 @@ describe('subscription_authorized_payment', () => {
       [l.tenantId, planNegocio],
     )
     await owner.query('UPDATE tenants SET plan_id = $1 WHERE id = $2', [planNegocio, l.tenantId])
-    const proximo = new Date(AHORA.getTime() + 30 * DIA)
+    const proximo = new Date(AHORA.getTime() + 40 * DIA)
     const p = doble({
       suscripcion: { id: l.preapproval, estado: 'canceled', proximoDebito: proximo },
       cobro: { id: 'cobro-cambio-de-plan', preapprovalId: l.preapproval },
@@ -388,6 +436,78 @@ describe('subscription_preapproval', () => {
     expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(
       AHORA.getTime() + HORAS_DE_ACCESO_PROVISORIO * 60 * 60 * 1000,
     )
+  })
+
+  // Ruling 13 (revisión final, I4): baja, alta de nuevo y una tarjeta que
+  // autoriza pero no paga compraban 48 h + 10 días de gracia en cada vuelta.
+  // Las 48 h van una sola vez: no si el local ya tiene una suscripción que
+  // terminó sin ningún cobro.
+  it('authorized sin cobros, con una suscripción anterior cancelada sin cobros: no extiende', async () => {
+    const hasta = new Date(AHORA.getTime() - 12 * DIA)
+    const l = await local('vuelta-sin-pagar', {
+      accesoHasta: hasta,
+      canceladaEn: new Date(AHORA.getTime() - DIA),
+      estadoMp: 'canceled',
+    })
+    await owner.query(
+      `INSERT INTO suscripciones
+         (id, tenant_id, plan_id, mp_preapproval_id, estado_mp, monto_en_mp, payer_email)
+       VALUES (gen_random_uuid(), $1, $2, 'pre-vuelta-sin-pagar-nueva', 'pending', 44900, 'duenio@ejemplo.test')`,
+      [l.tenantId, planNegocio],
+    )
+    const p = doble({ suscripcion: { id: 'pre-vuelta-sin-pagar-nueva', estado: 'authorized' } })
+
+    expect(await n.procesarNotificacion(notifPre('pre-vuelta-sin-pagar-nueva'), p, AHORA)).toBe('procesada')
+
+    const { rows } = await owner.query(
+      `SELECT estado_mp FROM suscripciones WHERE mp_preapproval_id = 'pre-vuelta-sin-pagar-nueva'`,
+    )
+    expect(rows[0].estado_mp).toBe('authorized')
+    expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(hasta.getTime())
+  })
+
+  it('authorized sin cobros, con una suscripción anterior cancelada que SÍ cobró: extiende', async () => {
+    const l = await local('vuelta-pagada', {
+      accesoHasta: new Date(AHORA.getTime() - 12 * DIA),
+      canceladaEn: new Date(AHORA.getTime() - DIA),
+      estadoMp: 'canceled',
+    })
+    await owner.query(
+      `INSERT INTO cobros_de_suscripcion
+         (id, tenant_id, suscripcion_id, plan_id, mp_authorized_payment_id, monto, estado, fecha_debito)
+       VALUES (gen_random_uuid(), $1, $2, $3, 'cobro-vuelta-pagada', 44900, 'approved', $4)`,
+      [l.tenantId, l.suscripcionId, planNegocio, new Date(AHORA.getTime() - 42 * DIA)],
+    )
+    await owner.query(
+      `INSERT INTO suscripciones
+         (id, tenant_id, plan_id, mp_preapproval_id, estado_mp, monto_en_mp, payer_email)
+       VALUES (gen_random_uuid(), $1, $2, 'pre-vuelta-pagada-nueva', 'pending', 44900, 'duenio@ejemplo.test')`,
+      [l.tenantId, planNegocio],
+    )
+    const p = doble({ suscripcion: { id: 'pre-vuelta-pagada-nueva', estado: 'authorized' } })
+
+    await n.procesarNotificacion(notifPre('pre-vuelta-pagada-nueva'), p, AHORA)
+
+    expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(
+      AHORA.getTime() + HORAS_DE_ACCESO_PROVISORIO * 60 * 60 * 1000,
+    )
+  })
+
+  // Minor diferido de T6: un authorized tardío de una suscripción que Arándano
+  // ya canceló no compra 48 h ni pisa el estado.
+  it('authorized tardío de una suscripción ya cancelada en Arándano: ni 48 h ni estado nuevo', async () => {
+    const hasta = new Date(AHORA.getTime() - 12 * DIA)
+    const l = await local('authorized-tardio', {
+      accesoHasta: hasta,
+      canceladaEn: new Date(AHORA.getTime() - DIA),
+      estadoMp: 'canceled',
+    })
+    const p = doble({ suscripcion: { id: l.preapproval, estado: 'authorized' } })
+
+    await n.procesarNotificacion(notifPre(l.preapproval), p, AHORA)
+
+    expect((await suscripcion(l.suscripcionId)).estado_mp).toBe('canceled')
+    expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(hasta.getTime())
   })
 
   it('canceled: anota estado y cancelada_en, sin tocar el acceso', async () => {

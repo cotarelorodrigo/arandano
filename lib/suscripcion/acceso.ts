@@ -38,10 +38,21 @@ export function extenderAcceso(actual: Date | null, propuesto: Date): Date | nul
   return propuesto > actual ? propuesto : actual
 }
 
-/** next_payment_date si viene; si no, fechaDebito + 1 mes calendario. */
+/**
+ * Hasta cuándo paga un cobro: la más tardía entre next_payment_date y
+ * fechaDebito + 1 mes calendario.
+ *
+ * No se le cree a next_payment_date a ciegas (revisión final, I2): si Mercado
+ * Pago todavía no lo corrió cuando llega el cobro, o es la fecha vieja de un
+ * PreApproval cancelado (el cobro tardío que el spec manda acreditar), el
+ * GREATEST del UPDATE no movería nada y un local que pagó caería en la gracia.
+ */
 export function accesoTrasCobro(e: { fechaDebito: Date; proximoDebito: Date | null }): Date {
-  if (e.proximoDebito) return e.proximoDebito
-  const d = e.fechaDebito
+  const unMes = unMesDespues(e.fechaDebito)
+  return e.proximoDebito && e.proximoDebito > unMes ? e.proximoDebito : unMes
+}
+
+function unMesDespues(d: Date): Date {
   const mes = d.getUTCMonth() + 1
   // Día 0 del mes siguiente al destino = último día del destino: así el 31 de
   // enero cae el 28 de febrero y no el 3 de marzo.
