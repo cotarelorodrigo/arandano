@@ -1,0 +1,177 @@
+import { pool } from '@/lib/db'
+import { enTransaccionDeTenant } from '@/lib/tenant/transaccion'
+import { accesoTrasCobro, HORAS_DE_ACCESO_PROVISORIO } from './acceso'
+import { ErrorDeMercadoPago, type CobroMp, type PuertoMercadoPago, type SuscripcionMp } from './puerto'
+
+/**
+ * Lo que hace Arándano con una notificación de Mercado Pago (spec
+ * 2026-12-02-suscripcion-mercado-pago, *El webhook*).
+ *
+ * Reglas que gobiernan este archivo:
+ *
+ * 1. **El cuerpo de la notificación no es dato.** Llega sólo `tipo` y
+ *    `dataId`, y el recurso se le vuelve a pedir a Mercado Pago con el token de
+ *    Arándano. Una notificación inventada, aun firmada, no puede acreditar
+ *    nada que Mercado Pago no confirme.
+ * 2. **Idempotente.** Mercado Pago reenvía la misma notificación durante
+ *    horas. La unicidad de `mp_authorized_payment_id` es lo que impide
+ *    acreditar dos veces, y el INSERT va con ON CONFLICT DO NOTHING para que
+ *    el duplicado no aborte la transacción a medio camino.
+ * 3. **`acceso_hasta` nunca retrocede y NULL sigue NULL** (`extenderAcceso`,
+ *    lib/suscripcion/acceso.ts). Acá esa regla se aplica EN EL UPDATE, con
+ *    GREATEST, y no leyendo en JS y escribiendo después: dos cobros
+ *    procesados a la vez perderían uno con lectura-escritura. GREATEST ignora
+ *    los NULL, así que el exento se cuida con el WHERE.
+ * 4. **Sin red adentro de la transacción** (`enTransaccionDeTenant` retiene
+ *    una de las 5 conexiones del pool): todo lo que hay que pedirle a Mercado
+ *    Pago se pide antes.
+ * 5. **Datos rotos de Mercado Pago → `ErrorDeMercadoPago`, sin escribir.** La
+ *    ruta lo traduce a 500 y Mercado Pago reintenta, en vez de guardar un NaN.
+ */
+
+export type ResultadoNotificacion = 'procesada' | 'ignorada'
+
+const MS_POR_HORA = 60 * 60 * 1000
+
+export async function procesarNotificacion(
+  n: { tipo: string; dataId: string },
+  puerto: PuertoMercadoPago,
+  ahora: Date,
+): Promise<ResultadoNotificacion> {
+  if (n.tipo === 'subscription_preapproval') return preapproval(n.dataId, puerto, ahora)
+  if (n.tipo === 'subscription_authorized_payment') return cobro(n.dataId, puerto)
+  return 'ignorada'
+}
+
+/**
+ * El local dueño de un PreApproval, buscando en todo el historial de
+ * `suscripciones` (canceladas incluidas). Va por `pool` y una función SECURITY
+ * DEFINER porque RLS esconde `suscripciones` hasta saber el tenant — el mismo
+ * huevo y la misma gallina que `resolver_tenant` (lib/tenant/resolver.ts).
+ */
+async function tenantDePreapproval(id: string): Promise<string | null> {
+  const { rows } = await pool.query('SELECT tenant_de_preapproval($1) AS tenant_id', [id])
+  return rows[0]?.tenant_id ?? null
+}
+
+function fechaValida(d: Date | null): boolean {
+  return d === null || (d instanceof Date && !Number.isNaN(d.getTime()))
+}
+
+function validarSuscripcion(s: SuscripcionMp): void {
+  if (!fechaValida(s.proximoDebito)) {
+    throw new ErrorDeMercadoPago(null, `la suscripción ${s.id} trae un próximo débito inválido`)
+  }
+}
+
+function validarCobro(c: CobroMp): void {
+  if (!Number.isFinite(c.monto)) {
+    throw new ErrorDeMercadoPago(null, `el cobro ${c.id} trae un monto inválido`)
+  }
+  if (c.fechaDebito === null || !fechaValida(c.fechaDebito)) {
+    throw new ErrorDeMercadoPago(null, `el cobro ${c.id} trae una fecha de débito inválida`)
+  }
+}
+
+async function preapproval(
+  dataId: string,
+  puerto: PuertoMercadoPago,
+  ahora: Date,
+): Promise<ResultadoNotificacion> {
+  const s = await puerto.leerSuscripcion(dataId)
+  validarSuscripcion(s)
+  const tenantId = await tenantDePreapproval(s.id)
+  if (!tenantId) return 'ignorada'
+
+  const provisorio = new Date(ahora.getTime() + HORAS_DE_ACCESO_PROVISORIO * MS_POR_HORA)
+
+  await enTransaccionDeTenant(tenantId, async (tx) => {
+    const fila = await tx.suscripcion.findUnique({
+      where: { mpPreapprovalId: s.id },
+      select: { id: true, canceladaEn: true },
+    })
+    // tenant_de_preapproval la encontró: sólo falta si se borró en el medio.
+    if (!fila) return
+
+    await tx.suscripcion.update({
+      where: { id: fila.id },
+      data: {
+        estadoMp: s.estado,
+        // La primera fecha de cancelación es la que vale: un reenvío no la mueve.
+        ...(s.estado === 'canceled' && fila.canceladaEn === null ? { canceladaEn: ahora } : {}),
+      },
+    })
+
+    // La hora entre autorizar y el primer débito (spec, *El acceso es una
+    // fecha*): un local suspendido que acaba de pagar no sigue bloqueado.
+    // Con cobros ya registrados el acceso lo maneja el cobro, no esto.
+    if (s.estado !== 'authorized') return
+    const conCobros = await tx.cobroDeSuscripcion.count({ where: { suscripcionId: fila.id } })
+    if (conCobros > 0) return
+    await tx.$executeRaw`
+      UPDATE tenants
+         SET acceso_hasta = GREATEST(acceso_hasta, ${provisorio}::timestamptz),
+             actualizado_en = now()
+       WHERE id = ${tenantId}::uuid
+         AND acceso_hasta IS NOT NULL
+    `
+  })
+  return 'procesada'
+}
+
+async function cobro(dataId: string, puerto: PuertoMercadoPago): Promise<ResultadoNotificacion> {
+  const c = await puerto.leerCobro(dataId)
+  validarCobro(c)
+  const tenantId = await tenantDePreapproval(c.preapprovalId)
+  if (!tenantId) return 'ignorada'
+  // Rechazado: no se toca nada. La fecha vence sola y la gracia arranca sola.
+  if (c.pagoEstado !== 'approved') return 'procesada'
+
+  // Antes de la transacción, por la regla 4. Se pide aunque el cobro resulte
+  // ser un reenvío: saberlo exige la base, y esto no puede ir adentro.
+  const s = await puerto.leerSuscripcion(c.preapprovalId)
+  validarSuscripcion(s)
+  const nuevoAcceso = accesoTrasCobro({ fechaDebito: c.fechaDebito, proximoDebito: s.proximoDebito })
+
+  await enTransaccionDeTenant(tenantId, async (tx) => {
+    const fila = await tx.suscripcion.findUnique({
+      where: { mpPreapprovalId: c.preapprovalId },
+      select: { id: true, planId: true },
+    })
+    if (!fila) return
+
+    // createMany + skipDuplicates es INSERT … ON CONFLICT DO NOTHING: el
+    // reenvío no inserta y no aborta la transacción.
+    const { count } = await tx.cobroDeSuscripcion.createMany({
+      data: [
+        {
+          tenantId,
+          suscripcionId: fila.id,
+          planId: fila.planId,
+          mpAuthorizedPaymentId: c.id,
+          mpPaymentId: c.pagoId,
+          monto: c.monto,
+          estado: c.pagoEstado ?? 'approved',
+          fechaDebito: c.fechaDebito,
+        },
+      ],
+      skipDuplicates: true,
+    })
+    if (count === 0) return
+
+    // Un cobro de una suscripción ya cancelada o reemplazada se acredita igual
+    // (spec, *El webhook*): Mercado Pago cobró, el local pagó.
+    await tx.$executeRaw`
+      UPDATE tenants
+         SET acceso_hasta = CASE
+                              WHEN acceso_hasta IS NULL THEN NULL
+                              ELSE GREATEST(acceso_hasta, ${nuevoAcceso}::timestamptz)
+                            END,
+             estado = CASE WHEN estado = 'TRIAL' THEN 'ACTIVO'::estado_tenant ELSE estado END,
+             plan_id = ${fila.planId}::uuid,
+             actualizado_en = now()
+       WHERE id = ${tenantId}::uuid
+    `
+  })
+  return 'procesada'
+}
