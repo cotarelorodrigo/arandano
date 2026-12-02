@@ -151,4 +151,21 @@ describe('/suscripcion', () => {
     expect(html).toContain('aria-label="Salir"')
     expect(html).toContain('Elegir Negocio')
   })
+
+  // Ruling 7 del coordinador: a un trial vencido no se le dice que un pago
+  // falló — nunca pagó. El aviso "Elegir plan" lo trae justo a esta línea.
+  it('trial vencido en gracia: "Tu prueba terminó", no "El pago no entró"', async () => {
+    estado.sesion = sesion({ estado: 'TRIAL', accesoHasta: new Date(Date.now() - 2 * DIA), acceso: 'gracia' })
+    const html = await render()
+    expect(html).toContain('Tu prueba terminó. El local sigue andando hasta el')
+    expect(html).not.toContain('El pago no entró')
+    expect(html).toContain('Elegir Negocio')
+  })
+
+  it('trial vencido y suspendido: "Tu prueba terminó y el local está suspendido"', async () => {
+    estado.sesion = sesion({ estado: 'TRIAL', accesoHasta: new Date(Date.now() - 12 * DIA), acceso: 'suspendido_por_pago' })
+    const html = await render()
+    expect(html).toContain('Tu prueba terminó y el local está suspendido. Elegí un plan para volver a usarlo.')
+    expect(html).not.toContain('falta de pago')
+  })
 })

@@ -138,13 +138,19 @@ function lineaDeEstado({
   autorizada: boolean
 }): string {
   const suspende = formatearFechaCorta(finDeGracia(accesoHasta))
+  // Un trial vencido nunca pagó: no se le dice que un pago falló (ruling 7,
+  // mismo criterio que el aviso de components/suscripcion/aviso-de-cobro.tsx,
+  // cuyo "Elegir plan" lo trae justo a esta línea).
+  const trial = tenant.estado === 'TRIAL'
   if (tenant.acceso === 'suspendido_por_pago') {
+    if (trial) return 'Tu prueba terminó y el local está suspendido. Elegí un plan para volver a usarlo.'
     return `El local está suspendido por falta de pago desde el ${suspende}. Elegí un plan para volver a usarlo.`
   }
   if (tenant.acceso === 'gracia') {
+    if (trial) return `Tu prueba terminó. El local sigue andando hasta el ${suspende}: elegí un plan antes para no perder el acceso.`
     return `El pago no entró. El local sigue andando hasta el ${suspende}, y después se suspende.`
   }
-  if (tenant.estado === 'TRIAL') return `En prueba hasta el ${formatearFechaCorta(accesoHasta)}.`
+  if (trial) return `En prueba hasta el ${formatearFechaCorta(accesoHasta)}.`
   if (autorizada) return `Activo. Próximo débito: ${formatearFechaCorta(accesoHasta)}.`
   return `Activo hasta el ${formatearFechaCorta(accesoHasta)}.`
 }
