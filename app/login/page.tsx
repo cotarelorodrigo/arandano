@@ -5,6 +5,7 @@ import { sesionActual } from '@/lib/auth/sesion'
 import { destinoAlEntrar } from '@/lib/auth/destino'
 import { piezasDeOrigen } from '@/lib/auth/origen'
 import { FormularioLogin } from './formulario'
+import { Personaje } from '@/components/marca/personaje'
 import estilos from './persiana.module.css'
 
 export const dynamic = 'force-dynamic'
@@ -62,7 +63,7 @@ export default async function Login() {
         <div className={estilos.persiana} aria-hidden="true" />
 
         <div className="flex items-center gap-[9px]">
-          <span className={estilos.logo} aria-hidden="true" />
+          <Personaje variante="oscuro" className={estilos.logo} />
           <p className={estilos.arandano}>Arándano</p>
         </div>
 

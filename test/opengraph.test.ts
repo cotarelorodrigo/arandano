@@ -34,4 +34,10 @@ describe('la tarjeta social no se desincroniza de la paleta', () => {
         `es el que va sobre las superficies claras y acá quedaría ilegible.`,
     ).toContain(`color: '${esperado}'`)
   })
+
+  // El paño de la tarjeta es --marca: ahí va el personaje de fondo oscuro. El
+  // de fondo claro lleva el cuerpo en --primary y se perdería contra el paño.
+  it('lleva el personaje en su variante de fondo oscuro', () => {
+    expect(fuente).toContain('<Personaje variante="oscuro"')
+  })
 })

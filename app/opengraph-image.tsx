@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og'
+import { Personaje } from '@/components/marca/personaje'
 
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
@@ -37,7 +38,20 @@ export default function Imagen() {
           color: '#ffffff',
         }}
       >
-        <div style={{ fontSize: 28, letterSpacing: 6, textTransform: 'uppercase', opacity: 0.7 }}>
+        {/* El personaje, dibujado y no un PNG: mismo motivo que el resto de la
+            tarjeta. Sus colores viven en lib/marca/colores, atados a los
+            tokens por test/marca.test.ts. Variante oscura porque el paño es
+            --marca. */}
+        <Personaje variante="oscuro" ancho={140} />
+        <div
+          style={{
+            fontSize: 28,
+            letterSpacing: 6,
+            textTransform: 'uppercase',
+            opacity: 0.7,
+            marginTop: 28,
+          }}
+        >
           Arándano
         </div>
         {/* Minor 17 de la review final: esta frase seguía siendo la vieja

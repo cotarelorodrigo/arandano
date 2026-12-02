@@ -145,7 +145,6 @@ const MODULOS_POR_ROL: Record<string, string[]> = {
   'Título de sección': ['app/sitio/tipografia.module.css'],
   'H2 del Cierre': ['app/sitio/tipografia.module.css'],
   'H2 del Video': ['app/sitio/tipografia.module.css'],
-  'Marca del Nav': ['app/sitio/tipografia.module.css'],
   'Título de la card Núcleo': ['app/sitio/tipografia.module.css'],
   'Título de card de módulo': ['app/sitio/tipografia.module.css'],
   'Monto del plan': ['app/sitio/tipografia.module.css'],
