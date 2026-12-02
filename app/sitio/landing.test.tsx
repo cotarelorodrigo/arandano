@@ -7,7 +7,8 @@ import { Landing } from './landing'
 vi.mock('./acciones', () => ({ enviarLead: vi.fn() }))
 
 const BASE = { protocolo: 'https', dominio: 'arandano.app', puerto: '' } as const
-const html = () => renderToStaticMarkup(<Landing base={BASE} whatsapp="5491155555555" />)
+const PRECIOS = { BASICO: 24900, NEGOCIO: 44900, PROFESIONAL: 79900 }
+const html = () => renderToStaticMarkup(<Landing base={BASE} whatsapp="5491155555555" precios={PRECIOS} />)
 
 /**
  * Test de integración: que la página compone las ocho secciones en orden y no

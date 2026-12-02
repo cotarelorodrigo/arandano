@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Tests de scripts/aplicar-precios.sh y de su timer en setup-host.sh.
+# Sin Docker, sin systemd y sin /srv: la lectura del .env de prod se prueba
+# contra archivos de mentira, y las unidades como texto (setup-host.sh no se
+# puede sourcear: ejecuta todo al cargarse).
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+source scripts/aplicar-precios.sh
+source scripts/tests/lib-asserts.sh
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+printf '\n\033[1msha_de_prod\033[0m\n'
+printf 'POSTGRES_DB=x\nIMAGE_TAG=abc1234\n' > "$tmp/env"
+check_eq "lee el IMAGE_TAG" "abc1234" "$(sha_de_prod "$tmp/env")"
+printf 'IMAGE_TAG=abc1234\r\n' > "$tmp/crlf"
+check_eq "corta el \\r de un archivo CRLF" "abc1234" "$(sha_de_prod "$tmp/crlf")"
+printf 'IMAGE_TAG=primero\nIMAGE_TAG=segundo\n' > "$tmp/dos"
+check_eq "con dos líneas toma la primera, como deploy.sh y rollback.sh" "primero" "$(sha_de_prod "$tmp/dos")"
+printf 'POSTGRES_DB=x\n' > "$tmp/sin"
+check_eq "sin IMAGE_TAG devuelve vacío" "" "$(sha_de_prod "$tmp/sin")"
+check_eq "sin archivo devuelve vacío" "" "$(sha_de_prod "$tmp/no-existe")"
+
+printf '\n\033[1mvariable_usable\033[0m\n'
+printf 'MP_ACCESS_TOKEN=APP_USR-1\nVACIA=\n' > "$tmp/vars"
+printf 'MP_ACCESS_TOKEN="APP_USR-1"\n' > "$tmp/comillas"
+printf "MP_ACCESS_TOKEN='APP_USR-1'\n" > "$tmp/simples"
+check_true  "un valor pelado sirve"                       variable_usable "$tmp/vars" MP_ACCESS_TOKEN
+check_false "una variable que falta no sirve"             variable_usable "$tmp/vars" MIGRATE_DATABASE_URL
+check_false "una variable vacía no sirve"                 variable_usable "$tmp/vars" VACIA
+check_false "entre comillas dobles no sirve (--env-file)" variable_usable "$tmp/comillas" MP_ACCESS_TOKEN
+check_false "entre comillas simples tampoco"              variable_usable "$tmp/simples" MP_ACCESS_TOKEN
+
+printf '\n\033[1mel timer en setup-host.sh\033[0m\n'
+fuente=$(cat scripts/setup-host.sh)
+check_true "instala el service y el timer" \
+  grep -q 'arandano-aplicar-precios.service' <<<"$fuente"
+check_true "el service corre el wrapper del repo" \
+  grep -q '^ExecStart=/root/arandano/scripts/aplicar-precios.sh$' <<<"$fuente"
+check_true "dispara a las 09:00 UTC" \
+  grep -q '^OnCalendar=\*-\*-\* 09:00:00 UTC$' <<<"$fuente"
+check_true "se habilita con --now" \
+  grep -q 'systemctl enable --now arandano-aplicar-precios.timer' <<<"$fuente"
+check_true "setup-host.sh lo llama" \
+  grep -q '^setup_precios_timer$' <<<"$fuente"
+
+printf '\n\033[1mel wrapper\033[0m\n'
+wrapper=$(cat scripts/aplicar-precios.sh)
+check_true "pinga su propio dead man's switch" \
+  grep -q 'ARANDANO_DMS_PRECIOS_URL' <<<"$wrapper"
+check_true "corre con la imagen de migrate de prod" \
+  grep -q '"arandano-migrate:$sha"' <<<"$wrapper"
+check_true "le pasa el .env de prod con --env-file" \
+  grep -q -- '--env-file "$ARANDANO_PROD_ENV"' <<<"$wrapper"
+check_true "el comando del contenedor es el que package.json llama planes:aplicar-precios" \
+  grep -q '"planes:aplicar-precios": "tsx scripts/aplicar-precios.mts"' package.json
+
+printf '\n%d ok, %d fallan\n' "$PASS" "$FAIL"
+[[ "$FAIL" -eq 0 ]]

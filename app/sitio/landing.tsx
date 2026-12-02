@@ -1,4 +1,5 @@
 import type { BaseDeTenant } from './entrar'
+import type { PreciosDeLista } from './datos'
 import { Formulario } from './formulario'
 import { Hero } from './hero'
 import { Nav, Pie } from './nav'
@@ -14,9 +15,9 @@ import { Video } from './video'
  * tiene page.tsx, así que no crea ninguna ruta — es composición, igual que
  * formularios.tsx en las pantallas de la aplicación.
  *
- * `base` y `whatsapp` entran por props y no se leen del entorno acá: así el
- * componente es probable sin tocar process.env, y el único lugar que sabe de
- * dónde salen esos valores es la página.
+ * `base`, `whatsapp` y `precios` entran por props y no se leen del entorno ni
+ * de la base acá: así el componente es probable sin tocar process.env ni
+ * Postgres, y el único lugar que sabe de dónde salen esos valores es la página.
  *
  * OCHO SECCIONES: Nav, Hero, Video, Módulos, Rubros, Planes, Cierre y Pie. El
  * rediseño las había dejado en siete al sacar `Muestra` —la copia del carrito
@@ -32,7 +33,16 @@ import { Video } from './video'
  * comparten). El contenido en sí —qué módulos, qué rubros,
  * qué planes— vive en `./datos`, aparte del marcado.
  */
-export function Landing({ base, whatsapp }: { base: BaseDeTenant; whatsapp: string }) {
+export function Landing({
+  base,
+  whatsapp,
+  precios,
+}: {
+  base: BaseDeTenant
+  whatsapp: string
+  /** Los vigentes de `precios_de_plan`, que lee la página (ver `Planes`). */
+  precios: PreciosDeLista
+}) {
   return (
     // bg-card, no sólo min-h-full: el .pen pinta el frame raíz (vDLU8) con
     // $ar-surface y sólo DOS secciones (Módulos, Planes) con $ar-bg. El
@@ -50,7 +60,7 @@ export function Landing({ base, whatsapp }: { base: BaseDeTenant; whatsapp: stri
           <Video />
           <Modulos />
           <Rubros />
-          <Planes />
+          <Planes precios={precios} />
           <Cierre whatsapp={whatsapp}>
             {/* variante="oscura": este Formulario vive sobre la franja --marca
                 del Cierre, no sobre un fondo claro como el del Hero. */}

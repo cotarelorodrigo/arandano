@@ -1,7 +1,7 @@
 import { Box, Check } from 'lucide-react'
 import { ANCHO, EncabezadoDeSeccion } from './base'
 import { Revelar, TarjetaAnimada } from './movimiento'
-import { MODULOS, NUCLEO, PLANES } from './datos'
+import { MODULOS, NUCLEO, PLANES, montoDeLista, type Plan, type PreciosDeLista } from './datos'
 import { IndiceDeRubros } from './rubros'
 import { Button } from '@/components/ui/button'
 import estilos from './cierre.module.css'
@@ -177,8 +177,21 @@ export function Rubros() {
  * tabulares— y el signo va aparte, con su propio tamaño. Antes el precio era
  * un string con el signo pegado ("$ 24.900") tipografiado como un titular, así
  * que la misma página escribía la plata de dos maneras distintas.
+ *
+ * EL PRECIO ENTRA POR PROP, leído de `precios_de_plan` por la página: es lo que
+ * se cobra, y el único lugar donde vive (ver `Plan.clave` en `./datos`). Un
+ * plan con clave y sin precio NO SE DIBUJA: o está apagado (`activo = false`,
+ * no se ofrece) o la lectura falló, y en los dos casos una tarjeta sin número
+ * o con un número inventado es peor que ninguna. Premium no tiene clave y sale
+ * siempre, con su texto.
  */
-export function Planes() {
+export function Planes({ precios }: { precios: PreciosDeLista }) {
+  const ofrecidos = PLANES.flatMap((plan): { plan: Plan; monto: number | null }[] => {
+    if (plan.clave === null) return [{ plan, monto: null }]
+    const monto = precios[plan.clave]
+    return monto === undefined ? [] : [{ plan, monto }]
+  })
+
   return (
     <section id="precios" className="bg-background py-8 lg:py-16">
       <Revelar className={`${ANCHO} flex flex-col gap-[18px] lg:gap-7`}>
@@ -188,7 +201,7 @@ export function Planes() {
         />
 
         <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-4 lg:gap-4">
-          {PLANES.map((plan) => (
+          {ofrecidos.map(({ plan, monto }) => (
             <TarjetaAnimada
               key={plan.nombre}
               className={`flex flex-col gap-3 rounded-[18px] border bg-card p-4 lg:gap-4 lg:p-6 ${
@@ -205,11 +218,11 @@ export function Planes() {
               </div>
 
               <div className="flex flex-col gap-0.5">
-                {plan.precio ? (
+                {monto !== null ? (
                   <span className="flex items-baseline gap-1 text-foreground">
                     <span className={`${importe.signo} text-muted-foreground`}>$</span>
                     <span className={`${importe.importe} text-[32px] leading-none font-bold tracking-[-1px]`}>
-                      {plan.precio}
+                      {montoDeLista(monto)}
                     </span>
                   </span>
                 ) : (

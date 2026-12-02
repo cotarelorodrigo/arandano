@@ -2,6 +2,7 @@ import {
   Bot, CalendarClock, Car, Coffee, Dog, Hammer, HeartPulse, Leaf, Scissors,
   Shirt, ShoppingCart, Smartphone, Stethoscope, Store, Utensils, Wallet, Wrench, Zap,
 } from 'lucide-react'
+import type { ClavePlan } from '@/generated/prisma/enums'
 
 /**
  * El contenido de la landing: qué hace el producto, para qué rubros y a qué
@@ -112,19 +113,23 @@ export function loQueFalta(modulos: ClaveDeModulo[]) {
   return modulos.map(moduloPorClave).filter((modulo) => modulo.estado === 'En camino')
 }
 
+/** Los vigentes por clave, como los lee la página de `precios_de_plan`. Un
+ *  plan que falta acá no se ofrece (ver `Planes`). */
+export type PreciosDeLista = Partial<Record<ClavePlan, number>>
+
 export type Plan = {
   nombre: string
-  /** El importe sin signo, ya agrupado: el `$` se dibuja aparte, con su propio
-   *  rol tipográfico, igual que en la banda del total del punto de venta.
+  /** Con qué fila de `planes_comerciales` se cruza para sacar el precio.
    *
-   *  SIN DECIMALES, y no es una inconsistencia con `formatearPrecio`: una
-   *  venta se cobra al centavo y una lista de precios se cotiza en pesos
-   *  enteros. Lo que este rediseño sí unificó es la TIPOGRAFÍA de la plata —
-   *  acá y en el carrito el número se escribe con la misma cara angosta y
-   *  cifras tabulares de `components/importe.module.css`. */
-  precio: string | null
-  /** null en Premium: no hay número que escribir, y un "$" suelto delante de
-   *  "A medida" se lee como un precio roto. */
+   *  EL NÚMERO NO VIVE ACÁ desde el ciclo de suscripción (spec
+   *  2026-12-02-suscripcion-mercado-pago, "Subir un precio"): vive en
+   *  `precios_de_plan`, que es lo que se cobra. Con el precio escrito también
+   *  acá, una suba dejaba a la landing cotizando el viejo sin que nada avise.
+   *  Los textos (`detalle`, `incluye`) sí se quedan: no son plata.
+   *
+   *  null en Premium: no está en las tablas, no hay número que escribir, y un
+   *  "$" suelto delante de "A medida" se lee como un precio roto. */
+  clave: ClavePlan | null
   textoSinPrecio?: string
   periodo: string
   detalle: string
@@ -133,9 +138,25 @@ export type Plan = {
   destacado?: boolean
 }
 
+const LISTA = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
+
 /**
- * Los cuatro planes, con el precio de la maqueta (design/arandano.pen, nodo
- * `ZEntb`).
+ * El importe sin signo, ya agrupado: el `$` se dibuja aparte, con su propio
+ * rol tipográfico, igual que en la banda del total del punto de venta.
+ *
+ * SIN DECIMALES, y no es una inconsistencia con `formatearPrecio`: una venta
+ * se cobra al centavo y una lista de precios se cotiza en pesos enteros (por
+ * eso `planes:precio` sólo acepta enteros). Lo que el rediseño sí unificó es la
+ * TIPOGRAFÍA de la plata — acá y en el carrito el número se escribe con la
+ * misma cara angosta y cifras tabulares de `components/importe.module.css`.
+ */
+export function montoDeLista(monto: number): string {
+  return LISTA.format(monto)
+}
+
+/**
+ * Los cuatro planes de la maqueta (design/arandano.pen, nodo `ZEntb`), sin el
+ * precio: ése lo pone la base (ver `Plan.clave`).
  *
  * LA ESCALERA ES ACUMULATIVA, y por eso cada plan sólo lista lo que AGREGA:
  * "Todo lo del Básico" y "Todo lo del Negocio" hacen el resto. Repetir en
@@ -158,7 +179,7 @@ export type Plan = {
 export const PLANES: Plan[] = [
   {
     nombre: 'Básico',
-    precio: '24.900',
+    clave: 'BASICO',
     periodo: 'por mes, IVA incluido',
     detalle: 'El local chico.',
     incluye: ['3 usuarios', '1 sucursal', 'Ventas, stock y caja', 'Catálogo público'],
@@ -166,7 +187,7 @@ export const PLANES: Plan[] = [
   },
   {
     nombre: 'Negocio',
-    precio: '44.900',
+    clave: 'NEGOCIO',
     periodo: 'por mes, IVA incluido',
     detalle: 'El local con equipo.',
     incluye: ['5 usuarios', '1 sucursal', 'Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'],
@@ -174,7 +195,7 @@ export const PLANES: Plan[] = [
   },
   {
     nombre: 'Profesional',
-    precio: '79.900',
+    clave: 'PROFESIONAL',
     periodo: 'por mes, IVA incluido',
     detalle: 'El más elegido.',
     incluye: [
@@ -190,7 +211,7 @@ export const PLANES: Plan[] = [
   },
   {
     nombre: 'Premium',
-    precio: null,
+    clave: null,
     textoSinPrecio: 'A medida',
     periodo: 'hablemos',
     detalle: 'Infraestructura dedicada.',

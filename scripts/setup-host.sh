@@ -288,6 +288,28 @@ setup_backup_tools() {
   install -d -m 0700 -o root -g root /etc/arandano
 }
 
+# Instala una unidad de systemd sólo si cambió, y en ese caso pone en true la
+# variable `cambio` DEL QUE LLAMA: bash tiene scope dinámico, así que cada
+# setup_*_timer declara su propio `local cambio=false` y decide con él si hace
+# falta un daemon-reload. Estaba adentro de setup_backup_timers; salió acá
+# cuando el timer de precios necesitó lo mismo.
+_instalar_unidad() {
+  # `destino` en su propia línea por lo mismo que en subir_verificando: un
+  # `local a=… b=…$a` expande `$a` desde el scope exterior, no desde la
+  # asignación de al lado.
+  local nombre="$1" contenido="$2"
+  local destino="/etc/systemd/system/$nombre"
+  local tmp; tmp=$(mktemp)
+  printf '%s' "$contenido" > "$tmp"
+  if [[ -f "$destino" ]] && cmp -s "$tmp" "$destino"; then
+    rm -f "$tmp"
+  else
+    install -m 0644 "$tmp" "$destino"
+    rm -f "$tmp"
+    cambio=true
+  fi
+}
+
 # Los timers del sistema de backups.
 #
 # Persistent=true en los dos: si el servidor estuvo apagado a la hora del
@@ -300,23 +322,6 @@ setup_backup_tools() {
 # las 02:00 ART. Fuera de la ventana de uso en ambos casos.
 setup_backup_timers() {
   local cambio=false
-
-  _instalar_unidad() {
-    # `destino` en su propia línea por lo mismo que en subir_verificando: un
-    # `local a=… b=…$a` expande `$a` desde el scope exterior, no desde la
-    # asignación de al lado.
-    local nombre="$1" contenido="$2"
-    local destino="/etc/systemd/system/$nombre"
-    local tmp; tmp=$(mktemp)
-    printf '%s' "$contenido" > "$tmp"
-    if [[ -f "$destino" ]] && cmp -s "$tmp" "$destino"; then
-      rm -f "$tmp"
-    else
-      install -m 0644 "$tmp" "$destino"
-      rm -f "$tmp"
-      cambio=true
-    fi
-  }
 
   _instalar_unidad arandano-backup.service "$(cat <<'UNIT'
 [Unit]
@@ -410,6 +415,60 @@ UNIT
   systemctl enable --now arandano-verify-backup.timer >/dev/null
 }
 
+# La aplicación diaria de subas de precio (scripts/aplicar-precios.sh, spec
+# 2026-12-02-suscripcion-mercado-pago, "Subir un precio"). Un timer del host y
+# no un job porque todavía no hay pg-boss; con su propio dead man's switch
+# (ARANDANO_DMS_PRECIOS_URL en /etc/arandano/backup.env), con el criterio de
+# los backups: un timer que deja de correr no avisa.
+#
+# 09:00 UTC son las 06:00 ART: antes de que abran los locales, y lejos del
+# backup de las 04:00 UTC. Persistent=true por lo mismo que los backups: si la
+# máquina estaba apagada, corre al arrancar. Y una suba que entra en vigencia
+# un día se aplica esa mañana; si Mercado Pago falla, se reintenta al otro día.
+setup_precios_timer() {
+  local cambio=false
+
+  _instalar_unidad arandano-aplicar-precios.service "$(cat <<'UNIT'
+[Unit]
+Description=Aplica las subas de precio vigentes a las suscripciones de Mercado Pago
+# Corre en un contenedor sobre la red del stack de producción.
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/root/arandano/scripts/aplicar-precios.sh
+# Finito por lo mismo que el backup: colgado para siempre retendría su lock y
+# ninguna corrida posterior volvería a aplicar nada. Son unos pocos PUT por
+# suscripción atrasada; 15 minutos es holgado.
+TimeoutStartSec=900
+StandardOutput=journal
+StandardError=journal
+UNIT
+)"
+
+  _instalar_unidad arandano-aplicar-precios.timer "$(cat <<'UNIT'
+[Unit]
+Description=Dispara la aplicación de precios a las 09:00 UTC (06:00 ART)
+
+[Timer]
+OnCalendar=*-*-* 09:00:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
+UNIT
+)"
+
+  if [[ "$cambio" == true ]]; then
+    systemctl daemon-reload
+  else
+    echo "el timer de precios ya tiene la configuración correcta"
+  fi
+  systemctl enable --now arandano-aplicar-precios.timer >/dev/null
+}
+
 setup_swap
 setup_docker
 setup_git_hooks
@@ -418,4 +477,5 @@ setup_db_roles_dev
 setup_build_slice
 setup_backup_tools
 setup_backup_timers
+setup_precios_timer
 echo "listo"
