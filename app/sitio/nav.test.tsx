@@ -19,6 +19,16 @@ describe('el Nav', () => {
     expect(salida).toContain('Precios')
   })
 
+  // El logo reemplaza al texto "Arándano", así que la imagen es lo único que
+  // nombra la marca para un lector de pantalla: sin `alt`, la nav no dice de
+  // quién es el sitio.
+  it('la marca es el logo con nombre, y la imagen la nombra', () => {
+    const salida = nav()
+    expect(salida).toContain('src="/marca/arandano-logo-horizontal.svg"')
+    expect(salida).toContain('alt="Arándano"')
+    expect(salida).not.toContain('rounded-full bg-primary')
+  })
+
   // El orden de la maqueta (g3oxH): "Video" va segundo aunque la sección
   // esté arriba de Módulos. Sin "Bot", que la landing de hoy no tiene.
   it('los links van en el orden del .pen, y Video baja a su sección', () => {
@@ -66,6 +76,14 @@ describe('el Nav', () => {
 describe('el Pie', () => {
   it('nombra la marca y dónde está', () => {
     expect(renderToStaticMarkup(<Pie whatsapp="" />)).toContain('Arándano, Buenos Aires')
+  })
+
+  // A 18px el logo con nombre no se lee: va el personaje solo, y decorativo,
+  // porque el texto de al lado ya dice "Arándano".
+  it('lleva el personaje de 18px en lugar del círculo liso', () => {
+    const salida = renderToStaticMarkup(<Pie whatsapp="" />)
+    expect(salida).toMatch(/<svg[^>]*width="18"[^>]*aria-hidden="true"/)
+    expect(salida).not.toContain('rounded-full bg-primary')
   })
 
   /**
