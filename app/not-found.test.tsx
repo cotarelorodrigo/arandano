@@ -108,4 +108,16 @@ describe('página 404', () => {
         'importe acá puede terminar en una consulta a Postgres',
     ).toEqual([])
   })
+
+  // La mascota entra sin llevarse puesto lo que este archivo protege: el
+  // marcador pelado que busca el gate y el "nada que necesite un formulario".
+  it('muestra la mascota, y sigue con su marcador y sin formularios', async () => {
+    const html = await render()
+    expect(html).toContain('class="ar"')
+    expect(html).toContain('data-testid="pagina-404"')
+    // Sobre el HTML y no sobre el fuente: el comentario del archivo nombra el
+    // <form> de otra pantalla.
+    expect(html).not.toContain('<form')
+    expect(html).not.toContain('<script')
+  })
 })

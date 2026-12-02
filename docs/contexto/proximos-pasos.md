@@ -4145,6 +4145,40 @@ Y del producto:
   "Sin costo" de `/inventario`, venderlo en `/vender` (se vende como antes),
   cargarle el costo desde la ficha, ver que deja el filtro y que la venta
   siguiente lo congela.
+- ~~**Sumar el logo y la mascota de la marca.**~~ **Hecho (2026-12-02)**. Pedido del dueño del
+  producto, que generó el logo —un arándano con anteojos y el nombre
+  `arandano.app`— y lo repintó con la paleta del sitio antes de entrar: la
+  primera versión venía en índigo (`#4A55C8`) y habría convivido con el violeta
+  de los botones. Migrar el sitio al índigo y a Fredoka se descartó: es un
+  rediseño de paleta, otro ciclo.
+
+  **Qué entró.** El logo con nombre en la Nav de la landing; el personaje en el
+  pie de la landing, en el paño del login (variante de fondo oscuro) y en la
+  tarjeta social; la mascota animada en el 404 y en la pantalla sin conexión; y
+  el favicon (`app/favicon.ico`, `app/icon.svg`), que aplica al ápex y a cada
+  local. Los colores del personaje viven en
+  `lib/marca/colores.ts` y `test/marca.test.ts` los ata a los tokens. Ver la
+  sección *El logo y la mascota* de `docs/sistema-de-diseno.md` y
+  `docs/superpowers/specs/2026-12-02-logo-y-mascota-design.md`.
+
+  **`public/sw.js` pasó a `v2`.** La pantalla sin conexión cambió, y el service
+  worker sólo vuelve a cachearla cuando cambia ese archivo.
+
+  **La maqueta quedó atrás**: sigue dibujando el círculo liso. Entrada 46 de
+  `docs/correcciones-pendientes-del-pen.md`.
+
+  **Lo que quedó afuera, a sabiendas:**
+  - **El video de la mascota** ("Arándano nerd pensando", 10 s, ya en violeta).
+    Decisión del dueño: por ahora no se hace nada con él. No está en el repo.
+  - **El sidebar de la app**, que sigue siendo el texto "ARÁNDANO".
+  - **El manifest y el ícono de la PWA de cada local**: son del local (su
+    inicial), no del producto. Del paquete de marca no entraron
+    `site.webmanifest`, `icon-*.png`, `og-image.png` ni `apple-touch-icon.png`:
+    este último saldría en el `<head>` de cada local y Safari lo prefiere a los
+    íconos del manifest (lo encontró la review final).
+  - **Unificar el nombre**: el logo dice `arandano.app` y el resto de la app
+    dice "Arándano". Se decide al redibujar la maqueta.
+
 - Definir el formato de los presets de rubro y escribir los dos primeros (servicio técnico y retail).
 - Armar `docker-compose.yml` (Next.js, Postgres, Caddy).
 - ~~Implementar el middleware de resolución de tenant por subdominio.~~

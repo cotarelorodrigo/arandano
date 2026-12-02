@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Mascota } from '@/components/marca/mascota'
 
 /**
  * Lo que ve el dueño cuando abre la app instalada sin internet.
@@ -30,6 +31,11 @@ import type { Metadata } from 'next'
  * de assets que siga siendo válida después del deploy siguiente—. Con clases
  * de Tailwind, servida desde la caché se vería como HTML pelado. Los hex están
  * copiados de app/globals.css y atados por page.test.tsx.
+ *
+ * La mascota cumple la misma regla por su cuenta: trae su CSS adentro del SVG
+ * y sus colores en hex (components/marca/mascota.tsx). Cambiar lo que se ve
+ * acá obliga a subir VERSION en public/sw.js, o los celulares que ya
+ * instalaron la app siguen guardando la pantalla anterior.
  */
 export const dynamic = 'force-dynamic'
 
@@ -63,6 +69,7 @@ export default function SinConexion() {
         textAlign: 'center',
       }}
     >
+      <Mascota ancho={96} />
       <div
         style={{
           fontSize: 11,

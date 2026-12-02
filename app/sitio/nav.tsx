@@ -1,11 +1,11 @@
 import { Menu } from 'lucide-react'
 import { EntradaDeSubdominio, type BaseDeTenant } from './entrar'
 import { ANCHO } from './base'
+import { Personaje } from '@/components/marca/personaje'
 import { Button } from '@/components/ui/button'
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
 } from '@/components/ui/sheet'
-import tipografia from './tipografia.module.css'
 
 /**
  * La barra de arriba y el pie: lo que envuelve a la página sin ser su
@@ -29,14 +29,23 @@ export function Nav({ base }: { base: BaseDeTenant }) {
   return (
     <header>
       <div className={`${ANCHO} flex h-[60px] items-center justify-between lg:h-[76px]`}>
-        <div className="flex items-center gap-[9px]">
-          <span aria-hidden="true" className="size-[22px] rounded-full bg-primary lg:size-[26px]" />
-          <span
-            className={`${tipografia.archivo} text-[16px] font-semibold text-foreground lg:text-[17px] lg:font-bold`}
-          >
-            Arándano
-          </span>
-        </div>
+        {/* El logo con nombre, y no el círculo + "Arándano" que dibuja el .pen
+            (nodo g3oxH): la marca ya tiene logo propio, y la maqueta quedó
+            atrás a propósito (entrada 46 de
+            docs/correcciones-pendientes-del-pen.md). El nombre viene en
+            trazos, así que no hay fuente que cargar.
+
+            <img> y no next/image: es un SVG, no hay nada que optimizar ni
+            variantes de tamaño que generar. `alt` es lo único que nombra la
+            marca en la barra desde que el texto se fue. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/marca/arandano-logo-horizontal.svg"
+          alt="Arándano"
+          width={603}
+          height={120}
+          className="h-[26px] w-auto lg:h-[30px]"
+        />
         <nav className="hidden items-center gap-[26px] lg:flex">
           {LINKS_DE_SECCION.map((link) => (
             <a key={link.href} href={link.href} className="text-[13px] font-medium text-foreground-soft">
@@ -110,7 +119,8 @@ export function Pie({ whatsapp }: { whatsapp: string }) {
         className={`${ANCHO} flex flex-col gap-[10px] pt-6 pb-7 lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:py-6`}
       >
         <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="size-[18px] rounded-full bg-primary" />
+          {/* A 18px el logo con nombre no se lee: va el personaje solo. */}
+          <Personaje ancho={18} />
           <span className="text-xs text-muted-foreground">Arándano, Buenos Aires</span>
         </div>
         {whatsapp && (

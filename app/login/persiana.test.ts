@@ -99,6 +99,24 @@ describe('tipografía mobile-first del paño y del formulario (Task 11, ciclo m�
     expect(desktop).toContain('height: 26px')
   })
 
+  // Dejó de ser un círculo pintado: ahora la clase le da tamaño al personaje,
+  // que trae su propia forma y sus propios colores. Un fondo acá se vería como
+  // un cuadrado detrás del arándano.
+  it('.logo sólo da tamaño: sin fondo ni radio propios', () => {
+    const base = css.match(/\n\.logo\s*\{([^}]*)\}/)?.[1]
+    expect(base).not.toContain('background-color')
+    expect(base).not.toContain('border-radius')
+    const desktop = css.match(/@media \(min-width: 1024px\) \{\s*\.logo \{([^}]*)\}/)?.[1]
+    expect(desktop).not.toContain('border-radius')
+  })
+
+  // El paño es --marca: el personaje de fondo claro (cuerpo --primary) se
+  // perdería contra él.
+  it('el login dibuja el personaje en su variante de fondo oscuro', () => {
+    const pagina = readFileSync('app/login/page.tsx', 'utf8')
+    expect(pagina).toContain('<Personaje variante="oscuro" className={estilos.logo} />')
+  })
+
   it('.bajada: 13px/1.45 en el teléfono (nodo a0SPO), 16px/1.55 en escritorio (nodo H3uyf9)', () => {
     const base = css.match(/\n\.bajada\s*\{([^}]*)\}/)?.[1]
     expect(base).toContain('font-size: 0.8125rem')

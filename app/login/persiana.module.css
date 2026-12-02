@@ -181,22 +181,22 @@
   }
 }
 
-/* El logo (design/arandano.pen, nodo `K0PRd`): un CÍRCULO de 26px —
-   border-radius 13px sobre 26px es la mitad exacta, no una esquina
-   redondeada (Minor 15 de la review final: la docs y este comentario lo
-   llamaban "cuadrado"). Relleno sólido, mismo color que el texto "Arándano"
-   de al lado (ver arriba). Sin ícono adentro: la maqueta lo dibuja sin
-   ningún glifo, así que agregar uno sería inventar contenido que el .pen no
-   pide. */
+/* El logo: el personaje (components/marca/personaje.tsx) en su variante de
+   fondo oscuro. Esta clase sólo le da TAMAÑO — la forma y los colores los
+   trae el SVG, así que un fondo o un radio acá se verían como una placa
+   detrás del arándano.
+
+   La maqueta (design/arandano.pen, nodos `K0PRd` y `rkk0s`) dibuja acá un
+   círculo liso de --marca-soft, sin glifo. Quedó atrás a propósito cuando la
+   marca tuvo logo propio: entrada 46 de
+   docs/correcciones-pendientes-del-pen.md. Lo que sí se conserva de ella son
+   las medidas. */
 .logo {
   /* Mobile-first (Task 11 del ciclo móvil): 22px en el teléfono (nodo
      `rkk0s`), 26px en escritorio (nodo `K0PRd`, ver el media query más
-     abajo). border-radius siempre a la mitad exacta del ancho, para que siga
-     siendo un CÍRCULO en los dos anchos. */
+     abajo). */
   width: 22px;
   height: 22px;
-  border-radius: 11px;
-  background-color: var(--marca-soft);
   flex-shrink: 0;
 }
 
@@ -204,7 +204,6 @@
   .logo {
     width: 26px;
     height: 26px;
-    border-radius: 13px;
   }
 }
 

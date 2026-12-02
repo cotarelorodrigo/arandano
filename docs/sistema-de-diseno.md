@@ -272,6 +272,47 @@ ocho.
 Lo que los distingue es luminosidad, no tono: es un solo color de marca visto a
 cinco distancias.
 
+### El logo y la mascota
+
+La marca tiene un personaje —un arándano con anteojos— y un logo con nombre,
+`arandano.app`. Están pintados con la paleta de arriba, no con una propia:
+
+| Parte | Sobre fondo claro | Sobre el paño de `--marca` |
+|---|---|---|
+| Cuerpo | `--primary` `#4A2AA5` | `--marca-3` `#7C5FD6` |
+| Corona | `--marca` `#2A1760` | `--marca-soft` `#B6A6E8` |
+| Anteojos, ojos, boca | `--foreground` `#171221` | `--foreground` `#171221` |
+
+Los hex viven **una sola vez**, en `lib/marca/colores.ts`, y no como
+`var(--token)`: tres de los lugares donde se dibuja el personaje no resuelven
+custom properties (Satori, la pantalla sin conexión —que se sirve sin hoja de
+estilos— y los SVG que se sirven como archivo). `test/marca.test.ts` los
+compara contra los tokens reales, y revisa que los SVG de `public/marca` y
+`app/icon.svg` no tengan ningún color que no sea de la paleta.
+
+| Pieza | Dónde vive | Cuándo se usa |
+|---|---|---|
+| Logo con nombre | `public/marca/arandano-logo-horizontal.svg` | Donde la marca se presenta sola y hay 24 px de alto o más: la Nav de la landing |
+| `Personaje` | `components/marca/personaje.tsx` | El logo sin nombre, quieto. Por debajo de 24 px, o al lado de un texto que ya dice "Arándano": pie de la landing, paño del login, tarjeta social. `variante="oscuro"` sobre `--marca` |
+| `Mascota` | `components/marca/mascota.tsx` | El personaje animado. Para pantallas que se miran un momento y no tienen otra cosa que mostrar: 404 y sin conexión |
+| Favicon | `app/favicon.ico`, `app/icon.svg` | La pestaña del navegador, en el ápex y en cada local |
+
+Tres reglas:
+
+- **El nombre del logo está en trazos.** Es Fredoka 600, pero no se carga la
+  fuente: la tipografía del sitio sigue siendo una sola (ver *Tipografía*).
+- **La mascota se queda quieta con `prefers-reduced-motion`**, y trae todo su
+  CSS adentro del SVG. No lleva JavaScript.
+- **El ícono de la PWA de cada local no es el logo.** Sigue siendo la inicial
+  del local sobre `--marca` (`app/icono/[tamano]`): lo que el dueño instala es
+  su negocio, no el producto. Por eso no hay `apple-icon` en `app/`: saldría en
+  el `<head>` de cada local y Safari lo prefiere a los íconos del manifest, así
+  que un iPhone instalaría el arándano en vez de la inicial.
+  `test/marca.test.ts` lo impide.
+
+La maqueta todavía dibuja el círculo liso de antes: entrada 46 de
+`docs/correcciones-pendientes-del-pen.md`.
+
 ### Los tres estados
 
 `--ok`, `--warn` y `--destructive`, cada uno con su fondo tenue (`-soft`).
@@ -456,7 +497,7 @@ título de sección que comparten Módulos, Rubros y Planes (38 px/700, tracking
 -1 px — una sola fila para los tres, porque es literalmente el mismo
 componente, `TituloDeSeccion`, no tres tamaños elegidos por separado); el H2
 del Cierre (44 px/700, tracking -1.4 px, `app/sitio/cierre.module.css`); la
-marca "Arándano" del Nav (17 px/700); el título de la card "Núcleo" (20 px,
+el título de la card "Núcleo" (20 px,
 `text-xl`, sin tamaño arbitrario propio); el título de cada card de módulo
 —Órdenes de trabajo, Turnos, Gastronomía— (19 px/600); y el monto de cada
 plan en Planes (32 px/700, tracking -1 px). El retrato del carrito
@@ -512,7 +553,6 @@ roles es señal de que falta una decisión, no de que falte un tamaño.
 | **Título de sección** — H2 compartido por Módulos, Rubros y Planes, landing | Archivo | 26 px en el teléfono, 38 px en escritorio | 600 sin tracking en el teléfono; 700 y tracking -1 px en escritorio |
 | **H2 del Cierre** — "El alta es instantánea", landing | Archivo | 28 px en el teléfono, 44 px en escritorio | 600 sin tracking en el teléfono; 700 y tracking -1.4 px en escritorio |
 | **H2 del Video** — "Mirá cómo funciona, en 36 segundos", landing, sobre la franja de `--marca` | Archivo | 26 px en el teléfono, 38 px en escritorio | 700 en los dos anchos, sin tracking — no es el Título de sección: la maqueta (`KgQXc`, `wWWmm`) no le da el -1 px ni baja a 600 en el teléfono |
-| **Marca del Nav** — "Arándano", landing | Archivo | 16 px en el teléfono, 17 px en escritorio | 600 en el teléfono, 700 en escritorio |
 | **Título de la card Núcleo** — landing | Archivo | 17 px en el teléfono, 20 px (`text-xl`) en escritorio | 600 |
 | **Título de card de módulo** — Órdenes de trabajo / Turnos / Gastronomía, landing | Archivo | 19 px | 600 |
 | **Monto del plan** — precio de cada card en Planes, landing | Archivo | 32 px | 700, tracking -1 px |
