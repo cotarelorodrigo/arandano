@@ -171,17 +171,34 @@ describe('el aislamiento roto se detecta (Step 6)', () => {
     await owner.query(AFLOJAR.replace('%s', 'accounts'))
     try {
       // Sin el USING acotado por tenant, la búsqueda por mail de Better Auth
-      // encuentra CUALQUIER fila con ese email — en la práctica, siempre la
-      // de A, que es la que quedó insertada primero (sin ORDER BY, Postgres
-      // devuelve la misma fila en ambos sentidos). Y con `accounts` también
-      // floja, su credencial aparece: parado en el local B, con la clave del
-      // local A, se entra. Ésa es exactamente la aserción titular de más
-      // arriba ("NO entra en el local B con la clave de A") dada vuelta, que
-      // es lo que este Step tiene que demostrar.
+      // encuentra CUALQUIER fila con ese email: un `findFirst` sin ORDER BY,
+      // que Postgres resuelve por orden físico o por el índice que elija el
+      // planner. Cuál de los dos Juanes sale NO está garantizado —era la
+      // fuente del flake: la versión anterior suponía "siempre la de A" y
+      // probaba sólo parada en B con la clave de A—, pero sale UNO, y con
+      // `accounts` también floja su credencial aparece desde cualquier local:
+      //
+      //   - si sale el de A, parada en B con la clave de A se entra;
+      //   - si sale el de B, parada en A con la clave de B se entra.
+      //
+      // Por eso se prueban los DOS cruces y se exige que al menos uno dé 200.
+      // Lo que se demuestra es lo mismo que antes —que alguna de las dos
+      // aserciones titulares de más arriba ("NO entra en el local A con la
+      // clave de B" y su simétrica) se da vuelta con el aislamiento roto—,
+      // sin depender de qué fila devuelva el heap. Y no se afloja a
+      // "cualquier status": cada cruce tiene que ser 200 o el 401 de
+      // credenciales; un 429 o un setup roto no cuentan como ninguno.
+      const cruces = {
+        'parada en B con la clave de A': await entrar(tenantB, CLAVE_A),
+        'parada en A con la clave de B': await entrar(tenantA, CLAVE_B),
+      }
+      for (const [cruce, status] of Object.entries(cruces)) {
+        expect([200, 401], `${cruce} dio ${status}`).toContain(status)
+      }
       expect(
-        await entrar(tenantB, CLAVE_A),
+        Object.values(cruces),
         'las policies flojas no cambiaron nada: entonces las aserciones de arriba no prueban lo que dicen',
-      ).toBe(200)
+      ).toContain(200)
     } finally {
       // Los ALTER de arriba tocaron sólo USING; WITH CHECK no se mencionó, así
       // que sigue siendo el original y no hace falta restaurarlo. Alcanza
@@ -198,7 +215,9 @@ describe('el aislamiento roto se detecta (Step 6)', () => {
   it('y con las policies restauradas vuelve a rebotar', async () => {
     // El cierre del finally de arriba no es decorativo: si la restauración no
     // funcionara, el resto de la suite correría sin aislamiento y en verde.
+    // Los dos cruces, porque el de arriba no sabe de antemano cuál se abrió.
     expect(await entrar(tenantB, CLAVE_A)).toBe(401)
+    expect(await entrar(tenantA, CLAVE_B)).toBe(401)
   })
 })
 
