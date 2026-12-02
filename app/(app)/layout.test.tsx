@@ -214,6 +214,43 @@ describe('layout de la aplicación', () => {
     const html = await render()
     expect(html).not.toContain('data-slot="sidebar-trigger"')
   })
+
+  // Los avisos de cobro (lib/suscripcion/avisos.ts) van arriba de toda
+  // pantalla, con el copy según el rol: al dueño le dice qué hacer, al
+  // empleado a quién avisarle.
+  describe('avisos de cobro', () => {
+    const enGracia = (rol: 'DUENO' | 'EMPLEADO') => ({
+      tenant: {
+        id: 'un-id',
+        nombre: 'Local de prueba',
+        estado: 'ACTIVO',
+        accesoHasta: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+        planId: null,
+        acceso: 'gracia',
+      },
+      usuario: { id: 'otro-id', nombre: 'Quien sea', rol },
+      subdominio: 'prueba',
+    })
+
+    it('un local exento no ve ninguno', async () => {
+      expect(await render()).not.toContain('data-aviso=')
+    })
+
+    it('al dueño en gracia le dice cuándo se suspende y lo manda a /suscripcion', async () => {
+      exigirSesion.mockResolvedValue(enGracia('DUENO'))
+      const html = await render()
+      expect(html).toContain('data-aviso="gracia"')
+      expect(html).toContain('Tu pago no entró. Si no se regulariza, el local se suspende el')
+      expect(html).toContain('Ir a suscripción')
+    })
+
+    it('al empleado en gracia le dice que avise al dueño, sin link a una pantalla que le da 403', async () => {
+      exigirSesion.mockResolvedValue(enGracia('EMPLEADO'))
+      const html = await render()
+      expect(html).toContain('Hay un problema con el pago del local. Avisale al dueño.')
+      expect(html).not.toContain('Ir a suscripción')
+    })
+  })
 })
 
 // C1 de la review final de la rama: ticket.module.css ocultaba `:global(header)`

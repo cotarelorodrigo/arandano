@@ -1,4 +1,4 @@
-import { redirect, forbidden } from 'next/navigation'
+import { redirect, forbidden, notFound } from 'next/navigation'
 import { headers } from 'next/headers'
 import { tenantDelRequest } from '@/lib/tenant/desde-request'
 import { authParaTenant } from '@/lib/auth/para-tenant'
@@ -123,10 +123,15 @@ export async function exigirSesion(): Promise<Sesion> {
  * rebota a un suspendido a mano, así que mandarlo ahí sería mandarlo a otro
  * 403 sin decirle por qué. Por eso esta función mira el tenant ella misma y
  * decide el 403 antes de considerar el login.
+ *
+ * Fuera de un local (el ápex, un subdominio que no es de nadie) da 404, igual
+ * que `/login` en el mismo lugar: mandar a un login que tampoco existe ahí no
+ * le explicaría nada a nadie.
  */
 export async function exigirDuenioParaSuscripcion(): Promise<Sesion> {
   const resolucion = await tenantDelRequest()
-  if (resolucion.tipo === 'tenant' && resolucion.tenant.acceso === 'suspendido') forbidden()
+  if (resolucion.tipo !== 'tenant') notFound()
+  if (resolucion.tenant.acceso === 'suspendido') forbidden()
   const sesion = await sesionDe(resolucion)
   if (!sesion) redirect('/login')
   if (sesion.usuario.rol !== 'DUENO') forbidden()

@@ -7,6 +7,9 @@ import { botHabilitadoEn } from '@/lib/bot/habilitado'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { SidebarArandano } from '@/components/shell/sidebar-arandano'
 import { RegistrarServiceWorker } from '@/components/service-worker'
+import { AvisosDeCobro } from '@/components/suscripcion/aviso-de-cobro'
+import { avisosDeCobro } from '@/lib/suscripcion/avisos'
+import { preciosDePlanes } from '@/lib/suscripcion/precios'
 import { salir } from './acciones'
 
 // Todas las pantallas de adentro heredan este guard: una ruta nueva bajo (app)
@@ -55,6 +58,15 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     ? permisos
     : permisos.filter((p) => p !== 'BOT')
 
+  // Los avisos de cobro (lib/suscripcion/avisos.ts). Los precios sólo hacen
+  // falta para la suba, que sólo ve el dueño de un local con cobro y con plan:
+  // para el resto, una consulta de menos en cada pantalla.
+  const ahora = new Date()
+  const { tenant } = sesion
+  const precios =
+    sesion.usuario.rol === 'DUENO' && tenant.accesoHasta && tenant.planId ? await preciosDePlanes(ahora) : []
+  const avisos = avisosDeCobro({ rol: sesion.usuario.rol, tenant, precios, ahora })
+
   return (
     // 15.5rem = 248 px, que es lo que dibuja design/arandano.pen. El default de
     // shadcn es 16rem: ocho pixeles que arrastrarían las diez pantallas.
@@ -75,7 +87,10 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
           de <Encabezado> (components/shell/encabezado.tsx), que cada
           page.tsx ya renderiza — así el control queda al lado del título en
           vez de flotando arriba de él. */}
-      <SidebarInset>{children}</SidebarInset>
+      <SidebarInset>
+        <AvisosDeCobro avisos={avisos} rol={sesion.usuario.rol} ahora={ahora} />
+        {children}
+      </SidebarInset>
       {/* No dibuja nada: registra el service worker. Acá y no en el layout
           raíz, que también sirve el ápex — la landing no es una aplicación
           instalable, y app/manifest.ts le devuelve 404 por lo mismo. */}

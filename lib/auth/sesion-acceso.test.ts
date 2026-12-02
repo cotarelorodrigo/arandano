@@ -31,7 +31,12 @@ const prohibido = vi.hoisted(() =>
     throw new Error('FORBIDDEN')
   }),
 )
-vi.mock('next/navigation', () => ({ redirect: redirigido, forbidden: prohibido }))
+const inexistente = vi.hoisted(() =>
+  vi.fn(() => {
+    throw new Error('NOT_FOUND')
+  }),
+)
+vi.mock('next/navigation', () => ({ redirect: redirigido, forbidden: prohibido, notFound: inexistente }))
 
 const { sesionActual, exigirSesion, exigirDuenioParaSuscripcion } = await import('./sesion')
 
@@ -58,6 +63,7 @@ const EMPLEADO = { id: 'u2', name: 'Juan', email: 'j@x.test', rol: 'EMPLEADO', d
 beforeEach(() => {
   redirigido.mockClear()
   prohibido.mockClear()
+  inexistente.mockClear()
 })
 
 describe('suspendido por falta de pago', () => {
@@ -144,5 +150,17 @@ describe('gracia y normal', () => {
     estado.resolucion = tenantCon('normal')
     estado.usuario = EMPLEADO
     await expect(exigirDuenioParaSuscripcion()).rejects.toThrow('FORBIDDEN')
+  })
+})
+
+// Review de Task 4: en el ápex (o en un subdominio que no es de ningún local)
+// no hay a qué login mandar a nadie — /login también da 404 ahí. La respuesta
+// honesta es la misma que la de esa pantalla.
+describe('fuera de un local', () => {
+  it('exigirDuenioParaSuscripcion en el ápex da 404 y no manda a /login', async () => {
+    estado.resolucion = { tipo: 'apex' }
+    estado.usuario = DUENO
+    await expect(exigirDuenioParaSuscripcion()).rejects.toThrow('NOT_FOUND')
+    expect(redirigido).not.toHaveBeenCalled()
   })
 })
