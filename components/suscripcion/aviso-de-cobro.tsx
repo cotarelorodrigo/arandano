@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { AlertTriangle, CalendarClock, TrendingUp } from 'lucide-react'
+import { AlertTriangle, CalendarClock, TrendingDown, TrendingUp } from 'lucide-react'
 import type { RolUsuario } from '@/lib/auth/sesion'
 import { formatearFechaCorta, formatearPrecio } from '@/lib/formato/mostrar'
 import { diasRestantes, type Aviso } from '@/lib/suscripcion/avisos'
@@ -25,7 +25,7 @@ export function AvisosDeCobro({ avisos, rol, ahora }: { avisos: Aviso[]; rol: Ro
   return (
     <div className="flex flex-col">
       {avisos.map((a) => (
-        <AvisoDeCobro key={a.tipo} aviso={a} rol={rol} ahora={ahora} />
+        <AvisoDeCobro key={a.tipo === 'recorte' ? `recorte-${a.rotulo}` : a.tipo} aviso={a} rol={rol} ahora={ahora} />
       ))}
     </div>
   )
@@ -77,6 +77,23 @@ function AvisoDeCobro({ aviso, rol, ahora }: { aviso: Aviso; rol: RolUsuario; ah
         <Link href="/suscripcion" className={BOTON}>
           Elegir plan
         </Link>
+      </div>
+    )
+  }
+
+  if (aviso.tipo === 'recorte') {
+    // Una cantidad lleva `{n}` en el rótulo ("{n} usuarios"); un interruptor
+    // es el nombre a secas. Con eso alcanza para distinguirlos sin cargar la
+    // clave de la función en el aviso.
+    const cantidad = aviso.rotulo.includes('{n}')
+    return (
+      <div role="status" data-aviso="recorte" className={`${FRANJA} bg-muted text-foreground`}>
+        <TrendingDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          {cantidad
+            ? `Desde el ${formatearFechaCorta(aviso.desde)}, tu plan pasa a ${aviso.rotulo.replace('{n}', String(aviso.valor))}.`
+            : `Desde el ${formatearFechaCorta(aviso.desde)}, tu plan deja de incluir ${aviso.rotulo}.`}
+        </span>
       </div>
     )
   }

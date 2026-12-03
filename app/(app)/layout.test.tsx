@@ -61,7 +61,7 @@ describe('layout de la aplicación', () => {
     tiene.mockReset()
     tiene.mockReturnValue(true)
     funcionesDelRequest.mockReset()
-    funcionesDelRequest.mockImplementation(async () => ({ tiene }))
+    funcionesDelRequest.mockImplementation(async () => ({ tiene, recortes: [] }))
     exigirSesion.mockResolvedValue({
       tenant: { id: 'un-id', nombre: 'Local de prueba', estado: 'ACTIVO' },
       usuario: { id: 'otro-id', nombre: 'Quien sea', rol: 'DUENO' },
@@ -292,6 +292,19 @@ describe('layout de la aplicación', () => {
       expect(html).toContain('data-aviso="gracia"')
       expect(html).toContain('Tu pago no entró. Si no se regulariza, el local se suspende el')
       expect(html).toContain('Ir a suscripción')
+    })
+
+    it('los recortes de funcionesDelRequest llegan al dueño', async () => {
+      const recortes = [{ rotulo: 'Bot de WhatsApp', valor: 0, desde: new Date('2027-01-20T15:00:00.000Z') }]
+      funcionesDelRequest.mockImplementation(async () => ({ tiene, recortes }))
+      exigirSesion.mockResolvedValue({
+        tenant: { id: 'un-id', nombre: 'Local de prueba', estado: 'ACTIVO', accesoHasta: new Date('2027-02-01'), acceso: 'normal', planId: null },
+        usuario: { id: 'otro-id', nombre: 'Quien sea', rol: 'DUENO' },
+        subdominio: 'prueba',
+      })
+      const html = await render()
+      expect(html).toContain('data-aviso="recorte"')
+      expect(html).toContain('tu plan deja de incluir Bot de WhatsApp.')
     })
 
     it('al empleado en gracia le dice que avise al dueño, sin link a una pantalla que le da 403', async () => {
