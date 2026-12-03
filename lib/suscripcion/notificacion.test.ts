@@ -614,6 +614,22 @@ describe('reconciliación de cobros', () => {
     expect(filas.map((f) => f.mp_authorized_payment_id)).toEqual(['reconc-ok'])
   })
 
+  it('un cobro roto no frena a los demás, pero la reconciliación igual falla al final', async () => {
+    const l = await local('reconc-roto', { accesoHasta: new Date(AHORA.getTime() + 2 * DIA) })
+    const p = doble({
+      suscripcion: { id: l.preapproval, estado: 'authorized' },
+      buscados: [
+        { id: 'reconc-roto-1', preapprovalId: l.preapproval, monto: Number.NaN },
+        { id: 'reconc-sano-1', preapprovalId: l.preapproval },
+      ],
+    })
+
+    await expect(n.reconciliarCobros(l.preapproval, p)).rejects.toBeInstanceOf(ErrorDeMercadoPago)
+
+    const filas = await cobros(l.tenantId)
+    expect(filas.map((f) => f.mp_authorized_payment_id)).toEqual(['reconc-sano-1'])
+  })
+
   it('un resultado de otra suscripción no se acredita a ésta', async () => {
     const l = await local('reconc-ajeno', { accesoHasta: new Date(AHORA.getTime() + 2 * DIA) })
     const p = doble({

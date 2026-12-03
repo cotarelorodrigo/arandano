@@ -60,6 +60,14 @@ check_true "la reconciliación de cobros tiene su comando en package.json" \
 check_true "exige DATABASE_URL usable: la reconciliación acredita con el rol de la app" \
   grep -q 'variable_usable "$ARANDANO_PROD_ENV" DATABASE_URL' <<<"$wrapper"
 
+check_true "cada paso corre su script con tsx adentro de la imagen" \
+  grep -q 'tsx "scripts/$script"' <<<"$wrapper"
+# Los casos de abajo corren pasos_diarios adentro de check_*, donde errexit no
+# rige: lo que impide pingar después de una falla es que main lo llame PELADO
+# (sin `|| true`) bajo `set -e`, inmediatamente antes de ping_dms.
+check_true "main llama pasos_diarios pelado justo antes de pingar" \
+  grep -Pzq '\n  pasos_diarios "\$sha"\n  ping_dms "\$dms"\n' scripts/aplicar-precios.sh
+
 printf '\n\033[1mpasos_diarios\033[0m\n'
 # Un doble de correr_en_prod que anota qué corrió y falla para lo que se le diga.
 corridos=()

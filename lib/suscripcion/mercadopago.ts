@@ -27,6 +27,11 @@ function fecha(s: unknown): Date | null {
 }
 
 function cobro(j: Json): CobroMp {
+  // Sin esto, String(undefined) daría "undefined": un cobro que no coincide con
+  // ninguna suscripción y que la reconciliación descartaría sin decir nada.
+  if (j.preapproval_id == null) {
+    throw new ErrorDeMercadoPago(null, `el cobro ${j.id} vino sin preapproval_id`)
+  }
   return {
     id: String(j.id),
     preapprovalId: String(j.preapproval_id),
@@ -50,6 +55,13 @@ const POR_PAGINA = 12
  */
 const MAX_PAGINAS = 100
 
+/**
+ * Cuánto se espera a Mercado Pago por pedido. Sin tope, un Mercado Pago
+ * colgado cuelga el timer diario con el lock tomado (y la corrida del día
+ * siguiente se saltea), o retiene el webhook.
+ */
+const TIMEOUT_MS = 15_000
+
 function suscripcion(j: Json): SuscripcionMp {
   return {
     id: String(j.id),
@@ -72,6 +84,7 @@ export function puertoMercadoPago(accessToken: string, f: typeof fetch = fetch):
         method: metodo,
         headers,
         body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       })
     } catch (e) {
       throw new ErrorDeMercadoPago(null, `Sin respuesta de Mercado Pago: ${(e as Error).message}`)
@@ -120,16 +133,24 @@ export function puertoMercadoPago(accessToken: string, f: typeof fetch = fetch):
     async buscarCobros(preapprovalId): Promise<CobroMp[]> {
       const todos: CobroMp[] = []
       for (let pagina = 0; pagina < MAX_PAGINAS; pagina++) {
-        const offset = pagina * POR_PAGINA
-        const j = await llamar(
-          'GET',
+        // El offset sale de lo recibido, no de páginas × 12: si Mercado Pago
+        // devolviera una página corta en el medio, se saltearían cobros.
+        const ruta =
           `/authorized_payments/search?preapproval_id=${encodeURIComponent(preapprovalId)}` +
-            `&offset=${offset}&limit=${POR_PAGINA}`,
-        )
+          `&offset=${todos.length}&limit=${POR_PAGINA}`
+        const j = await llamar('GET', ruta)
         const resultados: Json[] = Array.isArray(j.results) ? j.results : []
         todos.push(...resultados.map(cobro))
+        if (resultados.length === 0) break
         const total = Number(j.paging?.total)
-        if (resultados.length === 0 || !Number.isFinite(total) || todos.length >= total) break
+        if (!Number.isFinite(total)) {
+          // Sin total, una página incompleta es la última; una llena no dice
+          // si hay más, y darla por terminada podría dejar afuera justo el
+          // cobro más reciente.
+          if (resultados.length < POR_PAGINA) break
+          throw new ErrorDeMercadoPago(null, `la búsqueda de cobros vino sin paging.total en GET ${ruta}`)
+        }
+        if (todos.length >= total) break
       }
       return todos
     },

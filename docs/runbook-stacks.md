@@ -1091,6 +1091,14 @@ Lo que se midió contra cuentas de prueba reales:
   por API**: la suscripción siguió `authorized` con el monto nuevo y el mismo
   próximo débito. Falta confirmar en el panel de la compradora que no le pide
   reautorizar (paso 8).
+- **La búsqueda de cobros (`GET /authorized_payments/search`) acepta como
+  máximo `limit=12`**: con 20 o 50 responde 400 "Invalid value for limit". Lo
+  encontró la primera corrida real de la reconciliación, que fallaba en cada
+  suscripción. Respeta `offset` (con `offset=12` devolvió la página vacía y
+  `paging.total` correcto), pero **la paginación con más de 12 cobros no se
+  probó contra Mercado Pago real**: la primera suscripción que la ejercite es
+  una que cumplió un año. El código toma el offset de lo recibido y trata una
+  página llena sin `total` como error, no como fin.
 - Las credenciales que funcionan para probar suscripciones son las **de
   producción de la aplicación creada DENTRO de la cuenta vendedora de prueba**
   (`APP_USR-…`), no las "de prueba" (`TEST-…`) ni las de la cuenta real. Para

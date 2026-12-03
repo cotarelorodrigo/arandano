@@ -200,13 +200,25 @@ export async function reconciliarCobros(
 async function reconciliar(tenantId: string, s: SuscripcionMp, puerto: PuertoMercadoPago): Promise<number> {
   const encontrados = await puerto.buscarCobros(s.id)
   let nuevos = 0
+  let primerError: unknown = null
   for (const c of encontrados) {
     // La búsqueda ya filtra por suscripción; esto es por si no lo hiciera: un
     // cobro de otro PreApproval nunca se acredita a éste.
-    if (c.preapprovalId !== s.id || c.pagoEstado !== 'approved') continue
-    validarCobro(c)
-    if (await acreditar(tenantId, c, s)) nuevos += 1
+    if (c.preapprovalId !== s.id) {
+      console.warn(`[mercadopago] la búsqueda de ${s.id} trajo el cobro ${c.id} de ${c.preapprovalId}: se ignora`)
+      continue
+    }
+    if (c.pagoEstado !== 'approved') continue
+    // Un cobro roto no frena a los demás de la misma suscripción; el error se
+    // relanza al final, así la notificación sale con 500 y el timer con ≠ 0.
+    try {
+      validarCobro(c)
+      if (await acreditar(tenantId, c, s)) nuevos += 1
+    } catch (e) {
+      primerError ??= e
+    }
   }
+  if (primerError !== null) throw primerError
   return nuevos
 }
 
