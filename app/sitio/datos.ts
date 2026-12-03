@@ -189,7 +189,10 @@ export function montoDeLista(monto: number): string {
  * el seguimiento de ventas frías y el pedido de reseñas. Es la regla "la página
  * no promete lo que la app no hace" (spec 2026-12-03-funciones-por-plan,
  * decisión 8), la misma que este rediseño aplicó en el Hero y en el Cierre: el
- * día que existan, entran como funciones del catálogo y aparecen solas.
+ * día que existan, entran como funciones del catálogo y aparecen solas. Vale
+ * también para Premium, la única tarjeta escrita a mano: perdió "Sucursales
+ * ilimitadas" por lo mismo (`landing.test.tsx` verifica que la página no diga
+ * "sucursal" en ningún lado).
  */
 export const PLANES: Plan[] = [
   {
@@ -220,7 +223,7 @@ export const PLANES: Plan[] = [
     textoSinPrecio: 'A medida',
     periodo: 'hablemos',
     detalle: 'Infraestructura dedicada.',
-    incluye: ['Usuarios ilimitados', 'Sucursales ilimitadas', 'VPC propia', 'Soporte prioritario'],
+    incluye: ['Usuarios ilimitados', 'VPC propia', 'Soporte prioritario'],
     accion: 'Hablemos',
   },
 ]

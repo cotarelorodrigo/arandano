@@ -25,6 +25,13 @@ describe('la landing', () => {
   // (Módulos, Planes) pintan $ar-bg. El <body> es bg-background, así que sin
   // este fondo propio la página entera terminaría en gris y el bandeado
   // blanco/gris/blanco/gris/marca/blanco no existiría.
+  // Las sucursales no existen en la app: la página no las promete en ningún
+  // lado, tampoco en la tarjeta de Premium, que es la única escrita a mano
+  // (spec 2026-12-03-funciones-por-plan, decisión 8; Ruling 12).
+  it('no dice "sucursal" en ninguna parte', () => {
+    expect(html()).not.toMatch(/sucursal/i)
+  })
+
   it('la raíz pinta papel y no el gris del body', () => {
     expect(html()).toContain('min-h-full bg-card')
   })

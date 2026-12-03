@@ -25,7 +25,7 @@ export function AvisosDeCobro({ avisos, rol, ahora }: { avisos: Aviso[]; rol: Ro
   return (
     <div className="flex flex-col">
       {avisos.map((a) => (
-        <AvisoDeCobro key={a.tipo === 'recorte' ? `recorte-${a.rotulo}` : a.tipo} aviso={a} rol={rol} ahora={ahora} />
+        <AvisoDeCobro key={a.tipo === 'recorte' ? `recorte-${a.rotulo}-${a.desde.getTime()}` : a.tipo} aviso={a} rol={rol} ahora={ahora} />
       ))}
     </div>
   )
