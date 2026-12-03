@@ -19,6 +19,7 @@ vi.mock('@/lib/suscripcion/mercadopago', () => ({
     crearSuscripcion: vi.fn(),
     leerSuscripcion: (id: string) => leerSuscripcion(id),
     leerCobro: (id: string) => leerCobro(id),
+    buscarCobros: vi.fn(async () => []),
     cambiarMonto: vi.fn(),
     cancelar: vi.fn(),
   }),

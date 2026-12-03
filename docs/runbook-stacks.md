@@ -839,6 +839,15 @@ prueba. Con dos o tres alcanza. Se evaluó `sslip.io` para tener el wildcard
 gratis y se descartó: `100.64.81.63` está en el rango CGNAT, que muchos
 resolvers filtran por protección de rebinding, y fallaría de forma intermitente.
 
+**Con eso solo no alcanza: todo `.app` está en la lista HSTS precargada.**
+Chrome, Safari y Firefox fuerzan `https://` para cualquier dominio `.app`, sin
+excepción ni botón para saltearlo, y dev no sirve TLS: `http://canario.dev.arandano.app:3000`
+se reescribe a `https://…` y no conecta. Lo que sí anda (verificado el
+2026-12-03): **Firefox con `network.stricttransportsecurity.preloadlist` en
+`false`** (`about:config`), entrando con el `http://` y el `:3000` explícitos.
+Volver a ponerlo en `true` al terminar. Desde el celular no hay forma (no hay
+hosts editable). La máquina tiene que estar en el tailnet.
+
 ### Crear un tenant
 
 `MIGRATE_DATABASE_URL` sale de `.env.dev` porque el alta corre como
@@ -1059,14 +1068,45 @@ código cobra con una suscripción de Mercado Pago por local; Arándano guarda
 hasta cuándo tiene acceso pago cada uno (`tenants.acceso_hasta`) y todo lo
 demás se deriva de esa fecha.
 
-### Verificación contra Mercado Pago: PENDIENTE, y bloquea el deploy que enciende el cobro
+### Verificación contra Mercado Pago
 
-**Estado: sin hacer.** La integración (`lib/suscripcion/mercadopago.ts` y
-`notificacion.ts`) está escrita sólo contra la documentación y probada contra un
-doble del puerto. Nunca habló con Mercado Pago. Se verifica **después del merge
-a `main` y antes del deploy**, con el dueño, porque dev monta `/root/arandano`
-(no el worktree donde se construyó) y porque hace falta el dueño para crear las
-cuentas y pagar. El orden:
+**Estado: hecha el 2026-12-03, salvo el paso 9 (pagar con otro mail).**
+Lo que se midió contra cuentas de prueba reales:
+
+- **El primer cobro sale ~1 minuto después de autorizar**, no ~1 hora como
+  infería el spec.
+- **La firma valida** con el manifest de `lib/suscripcion/firma.ts`, en los dos
+  tipos de notificación.
+- **El webhook del cobro (`subscription_authorized_payment`) llegó ANTES de que
+  el cobro existiera en la API**: dos 404 en `GET /authorized_payments/{id}`, la
+  ruta respondió 500 como corresponde, y **Mercado Pago no lo reintentó en la
+  media hora siguiente** (el panel lo muestra como "50 % entregadas"). El de la
+  suscripción (`subscription_preapproval`) llegó después y entró bien. Sin
+  más, ese local habría quedado suspendido habiendo pagado: por eso existe la
+  reconciliación de cobros (regla 6 de `lib/suscripcion/notificacion.ts`; ver
+  *Cuando un cobro no entra*). Reenviando esa notificación firmada, el cobro
+  se acreditó: local `ACTIVO`, `acceso_hasta` = `next_payment_date` (un mes
+  después del débito), plan el de la suscripción viva.
+- **Cambiar de plan (`PUT /preapproval/{id}` con el monto nuevo) no pide
+  reautorizar**: la suscripción siguió `authorized` con el monto nuevo y el
+  mismo próximo débito, y en el panel de la compradora el monto cambió solo,
+  sin pedirle nada (confirmado por el dueño). La decisión 3 del spec —las
+  subas alcanzan a los ya suscriptos— queda en pie tal cual.
+- **La búsqueda de cobros (`GET /authorized_payments/search`) acepta como
+  máximo `limit=12`**: con 20 o 50 responde 400 "Invalid value for limit". Lo
+  encontró la primera corrida real de la reconciliación, que fallaba en cada
+  suscripción. Respeta `offset` (con `offset=12` devolvió la página vacía y
+  `paging.total` correcto), pero **la paginación con más de 12 cobros no se
+  probó contra Mercado Pago real**: la primera suscripción que la ejercite es
+  una que cumplió un año. El código toma el offset de lo recibido y trata una
+  página llena sin `total` como error, no como fin.
+- Las credenciales que funcionan para probar suscripciones son las **de
+  producción de la aplicación creada DENTRO de la cuenta vendedora de prueba**
+  (`APP_USR-…`), no las "de prueba" (`TEST-…`) ni las de la cuenta real. Para
+  saber de quién es un token sin mostrarlo: `GET /users/me` y mirar `nickname`
+  y que `tags` incluya `test_user`.
+
+Los pasos, para repetirla:
 
 1. **Merge a `main`.** Dev ya sirve ese código.
 2. **El dueño crea las cuentas de prueba** en el panel de Mercado Pago
@@ -1119,28 +1159,52 @@ cuentas y pagar. El orden:
    `back_url` necesitan `cobro.dev.arandano.app`) y después se cambia
    `DOMINIO_BASE` para recibir los webhooks. Restaurar la línea al terminar.
 
-   **Alternativa que no toca dev: un proxy local descartable delante del
-   funnel**, que reescribe el `Host` a `dev.arandano.app`. Un Caddyfile de un
-   solo uso, fuera del repo (por ejemplo `/tmp/funnel-host.Caddyfile`):
+   **Alternativa que no toca dev, y la que se usó el 2026-12-03: un proxy
+   local descartable delante del funnel**, que reescribe el host a
+   `dev.arandano.app`. Un Caddyfile de un solo uso, fuera del repo (por ejemplo
+   `/tmp/funnel-host.Caddyfile`):
 
    ```
    {
      auto_https off
+     admin off
    }
-   http://127.0.0.1:8088 {
+   http://:8088 {
+     bind 127.0.0.1
      reverse_proxy 100.64.81.63:3000 {
        header_up Host dev.arandano.app
+       header_up X-Forwarded-Host dev.arandano.app
      }
    }
    ```
 
-   Se corre con `caddy run --config /tmp/funnel-host.Caddyfile` (o con la imagen
-   de Caddy del stack, en otra terminal) y el funnel apunta al proxy en vez de a
-   dev: `tailscale funnel --bg http://127.0.0.1:8088`. Así dev no se toca y el
-   webhook llega con el `Host` correcto, también en el pago inicial. Apagarlo al
-   terminar junto con el funnel. **Cuál de las dos se usa lo decide el dueño en
-   el momento de la verificación**; lo que importa es poder ver llegar los
-   webhooks reales.
+   Las tres cosas se aprendieron fallando:
+   - **`X-Forwarded-Host` también**: `lib/tenant/desde-request.ts` lo lee ANTES
+     que `Host`, y Caddy lo completa con su propia dirección. Reescribiendo sólo
+     `Host`, la home respondía 404.
+   - **`http://:8088` con `bind`, no `http://127.0.0.1:8088`**: este último es
+     un matcher de host, y el funnel le llega con `Host: <algo>.ts.net`: Caddy
+     no matchea ningún sitio y responde un 200 vacío, que Mercado Pago tomaría
+     por entregado.
+   - **Probarlo desde afuera, no desde el servidor**: el nombre `.ts.net`
+     resuelve en el servidor a `100.64.81.63`, y el `:443` de esa IP lo atiende
+     el Caddy de producción, que no tiene ese certificado (error TLS). Para
+     probar el funnel de verdad, resolver la IP pública por DNS sobre HTTPS y
+     forzarla con `curl --resolve <host>:443:<ip>`.
+
+   Con la imagen de Caddy del stack, sin instalar nada:
+
+   ```bash
+   docker run -d --rm --name funnel-proxy-mp --network host --memory=128m --cpus=0.25 \
+     -v /tmp/funnel-host.Caddyfile:/etc/caddy/Caddyfile:ro caddy:2.11.4-alpine
+   tailscale funnel --bg http://127.0.0.1:8088
+   ```
+
+   La primera vez Tailscale pide habilitar HTTPS y Funnel en el tailnet: el
+   comando imprime un link de `login.tailscale.com` que abre el dueño, y se
+   queda esperando hasta que lo apruebe (corrido sin terminal no imprime nada:
+   correrlo con `! ` desde la sesión). Apagar el proxy junto con el funnel al
+   terminar. La alternativa de cambiar `DOMINIO_BASE` de dev sigue valiendo.
 6. **En el panel de la aplicación de prueba**, configurar el webhook en
    `<URL del funnel>/api/mercadopago`, evento **Planes y suscripciones**, y
    copiar el secreto a `MP_WEBHOOK_SECRET` si no era el mismo.
@@ -1253,6 +1317,15 @@ las revisa el dueño):
   baja → alta → tarjeta que autoriza pero no paga). Un checkout abandonado que
   después se reemplazó también cuenta: ese dueño espera al primer cobro, que
   en un local vencido sale en el momento.
+- **Un cobro se acredita aunque su webhook no entre.** Mercado Pago puede
+  avisar un cobro antes de que exista en su API, y no siempre reintenta (lo
+  vimos en la verificación). Por eso cada notificación de la suscripción le
+  pide a Mercado Pago todos los cobros de esa suscripción y acredita los que
+  falten, y la pasada diaria del timer (*El timer diario de precios*) hace lo
+  mismo con todas las vivas y las canceladas hace menos de 40 días. Un cobro
+  perdido entra, a más tardar, al día siguiente. Para forzarlo a mano con un
+  local que escribe "pagué y me sigue apareciendo vencido", correr el timer a
+  mano (`sudo ./scripts/aplicar-precios.sh`): reconcilia antes que nada.
 - **Un cobro acredita aunque `next_payment_date` venga vieja**: el acceso va a
   la más tardía entre esa fecha y un mes después del débito. Y un cobro
   aprobado de una suscripción todavía `pending` (la notificación `authorized`
@@ -1262,7 +1335,12 @@ las revisa el dueño):
 
 Las subas de precio anunciadas se aplican a las suscripciones de Mercado Pago
 con `scripts/aplicar-precios.sh`, que dispara un timer de systemd del host a las
-09:00 UTC (06:00 ART): hasta que exista pg-boss no hay dónde colgar un job. Como
+09:00 UTC (06:00 ART): hasta que exista pg-boss no hay dónde colgar un job.
+**Antes de los precios, el mismo script reconcilia los cobros**
+(`scripts/reconciliar-cobros.mts`, ver *Cuando un cobro no entra*), y una falla
+de un paso no saltea el otro; el dead man's switch se pinga sólo si salieron
+los dos. La reconciliación acredita con el rol de la app, así que el `.env` de
+prod necesita también `DATABASE_URL` sin comillas (ya lo tiene: la app la usa). Como
 los backups, **un timer que deja de correr no avisa**, así que lleva su propio
 dead man's switch. Una sola vez:
 

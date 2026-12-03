@@ -124,6 +124,108 @@ describe('lecturas', () => {
   })
 })
 
+describe('buscarCobros', () => {
+  const pago = (id: number) => ({
+    id,
+    preapproval_id: 'pre1',
+    transaction_amount: 24900,
+    debit_date: '2026-12-03T17:56:26.000Z',
+    payment: { id: id * 10, status: 'approved' },
+  })
+
+  /** Una respuesta por pedido, en orden: la búsqueda pagina. */
+  function paginas(...cuerpos: unknown[]) {
+    const pedidos: string[] = []
+    const f = (async (url: string) => {
+      pedidos.push(url.replace(`https://${HOST}/`, 'https://MP/'))
+      return new Response(JSON.stringify(cuerpos[pedidos.length - 1] ?? {}), { status: 200 })
+    }) as unknown as typeof fetch
+    return { f, pedidos }
+  }
+
+  it('busca por preapproval_id y mapea cada resultado igual que leerCobro', async () => {
+    const { f, pedidos } = paginas({ paging: { offset: 0, limit: 12, total: 1 }, results: [pago(7)] })
+    const cobros = await puertoMercadoPago('tok', f).buscarCobros('pre 1')
+    // limit=12 es el máximo que Mercado Pago acepta: con 20 o 50 responde 400.
+    expect(pedidos).toEqual(['https://MP/authorized_payments/search?preapproval_id=pre%201&offset=0&limit=12'])
+    expect(cobros).toEqual([
+      {
+        id: '7',
+        preapprovalId: 'pre1',
+        monto: 24900,
+        fechaDebito: new Date('2026-12-03T17:56:26.000Z'),
+        pagoId: '70',
+        pagoEstado: 'approved',
+      },
+    ])
+  })
+
+  it('pagina hasta el total', async () => {
+    const primera = Array.from({ length: 12 }, (_, i) => pago(i + 1))
+    const { f, pedidos } = paginas(
+      { paging: { offset: 0, limit: 12, total: 13 }, results: primera },
+      { paging: { offset: 12, limit: 12, total: 13 }, results: [pago(13)] },
+    )
+    const cobros = await puertoMercadoPago('tok', f).buscarCobros('pre1')
+    expect(cobros).toHaveLength(13)
+    expect(pedidos[1]).toBe('https://MP/authorized_payments/search?preapproval_id=pre1&offset=12&limit=12')
+  })
+
+  it('el offset de la página siguiente sale de lo recibido, no de páginas llenas', async () => {
+    // Una página corta en el medio: si el offset fuera página × 12, el
+    // segundo pedido saltearía los cobros 11 y 12.
+    const { f, pedidos } = paginas(
+      { paging: { offset: 0, limit: 12, total: 13 }, results: Array.from({ length: 10 }, (_, i) => pago(i + 1)) },
+      { paging: { offset: 10, limit: 12, total: 13 }, results: [pago(11), pago(12), pago(13)] },
+    )
+    expect(await puertoMercadoPago('tok', f).buscarCobros('pre1')).toHaveLength(13)
+    expect(pedidos[1]).toContain('offset=10&')
+  })
+
+  it('una página llena sin total es un error, no "no hay más"', async () => {
+    const { f } = paginas({ results: Array.from({ length: 12 }, (_, i) => pago(i + 1)) })
+    await expect(puertoMercadoPago('tok', f).buscarCobros('pre1')).rejects.toBeInstanceOf(ErrorDeMercadoPago)
+  })
+
+  it('una página incompleta sin total es la última', async () => {
+    const { f, pedidos } = paginas({ results: [pago(1)] })
+    expect(await puertoMercadoPago('tok', f).buscarCobros('pre1')).toHaveLength(1)
+    expect(pedidos).toHaveLength(1)
+  })
+
+  it('un cobro sin preapproval_id es un error, no un cobro de nadie', async () => {
+    const { preapproval_id: _sin, ...sinSuscripcion } = pago(1)
+    void _sin
+    const { f } = paginas({ paging: { offset: 0, limit: 12, total: 1 }, results: [sinSuscripcion] })
+    await expect(puertoMercadoPago('tok', f).buscarCobros('pre1')).rejects.toBeInstanceOf(ErrorDeMercadoPago)
+  })
+
+  it('una página vacía corta aunque el total diga otra cosa', async () => {
+    const { f, pedidos } = paginas({ paging: { offset: 0, limit: 12, total: 99 }, results: [] })
+    expect(await puertoMercadoPago('tok', f).buscarCobros('pre1')).toEqual([])
+    expect(pedidos).toHaveLength(1)
+  })
+})
+
+describe('timeout', () => {
+  it('todo pedido lleva una señal de corte: un Mercado Pago colgado no cuelga el timer', async () => {
+    const { f, pedidos } = falso({ cuerpo: rta })
+    await puertoMercadoPago('tok', f).leerSuscripcion('pre1')
+    expect(pedidos[0].init.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('un corte por timeout sale como ErrorDeMercadoPago sin status', async () => {
+    const f = (async () => {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+    }) as unknown as typeof fetch
+    const error = await puertoMercadoPago('tok', f)
+      .leerSuscripcion('pre1')
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ErrorDeMercadoPago)
+    expect((error as ErrorDeMercadoPago).status).toBeNull()
+  })
+})
+
 describe('escrituras', () => {
   it('cambiarMonto hace PUT con auto_recurring', async () => {
     const { f, pedidos } = falso()

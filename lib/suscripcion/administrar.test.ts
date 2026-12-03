@@ -123,6 +123,7 @@ function doble(e: { falla?: Partial<Record<keyof PuertoMercadoPago, boolean>>; i
     }),
     leerSuscripcion: vi.fn(),
     leerCobro: vi.fn(),
+    buscarCobros: vi.fn(),
     cambiarMonto: vi.fn(async (id: string, monto: number) => {
       llamadas.push(['cambiarMonto', { id, monto }])
       fallar('cambiarMonto')

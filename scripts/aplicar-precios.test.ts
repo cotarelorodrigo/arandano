@@ -87,6 +87,7 @@ function doble(fallaPara: string[] = []) {
     crearSuscripcion: noUsar,
     leerSuscripcion: noUsar,
     leerCobro: noUsar,
+    buscarCobros: noUsar,
     cancelar: noUsar,
     async cambiarMonto(id, monto) {
       llamadas.push([id, monto])

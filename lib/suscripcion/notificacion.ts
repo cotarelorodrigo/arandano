@@ -27,6 +27,15 @@ import { ErrorDeMercadoPago, type CobroMp, type PuertoMercadoPago, type Suscripc
  *    Pago se pide antes.
  * 5. **Datos rotos de Mercado Pago → `ErrorDeMercadoPago`, sin escribir.** La
  *    ruta lo traduce a 500 y Mercado Pago reintenta, en vez de guardar un NaN.
+ * 6. **Un cobro no depende de que su webhook se entregue.** En la verificación
+ *    contra Mercado Pago (2026-12-03) el webhook del primer cobro llegó antes
+ *    de que el cobro existiera en la API —dos 404 en GET
+ *    /authorized_payments/{id}— y Mercado Pago no lo reintentó en la media hora
+ *    siguiente: un local que pagó habría terminado suspendido. Por eso cada
+ *    notificación de la suscripción, y la pasada diaria del timer
+ *    (scripts/reconciliar-cobros.mts), le piden a Mercado Pago TODOS los cobros
+ *    de la suscripción y acreditan los que falten (`reconciliarCobros`). La
+ *    acreditación es la misma función en los dos caminos, y es idempotente.
  */
 
 export type ResultadoNotificacion = 'procesada' | 'ignorada'
@@ -147,6 +156,11 @@ async function preapproval(
          AND acceso_hasta IS NOT NULL
     `
   })
+
+  // Regla 6: después de la transacción (la búsqueda es red, regla 4). Si
+  // falla, la notificación sale con error y Mercado Pago la reintenta; lo de
+  // arriba ya quedó escrito y es idempotente.
+  await reconciliar(tenantId, s, puerto)
   return 'procesada'
 }
 
@@ -162,14 +176,67 @@ async function cobro(dataId: string, puerto: PuertoMercadoPago): Promise<Resulta
   // ser un reenvío: saberlo exige la base, y esto no puede ir adentro.
   const s = await puerto.leerSuscripcion(c.preapprovalId)
   validarSuscripcion(s)
+  await acreditar(tenantId, c, s)
+  return 'procesada'
+}
+
+/**
+ * Regla 6: acredita los cobros aprobados de una suscripción que Arándano
+ * todavía no registró, preguntándole a Mercado Pago en vez de esperar sus
+ * webhooks. Devuelve cuántos cobros NUEVOS registró. Un PreApproval que
+ * Arándano no creó da 0 sin pedirle nada a Mercado Pago.
+ */
+export async function reconciliarCobros(
+  preapprovalId: string,
+  puerto: PuertoMercadoPago,
+): Promise<number> {
+  const tenantId = await tenantDePreapproval(preapprovalId)
+  if (!tenantId) return 0
+  const s = await puerto.leerSuscripcion(preapprovalId)
+  validarSuscripcion(s)
+  return reconciliar(tenantId, s, puerto)
+}
+
+async function reconciliar(tenantId: string, s: SuscripcionMp, puerto: PuertoMercadoPago): Promise<number> {
+  const encontrados = await puerto.buscarCobros(s.id)
+  let nuevos = 0
+  let primerError: unknown = null
+  for (const c of encontrados) {
+    // La búsqueda ya filtra por suscripción; esto es por si no lo hiciera: un
+    // cobro de otro PreApproval nunca se acredita a éste.
+    if (c.preapprovalId !== s.id) {
+      console.warn(`[mercadopago] la búsqueda de ${s.id} trajo el cobro ${c.id} de ${c.preapprovalId}: se ignora`)
+      continue
+    }
+    if (c.pagoEstado !== 'approved') continue
+    // Un cobro roto no frena a los demás de la misma suscripción; el error se
+    // relanza al final, así la notificación sale con 500 y el timer con ≠ 0.
+    try {
+      validarCobro(c)
+      if (await acreditar(tenantId, c, s)) nuevos += 1
+    } catch (e) {
+      primerError ??= e
+    }
+  }
+  if (primerError !== null) throw primerError
+  return nuevos
+}
+
+/**
+ * Registra un cobro aprobado y extiende el acceso. Idempotente por
+ * `mp_authorized_payment_id`: devuelve false si el cobro ya estaba, y en ese
+ * caso no toca nada más. `s` es la suscripción del cobro, ya leída y validada
+ * (regla 4: nada de red adentro).
+ */
+async function acreditar(tenantId: string, c: CobroMp, s: SuscripcionMp): Promise<boolean> {
   const nuevoAcceso = accesoTrasCobro({ fechaDebito: c.fechaDebito, proximoDebito: s.proximoDebito })
 
-  await enTransaccionDeTenant(tenantId, async (tx) => {
+  return enTransaccionDeTenant(tenantId, async (tx) => {
     const fila = await tx.suscripcion.findUnique({
       where: { mpPreapprovalId: c.preapprovalId },
       select: { id: true, planId: true, canceladaEn: true },
     })
-    if (!fila) return
+    if (!fila) return false
 
     // Un cobro aprobado prueba que la suscripción está autorizada (revisión
     // final, minor 1): si la notificación authorized se perdió, sin esto queda
@@ -197,7 +264,7 @@ async function cobro(dataId: string, puerto: PuertoMercadoPago): Promise<Resulta
       ],
       skipDuplicates: true,
     })
-    if (count === 0) return
+    if (count === 0) return false
 
     // Un cobro de una suscripción ya cancelada o reemplazada se acredita igual
     // (spec, *El webhook*): Mercado Pago cobró, el local pagó. Pero el plan del
@@ -216,6 +283,6 @@ async function cobro(dataId: string, puerto: PuertoMercadoPago): Promise<Resulta
              actualizado_en = now()
        WHERE id = ${tenantId}::uuid
     `
+    return true
   })
-  return 'procesada'
 }

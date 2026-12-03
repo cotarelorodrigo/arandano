@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
-# Aplicación diaria de las subas de precio contra el stack de producción.
+# La pasada diaria del cobro contra el stack de producción: reconcilia los
+# cobros de las suscripciones y aplica las subas de precio que ya rigen.
 #
 # La corre el timer arandano-aplicar-precios.timer (scripts/setup-host.sh,
-# 09:00 UTC) y se puede correr a mano. Corre `scripts/aplicar-precios.mts`
-# adentro de la imagen arandano-migrate del SHA que está en producción, sobre
-# la red de prod, y si sale bien pinga su propio dead man's switch.
+# 09:00 UTC) y se puede correr a mano. Corre `scripts/reconciliar-cobros.mts`
+# y `scripts/aplicar-precios.mts` adentro de la imagen arandano-migrate del SHA
+# que está en producción, sobre la red de prod, y si los dos salen bien pinga
+# su propio dead man's switch.
+#
+# La reconciliación va PRIMERO y una falla de una no saltea la otra: la
+# reconciliación es la que evita que un local que pagó quede suspendido
+# (regla 6 de lib/suscripcion/notificacion.ts), así que no puede depender de
+# que las subas hayan salido bien, ni al revés. El nombre del timer quedó del
+# ciclo que lo creó; renombrarlo obligaría a desinstalar unidades en el host.
 #
 # Por qué un timer del host y no un job: hasta que exista pg-boss no hay dónde
 # colgar un job (spec 2026-12-02-suscripcion-mercado-pago, "Subir un precio",
@@ -48,6 +56,36 @@ variable_usable() {
   fi
 }
 
+# Corre un script de scripts/ adentro de la imagen de migrate de prod.
+# La forma del alta del canario en deploy.sh (paso 14): --entrypoint npx con
+# `tsx`, porque el ENTRYPOINT de la imagen es `npx prisma`. --memory y --cpus
+# como pg_efimero de backup-comun.sh: no compite con lo que sirve a clientes.
+# --env-file con el .env de prod porque hacen falta MIGRATE_DATABASE_URL (el
+# owner, que ve todos los locales), DATABASE_URL (la acreditación, con el rol
+# de la app) y MP_ACCESS_TOKEN.
+correr_en_prod() {
+  local sha="$1" script="$2"
+  docker run --rm --network "$ARANDANO_PROD_NET" \
+    --memory=512m --cpus=0.5 \
+    --env-file "$ARANDANO_PROD_ENV" \
+    --entrypoint npx "arandano-migrate:$sha" \
+    tsx "scripts/$script"
+}
+
+# Los dos pasos, en orden, sin que la falla de uno saltee el otro. Sale ≠ 0 si
+# falló alguno, y entonces main no pinga el dead man's switch.
+pasos_diarios() {
+  local sha="$1" fallo=0 paso
+  for paso in reconciliar-cobros.mts aplicar-precios.mts; do
+    log "corriendo $paso con arandano-migrate:$sha"
+    if ! correr_en_prod "$sha" "$paso"; then
+      error "falló $paso"
+      fallo=1
+    fi
+  done
+  return "$fallo"
+}
+
 main() {
   # Una sola corrida a la vez (el timer y una a mano). -n: la segunda no
   # espera, sale; el trabajo es idempotente y la primera ya lo está haciendo.
@@ -74,27 +112,18 @@ main() {
     exit 1
   fi
   variable_usable "$ARANDANO_PROD_ENV" MIGRATE_DATABASE_URL
+  variable_usable "$ARANDANO_PROD_ENV" DATABASE_URL
   variable_usable "$ARANDANO_PROD_ENV" MP_ACCESS_TOKEN
   if ! docker image inspect "arandano-migrate:$sha" >/dev/null 2>&1; then
     error "no existe la imagen arandano-migrate:$sha (la de producción); ¿se borró a mano?"
     exit 1
   fi
 
-  log "aplicando precios con arandano-migrate:$sha"
-  # La forma del alta del canario en deploy.sh (paso 14): --entrypoint npx con
-  # `tsx`, porque el ENTRYPOINT de la imagen es `npx prisma`. --memory y --cpus
-  # como pg_efimero de backup-comun.sh: no compite con lo que sirve a clientes.
-  # --env-file con el .env de prod porque hacen falta MIGRATE_DATABASE_URL (el
-  # owner, que ve todos los locales) y MP_ACCESS_TOKEN.
-  docker run --rm --network "$ARANDANO_PROD_NET" \
-    --memory=512m --cpus=0.5 \
-    --env-file "$ARANDANO_PROD_ENV" \
-    --entrypoint npx "arandano-migrate:$sha" \
-    tsx scripts/aplicar-precios.mts
-
-  # Sólo si todo salió bien: `set -e` ya cortó ante cualquier falla, incluida
-  # una sola suscripción que no se pudo aplicar (el .mts sale ≠ 0). La alarma
-  # llega por AUSENCIA de señal, como en backup.sh.
+  # Sólo si los dos pasos salieron bien: con cualquier falla, incluida una
+  # sola suscripción que no se pudo reconciliar o aplicar (los .mts salen
+  # ≠ 0), `set -e` corta acá. La alarma llega por AUSENCIA de señal, como en
+  # backup.sh.
+  pasos_diarios "$sha"
   ping_dms "$dms"
   log "listo (dead man's switch pingado)"
 }
