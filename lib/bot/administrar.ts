@@ -21,6 +21,7 @@ import {
   numerosDelCustomer,
   type NumeroConectado,
 } from '@/lib/bot/kapso'
+import { log } from '@/lib/observabilidad/log'
 
 /** La ruta del webhook. Un solo lugar: lo que se registra en Kapso y lo que la
  *  aplicación sirve tienen que ser el mismo string. */
@@ -228,7 +229,7 @@ export async function desconectar(tenantId: string): Promise<void> {
     try {
       await borrarWebhook(bot.webhookId)
     } catch (e) {
-      console.error('[bot] falló el borrado del webhook en Kapso; se desconecta igual:', e)
+      log.error('[bot] falló el borrado del webhook en Kapso; se desconecta igual', { tenant_id: tenantId }, e)
     }
   }
 

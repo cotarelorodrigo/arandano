@@ -14,6 +14,7 @@ import { modeloConfigurado } from '@/lib/bot/agente'
 import { botHabilitadoEn } from '@/lib/bot/habilitado'
 import { procesarMensaje } from '@/lib/bot/procesar'
 import type { ModoBot, MotivoSinRespuesta } from '@/generated/prisma/client'
+import { log } from '@/lib/observabilidad/log'
 
 /**
  * Por acá entran los mensajes que los clientes le escriben al local.
@@ -93,7 +94,7 @@ export async function POST(request: Request): Promise<Response> {
     // Reintentar no lo va a arreglar, así que 200 y queda en el log: devolver
     // un error acá compraría el ciclo de reintentos de 10/40/90 segundos a
     // cambio de nada.
-    console.error('[bot] webhook con firma válida y JSON ilegible')
+    log.error('[bot] webhook con firma válida y JSON ilegible')
     return new Response('ok', { status: 200 })
   }
 

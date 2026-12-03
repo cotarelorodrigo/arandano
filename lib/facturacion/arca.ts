@@ -9,6 +9,7 @@ import {
 import { pool } from '@/lib/db'
 import { entornoArca } from './entorno'
 import { ErrorDeArca, type FallaDeArca, type PuertoArca } from './puerto'
+import { log } from '@/lib/observabilidad/log'
 
 /**
  * El ÚNICO archivo del repo que importa `facturas`
@@ -121,11 +122,11 @@ export function puertoArca(): PuertoArca | null {
         // un local (600/601) o su propio certificado. Los errores de la
         // librería son "seguros" por diseño: no llevan credenciales.
         if (e instanceof ArcaAuthenticationError) {
-          console.warn('[facturacion] ARCA rechazó la autenticación', {
-            falla,
+          log.warn('[facturacion] ARCA rechazó la autenticación', {
+            falla: String(falla),
             reason: e.reason,
-            providerCode: e.providerCode,
-            operation: e.operation,
+            provider_code: e.providerCode == null ? undefined : String(e.providerCode),
+            operation: e.operation == null ? undefined : String(e.operation),
           })
         }
         // El mensaje no se le muestra al dueño: sólo viaja para el log.

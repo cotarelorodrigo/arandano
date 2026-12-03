@@ -1,6 +1,7 @@
 import { responder } from '@/lib/bot/agente'
 import { historialDe, registrarSaliente } from '@/lib/bot/conversaciones'
 import { enviarTexto } from '@/lib/bot/kapso'
+import { log } from '@/lib/observabilidad/log'
 
 /**
  * El trabajo que corre DESPUÉS del 200 del webhook, con `after()` de Next.
@@ -45,7 +46,10 @@ export async function procesarMensaje(entrada: {
 
     if (!respuesta) {
       // El modelo no dijo nada. Callar es mejor que mandar un mensaje vacío.
-      console.warn('[bot] el modelo devolvió una respuesta vacía')
+      log.warn('[bot] el modelo devolvió una respuesta vacía', {
+        tenant_id: entrada.tenantId,
+        conversacion_id: entrada.conversacionId,
+      })
       return
     }
 
@@ -63,7 +67,7 @@ export async function procesarMensaje(entrada: {
     })
   } catch (e) {
     const detalle = e instanceof Error ? e.message : String(e)
-    console.error('[bot] no se pudo responder:', detalle)
+    log.error('[bot] no se pudo responder', { tenant_id: entrada.tenantId, conversacion_id: entrada.conversacionId }, e)
     // Queda asentado el intento, con su error. La fila NO cuenta contra el tope
     // mensual (ver lib/bot/limites.ts): al cliente nunca le llegó nada.
     try {
@@ -74,7 +78,11 @@ export async function procesarMensaje(entrada: {
         error: detalle.slice(0, 500),
       })
     } catch (e2) {
-      console.error('[bot] tampoco se pudo asentar el fallo:', e2)
+      log.error(
+        '[bot] tampoco se pudo asentar el fallo',
+        { tenant_id: entrada.tenantId, conversacion_id: entrada.conversacionId },
+        e2,
+      )
     }
   }
 }

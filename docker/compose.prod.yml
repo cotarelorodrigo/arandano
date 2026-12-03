@@ -60,6 +60,13 @@ services:
       # (KAPSO_API_KEY, ANTHROPIC_API_KEY) viajan por `env_file`—, así que va
       # inline como KAPSO_API_BASE_URL de arriba. Ver lib/bot/habilitado.ts.
       BOT_HABILITADO_EN: wafflespro
+      # LOGS A POSTHOG, y sólo desde acá: es el único stack que la declara, así
+      # que dev, stage y el ensayo no mandan nada (sin clave,
+      # lib/observabilidad/iniciar.ts no arranca la exportación y el log queda
+      # sólo en consola). Es la clave PÚBLICA del proyecto (phc_…): sirve para
+      # escribir, no para leer, así que va inline como KAPSO_API_BASE_URL. El
+      # host por defecto es la región US; POSTHOG_HOST lo cambia.
+      POSTHOG_PROJECT_KEY: phc_AHS823Y7GDVjgd8HYoXyjGoe3eFoHFZV7P4CS64GaVmL
       # PUERTO_PUBLICO NO va acá, a propósito: en producción el sitio se
       # sirve en 443, implícito en `https://`, así que Better Auth arma su
       # `baseURL` sin puerto (lib/auth/origen.ts). Ponerle un default —"443"

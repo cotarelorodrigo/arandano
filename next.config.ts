@@ -10,6 +10,14 @@ const nextConfig: NextConfig = {
     // recibir 403 y no 404: el 404 le dice que su negocio no existe, el 403 le
     // dice que hay que pagar. Confusión cara, y un llamado de soporte asustado.
     authInterrupts: true,
+    // Source maps del servidor, para que los stacktraces que llegan a PostHog
+    // (lib/observabilidad/) y a `docker logs` digan lib/bot/procesar.ts:66 y
+    // no .next/server/chunks/8123.js:1:48211 — el código de servidor sale
+    // minificado (serverMinification es true por defecto). Hacen falta las
+    // otras dos piezas: el standalone descarta los *.map al copiar, así que el
+    // Dockerfile los suma a mano, y Node sólo los aplica con
+    // --enable-source-maps (NODE_OPTIONS de la etapa runtime).
+    serverSourceMaps: true,
   },
 }
 

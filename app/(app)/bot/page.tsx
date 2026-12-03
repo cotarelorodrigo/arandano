@@ -13,6 +13,7 @@ import { respuestasDelMes, sinRespuestaEnPruebaDelMes } from '@/lib/bot/limites'
 import { subtituloDelModo } from '@/lib/bot/modo'
 import { formatearFechaCorta } from '@/lib/formato/mostrar'
 import { BotonDeConexion, CuerpoBot, type NumeroOfrecido, type VistaDelBot } from './formularios'
+import { log } from '@/lib/observabilidad/log'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,7 +62,7 @@ export default async function PantallaDelBot() {
         numeroVisible: n.numeroVisible,
       }))
     } catch (e) {
-      console.error('[bot] no se pudieron leer los números del local:', e)
+      log.error('[bot] no se pudieron leer los números del local', { tenant_id: sesion.tenant.id }, e)
     }
   }
 

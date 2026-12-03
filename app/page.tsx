@@ -8,6 +8,7 @@ import { Landing } from '@/app/sitio/landing'
 import type { BaseDeTenant } from '@/app/sitio/entrar'
 import type { PreciosDeLista } from '@/app/sitio/datos'
 import { preciosDePlanes } from '@/lib/suscripcion/precios'
+import { log } from '@/lib/observabilidad/log'
 
 const TITULO = 'Arándano — el sistema para tu negocio'
 const DESCRIPCION =
@@ -99,7 +100,7 @@ async function preciosDeLaLanding(ahora: Date): Promise<PreciosDeLista> {
     const planes = await preciosDePlanes(ahora)
     return Object.fromEntries(planes.map((p) => [p.clave, p.vigente]))
   } catch (e) {
-    console.error('la landing no pudo leer los precios de los planes', e)
+    log.error('la landing no pudo leer los precios de los planes', {}, e)
     return {}
   }
 }

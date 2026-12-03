@@ -3,6 +3,7 @@
 import { headers } from 'next/headers'
 import { guardarLead } from '@/lib/leads/guardar'
 import { claveDeEnvio, envioBloqueado, registrarEnvio, revertirEnvio } from '@/lib/leads/limite'
+import { log } from '@/lib/observabilidad/log'
 
 export type EstadoLead = { error: string | null; enviado: boolean }
 
@@ -109,7 +110,7 @@ export async function enviarLead(_estado: EstadoLead, datos: FormData): Promise<
     // nivel más arriba y con menos información: acá sabemos que lo único que
     // falló fue guardar, así que el resto de la página puede seguir en pie.
     revertirEnvio(clave)
-    console.error('[leads] no se pudo guardar el lead', error)
+    log.error('[leads] no se pudo guardar el lead', {}, error)
     return {
       error: 'No pudimos recibir tus datos. Probá de nuevo en un minuto, o escribinos por WhatsApp.',
       enviado: false,
