@@ -297,6 +297,7 @@ model Tenant {
   configuracionFiscal ConfiguracionFiscal?
   suscripciones       Suscripcion[]
   cobrosDeSuscripcion CobroDeSuscripcion[]
+  excepciones         ExcepcionDeFuncion[]
 
   @@map("tenants")
 }
@@ -916,6 +917,7 @@ model PlanComercial {
   activo Boolean   @default(true)
 
   precios       PrecioDePlan[]
+  funciones     FuncionDePlan[]
   tenants       Tenant[]
   suscripciones Suscripcion[]
   cobros        CobroDeSuscripcion[]
@@ -947,6 +949,84 @@ model PrecioDePlan {
   plan PlanComercial @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@map("precios_de_plan")
+}
+
+// Funciones por plan (spec 2026-12-03-funciones-por-plan). Un interruptor se
+// tiene o no (bot, ARCA); una cantidad es un límite (usuarios).
+enum TipoFuncion {
+  INTERRUPTOR
+  CANTIDAD
+
+  @@map("tipo_funcion")
+}
+
+// El catálogo de funciones que un plan puede dar. Vive en la base para que
+// moverla de plan o cambiar un límite no pida deploy; sumar una función nueva
+// sí lo pide, porque alguien tiene que escribir su bloqueo. Es la FK de las
+// dos tablas de valores: un "arka" mal escrito no entra (y no le apaga ARCA a
+// nadie en silencio, que era el problema de una columna JSON).
+model Funcion {
+  clave  String      @id
+  tipo   TipoFuncion
+  // Lo que dice la página de precios. En las cantidades, `{n}` se reemplaza
+  // por el valor del plan ("{n} usuarios").
+  rotulo String
+  // El orden de las líneas en la página de precios.
+  orden  Int
+
+  valoresDePlan FuncionDePlan[]
+  excepciones   ExcepcionDeFuncion[]
+
+  @@map("funciones")
+}
+
+// El valor de cada función en cada plan, con historial: mismo patrón que
+// `PrecioDePlan`. La vigente es la fila con el `vigenteDesde` más reciente que
+// no sea futuro; las filas no se editan ni se borran.
+//
+// `valor`: interruptor 0/1 (nunca NULL); cantidad ≥ 0, NULL = ilimitado. Lo
+// valida el trigger `validar_valor_de_funcion` de la migración, que Prisma no
+// sabe escribir. También a mano: un recorte (bajar un límite, apagar una
+// función) exige 30 días de aviso, como una suba de precio, porque para el que
+// ya paga es lo mismo; y una sola carga inicial por plan y función, para que
+// esa excepción al aviso no se pueda reusar.
+model FuncionDePlan {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  planId       String   @map("plan_id") @db.Uuid
+  funcion      String
+  valor        Int?
+  anunciadoEn  DateTime @map("anunciado_en") @db.Timestamptz(3)
+  vigenteDesde DateTime @map("vigente_desde") @db.Timestamptz(3)
+  cargaInicial Boolean  @default(false) @map("carga_inicial")
+
+  plan     PlanComercial @relation(fields: [planId], references: [id], onDelete: Restrict)
+  catalogo Funcion       @relation(fields: [funcion], references: [clave], onDelete: Restrict)
+
+  @@index([planId, funcion, vigenteDesde])
+  @@map("funciones_de_plan")
+}
+
+// Un acuerdo con un local que le gana a su plan, por arriba o por abajo, y
+// sobrevive a un cambio de plan (decisión 12). Rige en el momento, sin aviso.
+// No se borra: quitarla es poner `quitadaEn`, así queda qué se le dio y
+// cuándo. El índice único parcial de la migración deja una sola sin quitar
+// por local y función.
+//
+// RLS de tenant para leer; escribir, sólo el owner (setup-db-roles.sh le
+// revoca INSERT, UPDATE y DELETE a la app): un local no puede darse su propia
+// excepción.
+model ExcepcionDeFuncion {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  funcion   String
+  valor     Int?
+  creadaEn  DateTime  @default(now()) @map("creada_en") @db.Timestamptz(3)
+  quitadaEn DateTime? @map("quitada_en") @db.Timestamptz(3)
+
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  catalogo Funcion @relation(fields: [funcion], references: [clave], onDelete: Restrict)
+
+  @@map("excepciones_de_funcion")
 }
 
 // Una fila por PreApproval que Arándano creó en Mercado Pago, NO una por

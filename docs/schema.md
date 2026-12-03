@@ -186,6 +186,29 @@ erDiagram
     uuid usuario_id FK
     timestamptz(3) creado_en
   }
+  excepciones_de_funcion {
+    uuid id PK
+    uuid tenant_id FK
+    text funcion FK
+    integer valor "opcional"
+    timestamptz(3) creada_en
+    timestamptz(3) quitada_en "opcional"
+  }
+  funciones {
+    text clave PK
+    tipo_funcion tipo
+    text rotulo
+    integer orden
+  }
+  funciones_de_plan {
+    uuid id PK
+    uuid plan_id FK
+    text funcion FK
+    integer valor "opcional"
+    timestamptz(3) anunciado_en
+    timestamptz(3) vigente_desde
+    boolean carga_inicial
+  }
   leads {
     uuid id PK
     text nombre "opcional"
@@ -461,10 +484,13 @@ erDiagram
   clientes ||--o{ ordenes_de_trabajo : "ON DELETE RESTRICT"
   conversaciones_bot ||--o{ mensajes_bot : "ON DELETE CASCADE"
   ediciones_venta ||--o{ pagos_archivados : "ON DELETE CASCADE"
+  funciones ||--o{ excepciones_de_funcion : "ON DELETE RESTRICT"
+  funciones ||--o{ funciones_de_plan : "ON DELETE RESTRICT"
   modelos_de_canje ||--o{ valores_de_canje : "ON DELETE CASCADE"
   ordenes_de_trabajo ||--o{ eventos_orden : "ON DELETE CASCADE"
   planes_comerciales |o--o{ tenants : "ON DELETE RESTRICT"
   planes_comerciales ||--o{ cobros_de_suscripcion : "ON DELETE RESTRICT"
+  planes_comerciales ||--o{ funciones_de_plan : "ON DELETE RESTRICT"
   planes_comerciales ||--o{ precios_de_plan : "ON DELETE RESTRICT"
   planes_comerciales ||--o{ suscripciones : "ON DELETE RESTRICT"
   planes_de_pago |o--o{ pagos : "ON DELETE RESTRICT"
@@ -481,6 +507,7 @@ erDiagram
   tenants ||--o{ cotizaciones_del_dolar : "ON DELETE CASCADE"
   tenants ||--o{ ediciones_venta : "ON DELETE CASCADE"
   tenants ||--o{ eventos_orden : "ON DELETE CASCADE"
+  tenants ||--o{ excepciones_de_funcion : "ON DELETE CASCADE"
   tenants ||--o{ mensajes_bot : "ON DELETE CASCADE"
   tenants ||--o{ modelos_de_canje : "ON DELETE CASCADE"
   tenants ||--o{ movimientos_de_caja : "ON DELETE CASCADE"
@@ -545,6 +572,7 @@ erDiagram
 - **permiso**: `ARTICULOS_CREAR`, `ARTICULOS_EDITAR`, `COSTOS`, `CATEGORIAS`, `VENTAS_ANULAR`, `ORDENES_ANULAR`, `PLANES_PAGO`, `BOT`, `ARTICULOS_BORRAR`, `VENTAS_EDITAR`, `CANJE_VALORES`, `COTIZACION`
 - **rol_usuario**: `DUENO`, `EMPLEADO`
 - **tipo_articulo**: `PRODUCTO`, `SERVICIO`
+- **tipo_funcion**: `INTERRUPTOR`, `CANTIDAD`
 - **tipo_movimiento_caja**: `INGRESO`, `EGRESO`, `RETIRO`
 
 ## Índices no únicos
@@ -559,6 +587,7 @@ erDiagram
 - **cotizaciones_del_dolar**: `cotizaciones_del_dolar_tenant_id_creada_en_idx` sobre (`tenant_id`, `creada_en`)
 - **ediciones_venta**: `ediciones_venta_tenant_id_venta_id_creado_en_idx` sobre (`tenant_id`, `venta_id`, `creado_en`)
 - **eventos_orden**: `eventos_orden_tenant_id_orden_id_creado_en_idx` sobre (`tenant_id`, `orden_id`, `creado_en`)
+- **funciones_de_plan**: `funciones_de_plan_plan_id_funcion_vigente_desde_idx` sobre (`plan_id`, `funcion`, `vigente_desde`)
 - **mensajes_bot**: `mensajes_bot_tenant_id_conversacion_id_creado_en_idx` sobre (`tenant_id`, `conversacion_id`, `creado_en`)
 - **mensajes_bot**: `mensajes_bot_tenant_id_direccion_creado_en_idx` sobre (`tenant_id`, `direccion`, `creado_en`)
 - **modelos_de_canje**: `modelos_de_canje_tenant_id_idx` sobre (`tenant_id`)

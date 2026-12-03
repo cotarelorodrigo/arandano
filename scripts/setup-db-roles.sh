@@ -385,6 +385,35 @@ BEGIN
 END
 $$;
 
+-- funciones, funciones_de_plan y excepciones_de_funcion: qué da cada plan
+-- (migración 20261203120000_funciones_por_plan). Las dos primeras son catálogo
+-- global, como planes_comerciales: la app las lee para resolver y para la
+-- página de precios, y no las escribe — una que pudiera tocarlas le prendería
+-- ARCA a cualquier plan, o recortaría un límite saltándose el trigger de
+-- aviso con un UPDATE.
+--
+-- excepciones_de_funcion sí tiene tenant_id y RLS, pero la policy sola no
+-- alcanza: su WITH CHECK deja pasar una fila del propio tenant, y lo que hay
+-- que impedir es justamente que un local se dé su propia excepción. Por eso
+-- también acá se le saca escribir a la app, y el SELECT queda (filtrado por
+-- RLS a las de su local). Las escribe el owner con `npm run planes:funcion` y
+-- `npm run planes:excepcion`.
+--
+-- Mismo guard to_regclass que los otros.
+DO $$
+BEGIN
+  IF to_regclass('public.funciones') IS NOT NULL THEN
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE ON public.funciones FROM arandano_app';
+  END IF;
+  IF to_regclass('public.funciones_de_plan') IS NOT NULL THEN
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE ON public.funciones_de_plan FROM arandano_app';
+  END IF;
+  IF to_regclass('public.excepciones_de_funcion') IS NOT NULL THEN
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE ON public.excepciones_de_funcion FROM arandano_app';
+  END IF;
+END
+$$;
+
 -- Las funciones NO llevan default privilege de EXECUTE, y es deliberado. Una
 -- función SECURITY DEFINER es la vía por la que la app lee lo que RLS le esconde
 -- por diseño: es la superficie que SALTEA el aislamiento, no una que el
