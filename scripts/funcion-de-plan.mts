@@ -34,6 +34,15 @@ const DIA = 24 * 60 * 60 * 1000
 /** Argentina no tiene horario de verano desde 2009: UTC-3 todo el año. */
 const OFFSET_ARGENTINA = 3 * 60 * 60 * 1000
 
+/**
+ * Interruptores que no se apagan desde acá (Ruling 15). Son parte de la base
+ * que da cualquier plan, y la app no los mira para bloquear nada: apagarlos no
+ * le sacaría la caja ni el catálogo a nadie, sólo haría que la página de
+ * precios dijera que el plan no los trae. Si algún día hace falta, es una
+ * decisión de producto y va con migración (y con la guarda en la app).
+ */
+const NO_SE_APAGAN = ['ventas_stock_caja', 'catalogo_publico']
+
 export type Catalogo = Map<string, 'INTERRUPTOR' | 'CANTIDAD'>
 export type ResultadoParseo<A> = { ok: true; args: A } | { ok: false; motivo: string }
 
@@ -141,6 +150,12 @@ export function parsearArgumentos(argv: string[], catalogo: Catalogo): Resultado
   if (valorCrudo === undefined) return { ok: false, motivo: 'falta el valor' }
   const valor = parsearValor(funcion, tipo, valorCrudo)
   if (!valor.ok) return valor
+  if (valor.valor === 0 && NO_SE_APAGAN.includes(funcion)) {
+    return {
+      ok: false,
+      motivo: `${funcion} no se apaga desde acá: la app no lo bloquea en ningún lado, así que apagarlo sólo haría mentir a la página de precios. Si hace falta, es una migración`,
+    }
+  }
   if (demas.length > 0) return { ok: false, motivo: `argumento de más: ${demas[0]}` }
 
   let desde: Date | null = null

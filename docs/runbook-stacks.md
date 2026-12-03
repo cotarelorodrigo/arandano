@@ -1450,6 +1450,9 @@ npm run planes:funcion -- NEGOCIO usuarios 3 --desde 2027-02-01 --aplicar
   `arka` mal escrito no apaga nada en silencio. Como los precios, **no hay
   comando para borrar ni corregir una fila ya anunciada**: se corrige con otra
   fila posterior, y un recorte equivocado ya anunciado es decisión del dueño.
+- `ventas_stock_caja` y `catalogo_publico` **no se apagan** con este comando
+  (rechaza el `no`): la app no los mira para bloquear nada, así que apagarlos
+  sólo haría que la página de precios mintiera. Cambiar eso es una migración.
 
 **Una excepción para un local** (un Profesional sin ARCA, un Negocio con 20
 usuarios). Rige **en el momento y sin aviso**: es un acuerdo con ese cliente.

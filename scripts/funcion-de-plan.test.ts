@@ -86,6 +86,16 @@ describe('parsearArgumentos', () => {
     falla(['NEGOCIO', 'arca', '1'], 'interruptor')
   })
 
+  // Ruling 15: no bloquean nada en la app, así que apagarlas sólo haría que la
+  // página de precios dijera que un plan no vende, cuando sí vende.
+  it('rechaza apagar ventas_stock_caja o catalogo_publico, diciendo por qué', () => {
+    for (const funcion of ['ventas_stock_caja', 'catalogo_publico']) {
+      falla(['BASICO', funcion, 'no'], `${funcion} no se apaga`)
+      falla(['BASICO', funcion, 'no', '--desde', '2099-01-01'], 'la página de precios')
+      expect(parsearArgumentos(['BASICO', funcion, 'si'], catalogo)).toMatchObject({ ok: true, args: { valor: 1 } })
+    }
+  })
+
   it('rechaza una fecha mal escrita o inexistente, y flags o posicionales de más', () => {
     falla(['NEGOCIO', 'usuarios', '3', '--desde', '01/02/2027'], 'AAAA-MM-DD')
     falla(['NEGOCIO', 'usuarios', '3', '--desde', '2027-02-30'], '2027-02-30')
