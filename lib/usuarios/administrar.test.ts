@@ -168,14 +168,30 @@ describe('límite de usuarios al crear', () => {
     const { tenantId } = await local(4)
     prenderBarrera()
     try {
-      const resultados = await Promise.allSettled([
-        alta(tenantId, 'carrera-a@ejemplo.test', 5),
-        alta(tenantId, 'carrera-b@ejemplo.test', 5),
-      ])
+      const emails = ['carrera-a@ejemplo.test', 'carrera-b@ejemplo.test']
+      const resultados = await Promise.allSettled(emails.map((email) => alta(tenantId, email, 5)))
+      // Que la carrera se haya dado de verdad: si el conteo dejara de pasar
+      // por `tx.user.count` (p. ej. a SQL crudo), la barrera no se tocaría y
+      // el test pasaría sin cruzar nada.
+      expect(barrera.llegaron, 'ninguna confirmación pasó por la barrera').toBeGreaterThanOrEqual(2)
       const rechazos = resultados.filter((r) => r.status === 'rejected')
       expect(rechazos).toHaveLength(1)
       expect((rechazos[0] as PromiseRejectedResult).reason).toMatchObject({ codigo: 'LIMITE_DEL_PLAN' })
       expect(await activos(tenantId), 'el local no quedó exactamente en el límite').toBe(5)
+
+      // La que perdió se insertó y se borró: no puede quedar ni su fila ni su
+      // credencial. Los de relleno entran por SQL sin cuenta, así que la única
+      // fila de `accounts` del local es la de la ganadora.
+      const perdedora = emails[resultados.findIndex((r) => r.status === 'rejected')]
+      const usuarios = await owner.query('SELECT id FROM users WHERE tenant_id = $1 AND email = $2', [tenantId, perdedora])
+      expect(usuarios.rows).toHaveLength(0)
+      const cuentas = await owner.query(
+        `SELECT a.user_id, u.email FROM accounts a LEFT JOIN users u ON u.id = a.user_id WHERE a.tenant_id = $1`,
+        [tenantId],
+      )
+      expect(cuentas.rows).toHaveLength(1)
+      expect(cuentas.rows[0].email).not.toBe(perdedora)
+      expect(cuentas.rows[0].email).not.toBeNull()
     } finally {
       barrera.prendida = false
     }
@@ -205,6 +221,7 @@ describe('límite de usuarios al reactivar', () => {
       const resultados = await Promise.allSettled(
         idsDesactivados.map((usuarioId) => administrar.reactivar({ tenantId, usuarioId, limiteDeUsuarios: 5 })),
       )
+      expect(barrera.llegaron, 'ninguna reactivación pasó por la barrera').toBeGreaterThanOrEqual(2)
       const rechazos = resultados.filter((r) => r.status === 'rejected')
       expect(rechazos).toHaveLength(1)
       expect((rechazos[0] as PromiseRejectedResult).reason).toMatchObject({ codigo: 'LIMITE_DEL_PLAN' })

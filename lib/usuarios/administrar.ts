@@ -186,15 +186,17 @@ export async function crearEmpleado(entrada: EntradaCrearEmpleado): Promise<{ id
   // El rol se escribe en la misma transacción: si eso falla, se revierte
   // todo y la compensación borra la fila igual que antes.
   const limite = entrada.limiteDeUsuarios
-  let entro: boolean
+  // El límite que se pasó, o null si entró: así el throw de abajo no necesita
+  // un cast para saber que `limite` no era null.
+  let excedido: number | null
   try {
-    entro = await enTransaccionDeTenant(entrada.tenantId, async (tx) => {
+    excedido = await enTransaccionDeTenant(entrada.tenantId, async (tx) => {
       if (limite !== null && (await activosConElLocalBloqueado(tx, entrada.tenantId)) > limite) {
         await tx.user.delete({ where: { id: creado.id } })
-        return false
+        return limite
       }
       await tx.user.update({ where: { id: creado.id }, data: { rol: entrada.rol } })
-      return true
+      return null
     })
   } catch (e) {
     // Compensación, no prolijidad: la fila ya existe con el rol por default
@@ -208,7 +210,7 @@ export async function crearEmpleado(entrada: EntradaCrearEmpleado): Promise<{ id
     await db.user.delete({ where: { id: creado.id } }).catch(() => {})
     throw e
   }
-  if (!entro) throw errorDeLimite(limite as number)
+  if (excedido !== null) throw errorDeLimite(excedido)
 
   return { id: creado.id }
 }

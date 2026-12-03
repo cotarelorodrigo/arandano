@@ -26,7 +26,10 @@ export default async function Usuarios() {
   const funciones = await funcionesDelRequest(sesion.tenant)
   const limite = funciones.limite('usuarios')
   const activos = usuarios.filter((u) => u.desactivadoEn === null).length
-  const planConMas = limite === null ? null : funciones.planConMasDe('usuarios', limite)
+  // Contra los activos y no contra el límite: un local que bajó a Básico (3)
+  // con 10 personas no gana nada con que le ofrezcan Negocio (5). El aviso
+  // sólo se ve con activos >= límite, así que nunca se pide menos que hoy.
+  const planConMas = limite === null ? null : funciones.planConMasDe('usuarios', activos)
 
   // Una sola consulta para todas las filas, no una por empleado: la tabla ya
   // trajo la lista entera, y N consultas más sobre un pool de 5 conexiones es

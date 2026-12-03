@@ -76,9 +76,11 @@ describe('el cupo de usuarios del plan', () => {
   })
 
   it('por encima del límite también avisa', () => {
-    const html = renderToStaticMarkup(<AvisoDeLimite activos={10} limite={5} planConMas="Negocio" />)
+    // 10 de 5: el plan que se ofrece es uno que dé más de 10 (Profesional,
+    // 15), no el siguiente al límite (page.tsx lo pide contra los activos).
+    const html = renderToStaticMarkup(<AvisoDeLimite activos={10} limite={5} planConMas="Profesional" />)
     expect(html).toContain('Tu plan permite 5 usuarios.')
-    expect(html).toContain('Disponible en Negocio')
+    expect(html).toContain('Disponible en Profesional')
   })
 
   it('si ningún plan tiene más, sólo el límite: sin link a ningún lado', () => {
@@ -92,7 +94,8 @@ describe('el cupo de usuarios del plan', () => {
     const fuente = readFileSync('app/(app)/usuarios/page.tsx', 'utf8')
     expect(fuente).toContain('funcionesDelRequest(sesion.tenant)')
     expect(fuente).toContain("limite('usuarios')")
-    expect(fuente).toContain("planConMasDe('usuarios'")
+    // Contra los activos: con 10 de 5, un plan de 5 no le sirve de nada.
+    expect(fuente).toContain("planConMasDe('usuarios', activos)")
     expect(fuente).toContain('textoDelCupo(')
     expect(fuente).toContain('<AvisoDeLimite')
   })
