@@ -1413,6 +1413,103 @@ un `DELETE` a mano.
 Para aplicar a mano (sin esperar al timer) un precio que ya rige: `sudo
 ./scripts/aplicar-precios.sh`.
 
+### Qué incluye cada plan: funciones, límites y excepciones
+
+Lo que un local ve y puede usar sale de la base, no del código: cambiarlo no
+lleva deploy. Spec: `docs/superpowers/specs/2026-12-03-funciones-por-plan-design.md`.
+Tres tablas: `funciones` (el catálogo: clave, tipo, rótulo), `funciones_de_plan`
+(una fila por plan, función y `vigente_desde`: son filas de historial, como los
+precios) y `excepciones_de_funcion` (por local). Una función es **interruptor**
+(`si` / `no`) o **cantidad** (un entero o `ilimitado`; hoy sólo `usuarios`). Se
+resuelve en este orden: local **exento** (`acceso_hasta` NULL) tiene todo e
+ilimitado; si no, la **excepción** del local; si no, la fila vigente de su
+**plan**; y un local sin plan que no es exento (la prueba) recibe lo que tenga
+Profesional. Premium no tiene filas: es a medida, con excepciones.
+
+**Cambiar una función o un límite de un plan.** Sin `--aplicar` es un ensayo:
+no escribe, dice qué cambiaría y a cuántos locales alcanza (los exentos no
+cuentan: tienen todo igual).
+
+```bash
+npm run planes:funcion -- NEGOCIO arca si                      # ensayo
+npm run planes:funcion -- NEGOCIO arca si --aplicar            # rige ya
+npm run planes:funcion -- NEGOCIO usuarios 3 --desde 2027-02-01 --aplicar
+```
+
+- Un **aumento** (prender una función, subir un límite) rige en el momento; si
+  se pasa `--desde` rige desde esa fecha, a las 00:00 de Argentina.
+- Un **recorte** (apagar una función, bajar un límite) es para el que ya paga
+  una suba de precio, así que exige `--desde` con **30 días o más**, igual que
+  `planes:precio`. El comando lo valida antes de escribir y dice la fecha
+  mínima; la base lo repite con el trigger `funciones_de_plan_aviso_de_recorte`
+  (si alguien inserta a mano, rebota igual). Desde que se anuncia, los dueños de
+  los locales afectados ven el aviso en la app.
+- `anunciado_en` es siempre el `now()` de la base: no se puede anunciar un
+  recorte "con fecha atrasada" para saltearse el aviso.
+- Un valor inválido o una función inexistente se rechaza, no se guarda: un
+  `arka` mal escrito no apaga nada en silencio. Como los precios, **no hay
+  comando para borrar ni corregir una fila ya anunciada**: se corrige con otra
+  fila posterior, y un recorte equivocado ya anunciado es decisión del dueño.
+
+**Una excepción para un local** (un Profesional sin ARCA, un Negocio con 20
+usuarios). Rige **en el momento y sin aviso**: es un acuerdo con ese cliente.
+Le gana al plan y **sobrevive a un cambio de plan**.
+
+```bash
+npm run planes:excepcion -- flor usuarios 20 --aplicar
+npm run planes:excepcion -- flor arca no --aplicar
+npm run planes:excepcion -- flor usuarios --quitar --aplicar
+```
+
+Con una excepción viva para esa función hay que `--quitar` antes de dar otra
+(el comando lo dice). Quitarla no borra la fila: pone `quitada_en` y queda de
+historial. Un local con excepción no recibe el aviso de recorte de esa función.
+Los locales exentos (MundoPCell, Waffles Pro) tienen todo y no les afecta
+ninguna de estas filas.
+
+**Contra dev y contra producción** se llega igual que con `planes:precio` (los
+comandos corren como `arandano_owner`; la app sólo puede leer estas tablas). Dev:
+
+```bash
+MIGRATE_DATABASE_URL="$(grep -m1 MIGRATE_DATABASE_URL .env.dev | cut -d= -f2- | sed 's/@postgres:5432/@100.64.81.63:5433/')" \
+  npm run planes:funcion -- NEGOCIO arca si
+```
+
+Producción, adentro de la imagen de migración enganchada a la red del stack
+(el cambio de `--entrypoint npx ... tsx scripts/<archivo>.mts` es lo único que
+varía entre comandos):
+
+```bash
+SHA=$(docker inspect --format '{{.Config.Image}}' arandano-prod-app-1 | cut -d: -f2)
+docker run --rm --network arandano-prod_default \
+  -e MIGRATE_DATABASE_URL="$(grep -m1 MIGRATE_DATABASE_URL /srv/arandano/prod/.env | cut -d= -f2-)" \
+  --entrypoint npx "arandano-migrate:$SHA" \
+  tsx scripts/funcion-de-plan.mts NEGOCIO arca si --aplicar
+```
+
+y con `tsx scripts/excepcion-de-funcion.mts flor arca no --aplicar` para una
+excepción. Correr siempre primero sin `--aplicar` y leer el recuento.
+
+**Agregar una función nueva** (siempre lleva deploy: alguien escribe su
+bloqueo; lo que no lleva deploy es moverla de plan o cambiar su límite). Tres
+piezas que tienen que ir juntas:
+
+1. **Migración aditiva** que inserta la función en `funciones` (clave, tipo,
+   rótulo con `{n}` si es una cantidad, orden) y **una fila por plan** en
+   `funciones_de_plan` con `carga_inicial = true`, que es la que no pide aviso
+   (hay un índice único: una sola carga inicial por plan y función). Sin la fila
+   de un plan, ese plan no tiene la función: falla cerrado, no abierto.
+2. **La constante en `lib/planes/funciones.ts`** (`INTERRUPTORES` o
+   `CANTIDADES`): el código la nombra y el compilador rechaza una mal escrita.
+   El test de paridad de `lib/planes/funciones.test.ts` falla si la lista del
+   código y la tabla no coinciden, en cualquiera de las dos direcciones.
+3. **El código que la bloquea**, del lado del servidor (acción, ruta, emisión),
+   no sólo en la UI, más la entrada bloqueada con su "Disponible en <plan>".
+
+La página de precios (`/sitio`) lista lo que dan los planes leyendo la misma
+tabla, así que una función nueva aparece sola en las tarjetas: no se promete lo
+que la app no hace, y por eso no se carga hasta que existe su bloqueo.
+
 ### El check `cobro` del healthcheck
 
 Pasa en dos casos: hay credenciales de Mercado Pago

@@ -4394,9 +4394,10 @@ Y del producto:
      ciclo la reemplazó por `resolver_tenant_acceso`, que devuelve también
      `acceso_hasta` y `plan_id`, y la vieja queda mientras el rollback a la
      imagen anterior siga siendo posible.
-  3. **El ciclo de límites por plan** (usuarios, sucursales, bot, reportes):
-     hoy el plan sólo define cuánto se cobra y nada lo hace cumplir. Su propio
-     ciclo.
+  3. ~~**El ciclo de límites por plan**~~ **Resuelto** por el ciclo de
+     funciones por plan (entrada de abajo): usuarios, bot, ARCA y reportes se
+     hacen cumplir. Sucursales, ventas frías y reseñas siguen sin existir, así
+     que no hay nada que bloquear todavía.
   4. **Facturar estos cobros** cuando exista la emisión de ARCA (plan 2 de
      facturación): `cobros_de_suscripcion` ya guarda lo necesario, sin ninguna
      columna de factura todavía.
@@ -4406,6 +4407,78 @@ Y del producto:
      para `*.dev.arandano.app` en dev lo resolvería; no se hizo en este ciclo.
   6. Abrir el registro público, prorrateo al cambiar de plan, pago anual, cupones
      y mails: fuera de alcance, cada uno su ciclo.
+  7. **Precio a medida.** Un local con un monto propio (típico de Premium o de
+     un acuerdo con un cliente). Lo decidió el dueño: va **después** del ciclo
+     de funciones por plan y es su propio ciclo, porque toca el cobro recién
+     encendido: monto propio en la suscripción de Mercado Pago, la pasada de
+     `aplicar-precios` salteándolo, y el aviso de una suba negociada.
+
+- **Qué incluye cada plan: funciones, límites y excepciones por local.**
+  Spec en `docs/superpowers/specs/2026-12-03-funciones-por-plan-design.md`;
+  plan en `docs/superpowers/plans/2026-12-03-funciones-por-plan.md`; el
+  runbook, en *Qué incluye cada plan* de `docs/runbook-stacks.md`. Hasta acá el
+  plan sólo definía el precio: todo local veía todo, y la página de precios
+  prometía ARCA sólo en Profesional, bot desde Negocio y 3/5/15 usuarios sin
+  que nada lo cumpliera. *(dueño)* Mover una función de plan o cambiar un
+  límite tiene que ser un dato en la base, sin deploy.
+
+  **Qué quedó.** Tres tablas de catálogo global (`funciones`,
+  `funciones_de_plan`, `excepciones_de_funcion`) y dos comandos,
+  `planes:funcion` y `planes:excepcion`, que corren como owner como
+  `planes:precio`. Lo que un local tiene se resuelve en una sola pregunta
+  (`lib/planes/funciones.ts`, memoizada por request en `lib/planes/del-request.ts`):
+  exento tiene todo; si no, la excepción; si no, la fila vigente de su plan; y
+  la prueba sin plan recibe lo de Profesional. Hecho cumplir en el servidor, no
+  sólo en la UI: usuarios (3/5/15), bot, facturación ARCA y reportes. Lo que el
+  local no tiene lo ve **bloqueado, no escondido**, con "Disponible en <plan>" y
+  un link a `/suscripcion`.
+
+  **Decisiones.**
+  - **La lista vive en la base** *(dueño)*. Límite: una función nueva siempre
+    lleva deploy, porque alguien escribe su bloqueo.
+  - **Quitar va con aviso, dar rige ya** *(dueño)*. Un recorte es una suba de
+    precio para el que paga, así que pide 30 días, validado por el comando y por
+    un trigger; los valores son filas con `vigente_desde`, como los precios. Los
+    dueños afectados ven el aviso en la app. `anunciado_en` es siempre el
+    `now()` de la base.
+  - **Lo ya existente sigue andando** por encima del límite: los usuarios de
+    más siguen entrando y sólo no se puede crear ni reactivar uno; con bot o
+    ARCA apagados no se crea nada nuevo pero lo emitido se sigue consultando, y
+    los mensajes entrantes se siguen guardando. Sacar algo (desconectar, quitar
+    un número de prueba) nunca se bloquea.
+  - **El dueño cuenta como usuario; los desactivados no.** *(dueño)* El alta
+    verifica el límite con el local bloqueado y borra el usuario recién creado
+    si dos altas se pisaron.
+  - **La página de precios sale entera de la base** *(dueño)*. Salen
+    "Sucursales", "Seguimiento de ventas frías" y "Pedido de reseñas" hasta que
+    existan; "Ventas, stock y caja" y "Catálogo público" son interruptores
+    prendidos en todos los planes. A mano quedan "Todo lo del <plan anterior>",
+    el detalle de cada tarjeta y Premium (que perdió "Sucursales ilimitadas":
+    sucursales no existe).
+  - **Excepciones** *(diseñador)*: pueden quedar por debajo del plan, rigen en
+    el momento y sobreviven a un cambio de plan. Los exentos (MundoPCell,
+    Waffles Pro) siguen con todo.
+  - **Fallar cerrado**: la fila que falta de un plan es "no tiene", nunca un
+    `undefined` leído como "sí" (la lección de `BOT_HABILITADO_EN`). Las
+    funciones nuevas se suman con migración, constante y bloqueo juntos; el
+    test de paridad falla si falta una.
+
+  **Descartado.**
+  - **B. Una columna JSON por plan** (`{"arca": true}`): la base acepta
+    cualquier cosa, un `"arka"` pasa sin aviso y apaga la función de un local
+    sin que nadie se entere, y no hay historial.
+  - **Funciones guardadas por local, sin plan**: cada cambio de plan copia la
+    lista entera y "Negocio tiene 5 usuarios" deja de ser cierto en un solo
+    lugar.
+  - **Escalar a una pantalla de administración**: los comandos alcanzan.
+
+  **Pendientes menores** *(a ajustar tras la revisión final)*. El
+  `layout (app)` cae entero si la consulta de funciones falla para un local no
+  exento (antes los avisos se tragaban el error). Detectar cantidad o
+  interruptor por `{n}` en el rótulo es una convención documentada, no un
+  campo. "Todo lo del X" en la página sin filas propias ante un downgrade.
+  Los tests de `planes:funcion` commitean en la base compartida: usar un
+  `--desde` lejano. Congelar el objeto de exentos.
 
 ### Bloqueantes antes del primer tenant real
 
