@@ -225,10 +225,6 @@ const cobroCheck: HealthCheck = {
   },
 }
 
-/** Lo que tiene que dar el canario resuelto como trial: lo mismo que
- *  PROFESIONAL en la carga inicial (migración de funciones por plan). */
-const USUARIOS_DEL_TRIAL = 15
-
 /**
  * Que la consulta de funciones por plan ande para un local que NO es exento.
  *
@@ -240,14 +236,17 @@ const USUARIOS_DEL_TRIAL = 15
  * sin ventas (falla cerrado) con el deploy en verde.
  *
  * Por eso se le pregunta por el canario como si estuviera en trial
- * (`accesoHasta` en el futuro, sin plan), que resuelve a PROFESIONAL: tiene
- * `ventas_stock_caja` y 15 usuarios. Corre con el rol de la app y por
- * `prismaParaTenant`, igual que una página: RLS incluido. No toca la fila del
- * canario — el trial es sólo el argumento.
+ * (`accesoHasta` en el futuro, sin plan), que resuelve a PROFESIONAL. Corre
+ * con el rol de la app y por `prismaParaTenant`, igual que una página: RLS
+ * incluido. No toca la fila del canario — el trial es sólo el argumento.
  *
- * El 15 está escrito acá a propósito: si alguien le cambia el límite de
- * usuarios a PROFESIONAL con `planes:funcion`, este check falla y lo dice;
- * hay que actualizar la constante en el mismo deploy.
+ * Lo que exige es estructural, no comercial: `ventas_stock_caja` prendido (es
+ * de la base de todo plan) y un límite de usuarios que exista — un número
+ * mayor que 0 o ilimitado. Un 0 es lo que da la falla cerrada cuando la fila
+ * no se ve. El número exacto NO se fija acá: el dueño lo cambia con
+ * `planes:funcion` sin deploy, y un check atado al 15 se pondría rojo con
+ * eso — el uptime check alertaría y el próximo deploy haría rollback por un
+ * cambio comercial legítimo.
  */
 const planesCheck: HealthCheck = {
   name: 'planes',
@@ -278,13 +277,13 @@ const planesCheck: HealthCheck = {
       )
     }
     const usuarios = funciones.limite('usuarios')
-    if (usuarios !== USUARIOS_DEL_TRIAL) {
+    if (usuarios !== null && !(typeof usuarios === 'number' && usuarios > 0)) {
       throw new Error(
-        `un local en trial resuelve ${usuarios === null ? 'ilimitado' : usuarios} usuarios ` +
-          `y tendría que resolver ${USUARIOS_DEL_TRIAL} (los de PROFESIONAL)`,
+        `un local en trial resuelve ${usuarios} usuarios: la consulta no ve el límite ` +
+          'de PROFESIONAL (GRANT, policy o carga inicial) y nadie podría dar de alta un usuario',
       )
     }
-    return `trial=ventas_stock_caja,usuarios=${usuarios}`
+    return `trial=ventas_stock_caja,usuarios=${usuarios === null ? 'ilimitado' : usuarios}`
   },
 }
 

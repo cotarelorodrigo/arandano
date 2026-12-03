@@ -301,7 +301,7 @@ describe('check de planes', () => {
     expect(report.checks[0].detail).toMatch(/sin ventas_stock_caja/)
   })
 
-  it('falla si el trial no resuelve 15 usuarios', async () => {
+  it('falla si el trial resuelve 0 usuarios (la falla cerrada de una fila que no se ve)', async () => {
     query.mockResolvedValue({ rows: [{ id: 'id-del-canario' }] })
     conFunciones(true, 0)
 
@@ -309,6 +309,22 @@ describe('check de planes', () => {
 
     expect(report.status).toBe('degraded')
     expect(report.checks[0].detail).toMatch(/resuelve 0 usuarios/)
+  })
+
+  // El número es comercial: el dueño lo cambia con planes:funcion sin deploy,
+  // y el healthcheck no puede ponerse rojo por eso.
+  it.each([
+    [8, 'usuarios=8'],
+    [40, 'usuarios=40'],
+    [null, 'usuarios=ilimitado'],
+  ] as const)('pasa con cualquier límite que exista (%s)', async (usuarios, detalle) => {
+    query.mockResolvedValue({ rows: [{ id: 'id-del-canario' }] })
+    conFunciones(true, usuarios)
+
+    const report = await correrPlanesCheck()
+
+    expect(report.status).toBe('ok')
+    expect(report.checks[0].detail).toBe(`trial=ventas_stock_caja,${detalle}`)
   })
 
   it('falla si la consulta tira (p. ej. sin GRANT)', async () => {

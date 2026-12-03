@@ -4476,9 +4476,10 @@ Y del producto:
   exento: el canario de stage y prod es exento y `funcionesDelLocal` volvía sin
   consultar, así que el healthcheck suma el check `planes`, que pregunta por el
   canario como si estuviera en trial (con el rol de la app, RLS incluido) y
-  exige `ventas_stock_caja` y 15 usuarios; si falla, rollback. Si se cambia el
-  límite de usuarios de Profesional, la constante del check va en el mismo
-  deploy. Un dueño sin `reportes` entra a `/vender` y no a un tablero con
+  exige `ventas_stock_caja` y un límite de usuarios mayor que 0 o ilimitado;
+  si falla, rollback. No fija el 15: el límite es comercial y el dueño lo
+  cambia sin deploy, así que un check atado al número se pondría rojo con un
+  cambio legítimo. Un dueño sin `reportes` entra a `/vender` y no a un tablero con
   candado (`destinoAlEntrar` recibe `tiene('reportes')`). Apagar el bot no
   exige el plan, como sacar cualquier otra cosa. `planes:funcion` no apaga
   `ventas_stock_caja` ni `catalogo_publico`, que no bloquean nada en la app.

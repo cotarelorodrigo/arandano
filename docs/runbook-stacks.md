@@ -1518,14 +1518,14 @@ que la app no hace, y por eso no se carga hasta que existe su bloqueo.
 El canario es exento, y para un exento la consulta de funciones no corre: sin
 este check el gate nunca la probaba. `planes` le pregunta al canario **como si
 estuviera en prueba** (sin tocar su fila), con el rol de la app y su RLS, y
-exige lo que la prueba recibe de Profesional: `ventas_stock_caja` y 15
-usuarios (`planes: trial=ventas_stock_caja,usuarios=15`). Rojo, y el deploy
+exige lo estructural, no lo comercial: `ventas_stock_caja` prendido y un
+límite de usuarios que exista, mayor que 0 o ilimitado (`planes:
+trial=ventas_stock_caja,usuarios=15` con la carga inicial). Rojo, y el deploy
 revierte, si la consulta tira (un `GRANT` faltante sobre las tablas de
-funciones), si da sin ventas (carga inicial ausente: todo local que paga
-quedaría sin vender) o si da otro número de usuarios. Esto último también
-pasa si se cambió a propósito el límite de Profesional con `planes:funcion`:
-entonces hay que actualizar `USUARIOS_DEL_TRIAL` en `lib/health/checks.ts` y
-deployar.
+funciones) o si da sin ventas o con 0 usuarios (la falla cerrada de una fila
+que la app no ve: carga inicial ausente o policy rota). Cambiar el límite de
+Profesional con `planes:funcion` **no** lo pone rojo: el número que reporta
+cambia y nada más.
 
 ### El check `cobro` del healthcheck
 

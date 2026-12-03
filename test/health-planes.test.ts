@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
 import { Client } from 'pg'
 import { urlOwner, urlApp } from './postgres-efimero'
 import { crearTenant } from './datos'
@@ -16,6 +16,7 @@ const original = Object.fromEntries(ENTORNO.map((k) => [k, process.env[k]]))
 
 let owner: Client
 let subdominio: string
+const cargadas: string[] = []
 
 beforeAll(async () => {
   owner = new Client({ connectionString: urlOwner() })
@@ -28,6 +29,12 @@ beforeAll(async () => {
   // El pool de lib/db.ts lee DATABASE_URL al importarse.
   process.env.DATABASE_URL = urlApp()
   process.env.TENANT_CANARIO_SUBDOMINIO = subdominio
+})
+
+// La fila de abajo rige ya y las tablas son globales: se borra apenas termina
+// el caso (los archivos corren de a uno, vitest.config.mts).
+afterEach(async () => {
+  if (cargadas.length) await owner.query('DELETE FROM funciones_de_plan WHERE id = ANY($1::uuid[])', [cargadas.splice(0)])
 })
 
 afterAll(async () => {
@@ -45,5 +52,22 @@ describe('check de planes, contra Postgres real', () => {
     if (!planes) throw new Error('no hay check `planes` en lib/health/checks.ts')
 
     await expect(planes.run()).resolves.toBe('trial=ventas_stock_caja,usuarios=15')
+  })
+
+  // Lo que el ciclo existe para permitir: el dueño sube el límite de
+  // Profesional con planes:funcion, sin deploy, y el healthcheck sigue verde.
+  // Una suba rige ya, sin el aviso de 30 días de un recorte.
+  it('con el límite de Profesional cambiado sin deploy, sigue pasando', async () => {
+    const { rows } = await owner.query(
+      `INSERT INTO funciones_de_plan (id, plan_id, funcion, valor, anunciado_en, vigente_desde, carga_inicial)
+       SELECT gen_random_uuid(), id, 'usuarios', 20, now(), now(), false
+         FROM planes_comerciales WHERE clave = 'PROFESIONAL'
+       RETURNING id`,
+    )
+    cargadas.push(rows[0].id)
+
+    const { checks } = await import('@/lib/health/checks')
+    const planes = checks.find((c) => c.name === 'planes')!
+    await expect(planes.run()).resolves.toBe('trial=ventas_stock_caja,usuarios=20')
   })
 })
