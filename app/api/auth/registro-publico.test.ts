@@ -85,6 +85,7 @@ describe('el registro público no existe', () => {
     // se cae, el arreglo se pasó de largo y la administración de usuarios
     // quedó rota.
     const { id } = await crearEmpleado({
+      limiteDeUsuarios: null,
       tenantId,
       origen: ORIGEN,
       nombre: 'Empleada de adentro',

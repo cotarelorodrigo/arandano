@@ -89,6 +89,7 @@ beforeAll(async () => {
 
   const origen = await origenDelRequest(subdominio)
   const empleado = await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId,
     origen,
     nombre: 'Un empleado',
@@ -98,6 +99,7 @@ beforeAll(async () => {
   })
   empleadoId = empleado.id
   await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId,
     origen,
     nombre: 'La dueña',

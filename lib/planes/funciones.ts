@@ -22,6 +22,7 @@ export type FuncionesDelLocal = {
   tiene(f: Interruptor): boolean
   limite(f: Cantidad): number | null // null = ilimitado
   disponibleEn(f: Interruptor): string | null // nombre del plan activo más barato que la tiene
+  planConMasDe(f: Cantidad, actual: number): string | null // el más barato con un límite mayor a `actual`
   recortes: { funcion: Interruptor | Cantidad; rotulo: string; valor: number | null; desde: Date }[]
 }
 
@@ -67,7 +68,24 @@ export function resolver(entrada: {
 const TODO: FuncionesDelLocal = {
   ...resolver({ exento: true, valoresDelPlan: new Map(), excepciones: new Map() }),
   disponibleEn: () => null,
+  planConMasDe: () => null,
   recortes: [],
+}
+
+type ValorDePlan = { nombre: string; orden: number; valor: number | null }
+
+/**
+ * El "Disponible en <plan>" de una cantidad: el plan activo más barato cuyo
+ * límite pasa de `actual`. Estrictamente mayor, porque mandar a alguien con 5
+ * a un plan que también da 5 es mandarlo a pagar más por lo mismo. NULL es
+ * ilimitado, así que siempre tiene más. Recibe el mapa ya ordenado del más
+ * barato al más caro, el mismo que usa `disponibleEn`.
+ */
+export function armarPlanConMasDe(
+  porPlanActivo: Map<string, ValorDePlan[]>,
+): FuncionesDelLocal['planConMasDe'] {
+  return (f, actual) =>
+    porPlanActivo.get(f)?.find((p) => p.valor === null || p.valor > actual)?.nombre ?? null
 }
 
 /** Misma comparación que `valor_de_funcion_recorta` en la migración: NULL es
@@ -143,7 +161,7 @@ export async function funcionesDelLocal(
   const valoresDelPlan = new Map<string, number | null>()
   const excepciones = new Map<string, number | null>()
   // Por función, el valor vigente de cada plan activo, del más barato al más caro.
-  const porPlanActivo = new Map<string, { nombre: string; orden: number; valor: number | null }[]>()
+  const porPlanActivo = new Map<string, ValorDePlan[]>()
   const recortes: FuncionesDelLocal['recortes'] = []
 
   for (const funcion of catalogo) {
@@ -158,7 +176,7 @@ export async function funcionesDelLocal(
       filasPorPlan.set(fila.plan.id, grupo)
     }
 
-    const activos: { nombre: string; orden: number; valor: number | null }[] = []
+    const activos: ValorDePlan[] = []
     for (const { plan, filas } of filasPorPlan.values()) {
       const vigente = laVigente(filas, ahora)
       if (plan.activo && vigente) activos.push({ nombre: plan.nombre, orden: plan.orden, valor: vigente.valor })
@@ -193,6 +211,7 @@ export async function funcionesDelLocal(
   return {
     ...resolver({ exento: false, valoresDelPlan, excepciones }),
     disponibleEn: (f) => porPlanActivo.get(f)?.find((p) => p.valor === 1)?.nombre ?? null,
+    planConMasDe: armarPlanConMasDe(porPlanActivo),
     recortes,
   }
 }

@@ -173,6 +173,31 @@ describe('funcionesDelLocal', () => {
     expect(f.disponibleEn('ventas_stock_caja')).toBe('Básico')
   })
 
+  it('planConMasDe: el plan activo más barato con un límite mayor al dado', async () => {
+    const t = await crearTenant(owner, 'funciones-con-mas')
+    const f = await mod.funcionesDelLocal(local(t, planes.BASICO), HOY)
+    expect(f.planConMasDe('usuarios', 3)).toBe('Negocio')
+    expect(f.planConMasDe('usuarios', 5)).toBe('Profesional')
+    // Igual no alcanza: "más" es estrictamente mayor.
+    expect(f.planConMasDe('usuarios', 14)).toBe('Profesional')
+    // Ningún plan activo pasa de 15: no hay a dónde mandarlo.
+    expect(f.planConMasDe('usuarios', 15)).toBeNull()
+  })
+
+  it('planConMasDe: un plan ilimitado (NULL) tiene más que cualquier número', () => {
+    const f = mod.armarPlanConMasDe(new Map([['usuarios', [
+      { nombre: 'Chico', orden: 1, valor: 3 },
+      { nombre: 'Sin techo', orden: 2, valor: null },
+    ]]]))
+    expect(f('usuarios', 100)).toBe('Sin techo')
+    expect(f('usuarios', 2)).toBe('Chico')
+  })
+
+  it('planConMasDe: exento no tiene a dónde subir', async () => {
+    const f = await mod.funcionesDelLocal({ id: '00000000-0000-0000-0000-000000000000', accesoHasta: null, planId: planes.BASICO }, HOY)
+    expect(f.planConMasDe('usuarios', 3)).toBeNull()
+  })
+
   it('un solo viaje a la base por llamada', async () => {
     const t = await crearTenant(owner, 'funciones-un-viaje')
     await excepcion(t, 'usuarios', 9)

@@ -10,6 +10,10 @@ export type CodigoErrorDeUsuario =
   // merece distinguir "corta" de "larga", que es exactamente lo que este tipo
   // existe para permitir.
   | 'CLAVE_LARGA'
+  // Funciones por plan: el local ya tiene tantos usuarios activos como su
+  // plan permite. Propio y no un NO_EXISTE ni un genérico: la pantalla lo
+  // acompaña con "Disponible en <plan>".
+  | 'LIMITE_DEL_PLAN'
 
 /**
  * Con código y no sólo con mensaje: la UI tiene que poder decidir qué mostrar

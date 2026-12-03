@@ -24,6 +24,7 @@ beforeAll(async () => {
   tenantId = await crearTenant(owner, `usuarios-${Date.now()}`)
 
   const { id } = await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId, origen: ORIGEN,
     nombre: 'La dueña', email: 'duenia@ejemplo.test', clave: CLAVE, rol: 'DUENO',
   })
@@ -35,6 +36,7 @@ afterAll(async () => { await owner.end() })
 describe('alta de empleado', () => {
   it('crea el usuario con su rol y su credencial', async () => {
     const { id } = await administrar.crearEmpleado({
+      limiteDeUsuarios: null,
       tenantId, origen: ORIGEN,
       nombre: 'Un empleado', email: 'empleado@ejemplo.test', clave: CLAVE, rol: 'EMPLEADO',
     })
@@ -52,6 +54,7 @@ describe('alta de empleado', () => {
   it('rechaza un mail repetido dentro del mismo local', async () => {
     await expect(
       administrar.crearEmpleado({
+        limiteDeUsuarios: null,
         tenantId, origen: ORIGEN,
         nombre: 'Otro', email: 'empleado@ejemplo.test', clave: CLAVE, rol: 'EMPLEADO',
       }),
@@ -61,6 +64,7 @@ describe('alta de empleado', () => {
   it('rechaza una clave más corta que 8', async () => {
     await expect(
       administrar.crearEmpleado({
+        limiteDeUsuarios: null,
         tenantId, origen: ORIGEN,
         nombre: 'Corto', email: 'corto@ejemplo.test', clave: 'abc', rol: 'EMPLEADO',
       }),
@@ -75,6 +79,7 @@ describe('alta de empleado', () => {
     // que es el que cubre esa mitad.
     const antes = await owner.query('SELECT count(*)::int n FROM sessions WHERE tenant_id = $1', [tenantId])
     await administrar.crearEmpleado({
+      limiteDeUsuarios: null,
       tenantId, origen: ORIGEN,
       nombre: 'Sin sesión', email: 'sinsesion@ejemplo.test', clave: CLAVE, rol: 'EMPLEADO',
     })
@@ -131,6 +136,7 @@ describe('alta de empleado', () => {
     const email = 'amedias@ejemplo.test'
     await expect(
       administrar.crearEmpleado({
+        limiteDeUsuarios: null,
         tenantId, origen: ORIGEN,
         nombre: 'A medias', email, clave: CLAVE, rol: 'GERENTE' as 'EMPLEADO',
       }),
@@ -147,6 +153,7 @@ describe('alta de empleado', () => {
 describe('desactivar', () => {
   it('marca la fila en vez de borrarla', async () => {
     const { id } = await administrar.crearEmpleado({
+      limiteDeUsuarios: null,
       tenantId, origen: ORIGEN,
       nombre: 'Se va', email: 'seva@ejemplo.test', clave: CLAVE, rol: 'EMPLEADO',
     })
@@ -159,11 +166,12 @@ describe('desactivar', () => {
 
   it('reactivar la deja como estaba', async () => {
     const { id } = await administrar.crearEmpleado({
+      limiteDeUsuarios: null,
       tenantId, origen: ORIGEN,
       nombre: 'Vuelve', email: 'vuelve@ejemplo.test', clave: CLAVE, rol: 'EMPLEADO',
     })
     await administrar.desactivar({ tenantId, usuarioId: id })
-    await administrar.reactivar({ tenantId, usuarioId: id })
+    await administrar.reactivar({ tenantId, usuarioId: id, limiteDeUsuarios: null })
 
     const { rows } = await owner.query('SELECT desactivado_en FROM users WHERE id = $1', [id])
     expect(rows[0].desactivado_en).toBeNull()
@@ -201,6 +209,7 @@ describe('desactivar', () => {
 
   it('desactivar mata las sesiones abiertas de esa persona', async () => {
     const { id } = await administrar.crearEmpleado({
+      limiteDeUsuarios: null,
       tenantId, origen: ORIGEN,
       nombre: 'Con sesión', email: 'consesion@ejemplo.test', clave: CLAVE, rol: 'EMPLEADO',
     })
@@ -253,10 +262,12 @@ describe('desactivar', () => {
     for (let i = 0; i < ITERACIONES; i++) {
       const tenantDeLaVuelta = await crearTenant(owner, `carrera-${Date.now()}-${i}`)
       const { id: a } = await administrar.crearEmpleado({
+        limiteDeUsuarios: null,
         tenantId: tenantDeLaVuelta, origen: ORIGEN,
         nombre: 'Dueño A', email: 'a@ejemplo.test', clave: CLAVE, rol: 'DUENO',
       })
       const { id: b } = await administrar.crearEmpleado({
+        limiteDeUsuarios: null,
         tenantId: tenantDeLaVuelta, origen: ORIGEN,
         nombre: 'Dueño B', email: 'b@ejemplo.test', clave: CLAVE, rol: 'DUENO',
       })
@@ -296,6 +307,7 @@ describe('desactivar', () => {
 describe('resetear la clave', () => {
   it('la nueva sirve, la vieja no, y las sesiones abiertas se caen', async () => {
     const { id } = await administrar.crearEmpleado({
+      limiteDeUsuarios: null,
       tenantId, origen: ORIGEN,
       nombre: 'Olvidadizo', email: 'olvido@ejemplo.test', clave: CLAVE, rol: 'EMPLEADO',
     })

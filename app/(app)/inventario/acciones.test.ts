@@ -113,16 +113,19 @@ beforeAll(async () => {
 
   const origen = await origenDelRequest(subdominio)
   const empleado = await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId, origen, nombre: 'Un empleado',
     email: MAIL_EMPLEADO, clave: CLAVE, rol: 'EMPLEADO',
   })
   empleadoId = empleado.id
   await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId, origen, nombre: 'La dueña',
     email: MAIL_DUENO, clave: CLAVE, rol: 'DUENO',
   })
 
   const empleadoAltaSinCostos = await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId, origen, nombre: 'Empleado con alta, sin costos',
     email: MAIL_EMPLEADO_ALTA_SIN_COSTOS, clave: CLAVE, rol: 'EMPLEADO',
   })
@@ -131,12 +134,14 @@ beforeAll(async () => {
   })
 
   const empleadoConCostos = await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId, origen, nombre: 'Empleado con costos',
     email: MAIL_EMPLEADO_CON_COSTOS, clave: CLAVE, rol: 'EMPLEADO',
   })
   await otorgar({ tenantId: estado.tenantId, usuarioId: empleadoConCostos.id, permiso: 'COSTOS' })
 
   const empleadoEditarSinCategorias = await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId, origen, nombre: 'Empleado con editar, sin categorías',
     email: MAIL_EMPLEADO_EDITAR_SIN_CATEGORIAS, clave: CLAVE, rol: 'EMPLEADO',
   })
