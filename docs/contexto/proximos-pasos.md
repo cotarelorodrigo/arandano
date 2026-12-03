@@ -4359,10 +4359,11 @@ Y del producto:
   *Verificación contra Mercado Pago* del runbook): la firma valida en los dos
   tipos; **el primer cobro sale ~1 minuto después de autorizar** (el spec
   infería ~1 hora); el cobro se acredita como pide el spec (`ACTIVO`,
-  `acceso_hasta` = próximo débito); y **cambiar el monto no pidió nada por
-  API** — la suscripción siguió `authorized` con el monto nuevo. Falta que el
-  dueño confirme en el panel de la compradora que no le pide reautorizar, y el
-  caso del mail distinto del `payer_email`.
+  `acceso_hasta` = próximo débito); y **cambiar el monto no pide
+  reautorizar** — la suscripción siguió `authorized` con el monto nuevo, y en
+  el panel de la compradora cambió solo (confirmado por el dueño), así que la
+  decisión 3 queda en pie. Sin probar: el caso del mail distinto del
+  `payer_email`.
 
   **Lo que la verificación encontró: un cobro que no se acreditaba.** El
   webhook del primer cobro llegó **antes de que el cobro existiera en la API de
@@ -4386,11 +4387,9 @@ Y del producto:
   no cubre el caso de que el webhook directamente no llegue).
 
   **Pendiente.**
-  1. **Antes de encender el cobro en producción**: que el dueño confirme en el
-     panel de la compradora de prueba que el cambio de monto no pide
-     reautorizar (**condición de parada**: si la pide, la decisión 3 —las subas
-     alcanzan a los ya suscriptos— deja de ser automática y se vuelve al
-     dueño), y el deploy de la reconciliación.
+  1. **Encender el cobro en producción**: deployar la reconciliación (las
+     credenciales de la cuenta del dueño ya están en el `.env` de prod) y
+     armar el timer diario con su dead man's switch.
   2. **Dropear `resolver_tenant(text)`** (contract) en un deploy posterior: el
      ciclo la reemplazó por `resolver_tenant_acceso`, que devuelve también
      `acceso_hasta` y `plan_id`, y la vieja queda mientras el rollback a la

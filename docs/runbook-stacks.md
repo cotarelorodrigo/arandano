@@ -1070,7 +1070,7 @@ demás se deriva de esa fecha.
 
 ### Verificación contra Mercado Pago
 
-**Estado: hecha el 2026-12-03, salvo los pasos 8 (lado de la compradora) y 9.**
+**Estado: hecha el 2026-12-03, salvo el paso 9 (pagar con otro mail).**
 Lo que se midió contra cuentas de prueba reales:
 
 - **El primer cobro sale ~1 minuto después de autorizar**, no ~1 hora como
@@ -1087,10 +1087,11 @@ Lo que se midió contra cuentas de prueba reales:
   *Cuando un cobro no entra*). Reenviando esa notificación firmada, el cobro
   se acreditó: local `ACTIVO`, `acceso_hasta` = `next_payment_date` (un mes
   después del débito), plan el de la suscripción viva.
-- **Cambiar de plan (`PUT /preapproval/{id}` con el monto nuevo) no pidió nada
-  por API**: la suscripción siguió `authorized` con el monto nuevo y el mismo
-  próximo débito. Falta confirmar en el panel de la compradora que no le pide
-  reautorizar (paso 8).
+- **Cambiar de plan (`PUT /preapproval/{id}` con el monto nuevo) no pide
+  reautorizar**: la suscripción siguió `authorized` con el monto nuevo y el
+  mismo próximo débito, y en el panel de la compradora el monto cambió solo,
+  sin pedirle nada (confirmado por el dueño). La decisión 3 del spec —las
+  subas alcanzan a los ya suscriptos— queda en pie tal cual.
 - **La búsqueda de cobros (`GET /authorized_payments/search`) acepta como
   máximo `limit=12`**: con 20 o 50 responde 400 "Invalid value for limit". Lo
   encontró la primera corrida real de la reconciliación, que fallaba en cada
