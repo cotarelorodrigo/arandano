@@ -4445,7 +4445,7 @@ Y del producto:
     más siguen entrando y sólo no se puede crear ni reactivar uno; con bot o
     ARCA apagados no se crea nada nuevo pero lo emitido se sigue consultando, y
     los mensajes entrantes se siguen guardando. Sacar algo (desconectar, quitar
-    un número de prueba) nunca se bloquea.
+    un número de prueba, apagar el bot) nunca se bloquea.
   - **El dueño cuenta como usuario; los desactivados no.** *(dueño)* El alta
     verifica el límite con el local bloqueado y borra el usuario recién creado
     si dos altas se pisaron.
@@ -4472,13 +4472,26 @@ Y del producto:
     lugar.
   - **Escalar a una pantalla de administración**: los comandos alcanzan.
 
-  **Pendientes menores** *(a ajustar tras la revisión final)*. El
-  `layout (app)` cae entero si la consulta de funciones falla para un local no
-  exento (antes los avisos se tragaban el error). Detectar cantidad o
-  interruptor por `{n}` en el rótulo es una convención documentada, no un
-  campo. "Todo lo del X" en la página sin filas propias ante un downgrade.
-  Los tests de `planes:funcion` commitean en la base compartida: usar un
-  `--desde` lejano. Congelar el objeto de exentos.
+  **Cierre de la revisión final.** El gate ahora ejercita el camino no
+  exento: el canario de stage y prod es exento y `funcionesDelLocal` volvía sin
+  consultar, así que el healthcheck suma el check `planes`, que pregunta por el
+  canario como si estuviera en trial (con el rol de la app, RLS incluido) y
+  exige `ventas_stock_caja` y 15 usuarios; si falla, rollback. Si se cambia el
+  límite de usuarios de Profesional, la constante del check va en el mismo
+  deploy. Un dueño sin `reportes` entra a `/vender` y no a un tablero con
+  candado (`destinoAlEntrar` recibe `tiene('reportes')`). Apagar el bot no
+  exige el plan, como sacar cualquier otra cosa. `planes:funcion` no apaga
+  `ventas_stock_caja` ni `catalogo_publico`, que no bloquean nada en la app.
+  "Todo lo del <anterior>" sale sólo si el plan tiene todos los interruptores
+  del anterior; si no, la tarjeta lista los suyos.
+
+  **Pendientes menores.** `parsearValor` no topa una cantidad en el máximo de
+  `int4`: un número enorme lo rechaza la base, no el comando. El chequeo previo
+  del alta de usuario y el INSERT no van en una misma transacción: la red es el
+  trigger. El test que dibuja "10 de 5" recibe `planConMas` por prop en vez de
+  resolverlo. Que una función sea cantidad o interruptor se detecta por `{n}`
+  en el rótulo, una convención documentada y no un campo. Queda abierto qué
+  otras pantallas cuentan como "reportes" además del tablero.
 
 ### Bloqueantes antes del primer tenant real
 
