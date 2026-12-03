@@ -219,8 +219,9 @@ describe('el gate del rollout alcanza a todas las acciones', () => {
  * controles, pero una action es un endpoint— y devuelve el cartel con el plan
  * que lo incluye, en la misma forma que cualquier otro error de la pantalla.
  *
- * `desconectarNumero` y `quitarNumeroDePruebaDelLocal` quedan afuera a
- * propósito: sacar algo nunca se bloquea (Ruling 10). Un local que bajó de
+ * `desconectarNumero`, `quitarNumeroDePruebaDelLocal` y `cambiarModoDelBot`
+ * a APAGADO quedan afuera a propósito: sacar algo nunca se bloquea (Rulings
+ * 10 y 16). Un local que bajó de
  * plan tiene que poder soltar su número y vaciar su lista de prueba.
  */
 describe('sin bot en el plan', () => {
@@ -233,6 +234,7 @@ describe('sin bot en el plan', () => {
     ['confirmarNumeroDelLocal', () => acciones.confirmarNumeroDelLocal('pn_1'), confirmarNumero],
     ['guardarInformacionDelLocal', () => acciones.guardarInformacionDelLocal({ aQueSeDedica: 'x', instrucciones: 'y' }), guardarInformacion],
     ['cambiarModoDelBot', () => acciones.cambiarModoDelBot('TODOS'), cambiarModo],
+    ['cambiarModoDelBot a PRUEBA', () => acciones.cambiarModoDelBot('PRUEBA'), cambiarModo],
     ['agregarNumeroDePruebaDelLocal', () => acciones.agregarNumeroDePruebaDelLocal('1155550000'), agregarNumeroDePrueba],
   ] as const)('%s rechaza sin tocar nada', async (_nombre, llamar, efecto) => {
     const r = await llamar()
@@ -249,6 +251,14 @@ describe('sin bot en el plan', () => {
     const r = await acciones.quitarNumeroDePruebaDelLocal('np_1')
     expect(r.error).toBeNull()
     expect(quitarNumeroDePrueba).toHaveBeenCalledWith('tenant-1', 'np_1')
+  })
+
+  // Apagar el bot es sacar, no agregar (Ruling 16): un local que bajó de plan
+  // con el bot en TODOS tiene que poder pararlo, igual que soltar el número.
+  it('cambiarModoDelBot a APAGADO sigue andando: apagar nunca se bloquea', async () => {
+    const r = await acciones.cambiarModoDelBot('APAGADO')
+    expect(r).toEqual({ error: null, aviso: 'El bot dejó de contestar.', enlace: null })
+    expect(cambiarModo).toHaveBeenCalledWith('tenant-1', 'APAGADO')
   })
 
   it('desconectarNumero sigue andando: sacar algo nunca se bloquea', async () => {

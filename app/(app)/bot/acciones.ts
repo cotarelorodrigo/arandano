@@ -196,7 +196,10 @@ export async function cambiarModoDelBot(modo: string): Promise<EstadoBot> {
   try {
     const sesion = await exigirPermiso('BOT')
     exigirBotHabilitado(sesion.subdominio)
-    await exigirBotEnElPlan(sesion)
+    // Apagar es sacar, y sacar nunca se bloquea (Rulings 10 y 16): un local que
+    // bajó de plan con el bot contestando tiene que poder pararlo. Prenderlo,
+    // en prueba o para todos, sí exige el plan.
+    if (modo !== 'APAGADO') await exigirBotEnElPlan(sesion)
     await cambiarModo(sesion.tenant.id, modo)
     revalidatePath('/bot')
     return { error: null, aviso: AVISO_DEL_MODO[modo] ?? null, enlace: null }
