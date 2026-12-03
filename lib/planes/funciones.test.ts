@@ -115,6 +115,15 @@ describe('funcionesDelLocal', () => {
     expect(query).not.toHaveBeenCalled()
   })
 
+  // El objeto del exento es uno solo, compartido por todos los requests de
+  // todos los exentos: un `recortes.push` de cualquier llamador se lo
+  // mostraría a MundoPCell, Waffles Pro y el canario a la vez.
+  it('exento: el objeto compartido no se puede modificar', async () => {
+    const f = await mod.funcionesDelLocal({ id: '00000000-0000-0000-0000-000000000000', accesoHasta: null, planId: null }, HOY)
+    expect(Object.isFrozen(f)).toBe(true)
+    expect(Object.isFrozen(f.recortes)).toBe(true)
+  })
+
   it('lee los valores vigentes del plan del local', async () => {
     const t = await crearTenant(owner, 'funciones-lee-basico')
     const f = await mod.funcionesDelLocal(local(t, planes.BASICO), HOY)

@@ -72,4 +72,22 @@ describe('incluyeDePlanes', () => {
     expect(incluye.PROFESIONAL?.[0]).toBe('Usuarios ilimitados')
     expect((await p.incluyeDePlanes(HOY)).PROFESIONAL?.[0]).toBe('15 usuarios')
   })
+
+  // "Todo lo del Negocio" sólo es verdad si Profesional tiene todo lo que da
+  // Negocio. Con reportes apagado en Profesional dejaría de serlo: la tarjeta
+  // pasa a listar sus interruptores uno por uno, sin la línea acumulativa.
+  it('si el plan no tiene todo lo del anterior, no dice "Todo lo del": lista lo suyo', async () => {
+    const desde = new Date(ANUNCIO.getTime() + 90 * DIA)
+    await cargar('PROFESIONAL', 'reportes', 0, desde)
+    const incluye = await p.incluyeDePlanes(desde)
+    expect(incluye.PROFESIONAL?.slice(1)).toEqual([
+      'Ventas, stock y caja',
+      'Catálogo público',
+      'Bot de WhatsApp',
+      'Facturación ARCA',
+    ])
+    // Negocio sí tiene todo lo del Básico: sigue acumulando. (Su cantidad la
+    // cambió el caso del recorte de arriba, que también rige en esta fecha.)
+    expect(incluye.NEGOCIO?.slice(1)).toEqual(['Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'])
+  })
 })

@@ -12,7 +12,7 @@ const SIN_TENANT_ID: Record<string, string> = {
   precios_de_plan: 'catálogo global de planes de Arándano; la app sólo lee, escribe el owner con `npm run planes:precio`',
   funciones: 'catálogo global de funciones que un plan puede dar; la app sólo lee, escribe el owner con la migración y `npm run planes:funcion`',
   funciones_de_plan: 'catálogo global: el valor de cada función en cada plan; la app sólo lee, escribe el owner con `npm run planes:funcion`',
-  leads:'un interesado de la landing no es cliente de ningún tenant todavía; la protege el privilegio (REVOKE SELECT en setup-db-roles.sh), no RLS',
+  leads: 'un interesado de la landing no es cliente de ningún tenant todavía; la protege el privilegio (REVOKE SELECT en setup-db-roles.sh), no RLS',
 }
 
 let cliente: Client

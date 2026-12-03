@@ -9,8 +9,10 @@ import type { ClavePlan } from '@/generated/prisma/enums'
  *
  * LA ESCALERA ES ACUMULATIVA. Cada plan lista, en este orden:
  *   1. sus cantidades ("5 usuarios");
- *   2. "Todo lo del <plan anterior>", desde el segundo plan activo por `orden`;
- *   3. los interruptores que el plan anterior no tenía.
+ *   2. "Todo lo del <plan anterior>", desde el segundo plan activo por `orden`,
+ *      siempre que tenga todos los interruptores que el anterior tiene;
+ *   3. los interruptores que el plan anterior no tenía (o todos los suyos, si
+ *      el 2 no se cumple: la escalera se cortó y no se puede apoyar en ella).
  * Cada grupo va por `funciones.orden`. Repetir en un plan lo que el de abajo ya
  * da es el lugar donde las listas se desincronizan al mover algo de escalón.
  *
@@ -71,10 +73,17 @@ export async function incluyeDePlanes(ahora: Date): Promise<Partial<Record<Clave
       const valor = valores.get(f.clave) ?? null
       if (valor !== 0) lineas.push(rotuloDeCantidad(f.rotulo, valor))
     }
-    if (anterior) lineas.push(`Todo lo del ${anterior.nombre}`)
+    // "Todo lo del <anterior>" sólo si es verdad: que este plan tenga prendido
+    // cada interruptor que el anterior tiene. Si no (un recorte que dejó a
+    // Profesional sin algo que Negocio da), la línea mentiría, así que se
+    // listan todos los interruptores propios, sin apoyarse en el anterior.
+    const prendidos = (v: Valores) =>
+      funciones.filter((f) => f.tipo === 'INTERRUPTOR' && v.get(f.clave) === 1).map((f) => f.clave)
+    const acumula = anterior !== null && prendidos(anterior.valores).every((clave) => valores.get(clave) === 1)
+    if (anterior && acumula) lineas.push(`Todo lo del ${anterior.nombre}`)
     for (const f of funciones) {
       if (f.tipo !== 'INTERRUPTOR' || valores.get(f.clave) !== 1) continue
-      if (anterior?.valores.get(f.clave) === 1) continue
+      if (acumula && anterior?.valores.get(f.clave) === 1) continue
       lineas.push(f.rotulo)
     }
     resultado[plan.clave] = lineas

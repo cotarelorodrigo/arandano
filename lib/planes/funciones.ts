@@ -64,13 +64,15 @@ export function resolver(entrada: {
 
 /** El exento no consulta nada: es MundoPCell, Waffles Pro o el canario de
  *  stage, y no tiene por qué pagar una query por request para saber que
- *  tiene todo. */
-const TODO: FuncionesDelLocal = {
+ *  tiene todo. Congelado, con su lista de recortes: es UN objeto compartido
+ *  por todos los requests de todos los exentos, y un llamador que lo tocara
+ *  se lo cambiaría a todos. */
+const TODO: FuncionesDelLocal = Object.freeze({
   ...resolver({ exento: true, valoresDelPlan: new Map(), excepciones: new Map() }),
   disponibleEn: () => null,
   planConMasDe: () => null,
-  recortes: [],
-}
+  recortes: Object.freeze([]) as unknown as FuncionesDelLocal['recortes'],
+})
 
 type ValorDePlan = { nombre: string; orden: number; valor: number | null }
 
