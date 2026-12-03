@@ -10,6 +10,8 @@ export type CodigoErrorDeBot =
   | 'NUMERO_LARGO'
   | 'NUMERO_REPETIDO'
   | 'TOPE_NUMEROS'
+  // El bot no está en el plan del local (funciones por plan, Task 5).
+  | 'FUERA_DEL_PLAN'
 
 /** Con código y no sólo con mensaje, por lo mismo que `ErrorDePlan`: la
  *  pantalla tiene que poder distinguir "ese número no es de este local" de

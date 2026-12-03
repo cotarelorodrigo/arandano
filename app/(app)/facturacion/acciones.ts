@@ -8,6 +8,7 @@ import { avisarDelegacion, guardarConfiguracionFiscal } from '@/lib/facturacion/
 import { ErrorFiscal } from '@/lib/facturacion/errores'
 import type { PuertoArca } from '@/lib/facturacion/puerto'
 import { verificarDelegacion } from '@/lib/facturacion/verificar'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 
 export type EstadoFiscalDePantalla = { error: string | null; aviso: string | null }
 
@@ -23,13 +24,20 @@ const CONDICIONES: readonly CondicionFiscal[] = [
 ]
 
 /**
- * Las dos puertas de toda action de esta pantalla, en este orden.
+ * Las tres puertas de toda action de esta pantalla, en este orden.
  *
  * 1. **El dueño.** Que la pantalla no se muestre no es una defensa: una action
  *    se invoca sin pasar por ella. Los datos fiscales son una declaración
  *    legal y no se delegan (spec 2026-11-29, decisión 16).
  * 2. **La facturación encendida.** Sin la identidad de Arándano frente a ARCA
  *    no hay nada que configurar ni contra qué verificar.
+ * 3. **ARCA en el plan del local** (funciones por plan, Task 5). Sin `arca`,
+ *    la configuración se ve pero no se inicia ni se cambia (spec
+ *    2026-12-03-funciones-por-plan-design.md, decisión 11): la pantalla la
+ *    muestra en sólo lectura, y esto es lo que lo hace valer, porque una
+ *    action se invoca sin pasar por la pantalla. Va después del entorno:
+ *    con la facturación apagada en Arándano, ningún plan la prende, y el
+ *    mensaje que corresponde es ése.
  *
  * El tenant sale SIEMPRE de la sesión. Ningún dato del formulario decide por
  * qué local se guarda ni por qué CUIT se le pregunta a ARCA.
@@ -45,6 +53,16 @@ async function comoDuenio(
         'FACTURACION_APAGADA',
         'La facturación electrónica todavía no está disponible en Arándano.',
       )
+    }
+    const funciones = await funcionesDelRequest(sesion.tenant)
+    if (!funciones.tiene('arca')) {
+      const plan = funciones.disponibleEn('arca')
+      return {
+        error: plan
+          ? `Facturar con ARCA está disponible en el plan ${plan}.`
+          : 'Facturar con ARCA no está incluido en tu plan.',
+        aviso: null,
+      }
     }
     return await fn(sesion.tenant.id, arca)
   } catch (e) {

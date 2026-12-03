@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { BadgeDollarSign, LogOut } from 'lucide-react'
 import type { RolUsuario } from '@/lib/auth/sesion'
 import type { Permiso } from '@/lib/permisos/catalogo'
+import type { Interruptor } from '@/lib/planes/funciones'
 import {
   Sidebar,
   SidebarContent,
@@ -39,6 +40,7 @@ export function SidebarArandano({
   rol,
   permisos,
   facturacion = false,
+  bloqueadas = [],
   alSalir,
 }: {
   nombreLocal: string
@@ -50,6 +52,9 @@ export function SidebarArandano({
   /** Si la facturación electrónica está encendida; decide si se dibuja su
    *  pestaña. La resuelve el layout, igual que los permisos. */
   facturacion?: boolean
+  /** Las funciones que el plan no tiene: sus pestañas van con candado. Las
+   *  resuelve el layout, igual que los permisos. */
+  bloqueadas?: readonly Interruptor[]
   alSalir: () => Promise<void>
 }) {
   return (
@@ -89,7 +94,7 @@ export function SidebarArandano({
               lector de pantalla perdía la navegación entera, porque un <ul>
               suelto no se anuncia como landmark. */}
           <nav aria-label="Navegación">
-            <Navegacion rol={rol} permisos={permisos} facturacion={facturacion} />
+            <Navegacion rol={rol} permisos={permisos} facturacion={facturacion} bloqueadas={bloqueadas} />
           </nav>
         </SidebarGroup>
       </SidebarContent>

@@ -37,4 +37,12 @@ describe('el cableado de /facturacion', () => {
   it('no se cachea: el estado cambia cuando Arándano acepta la delegación', () => {
     expect(fuente).toContain("export const dynamic = 'force-dynamic'")
   })
+
+  // Funciones por plan (Task 5): la página le pregunta al plan y se lo pasa al
+  // cuerpo, que dibuja el bloqueo y la configuración en sólo lectura.
+  it('le pasa al cuerpo si ARCA está en el plan y qué plan lo tiene', () => {
+    expect(fuente).toContain('funcionesDelRequest(sesion.tenant)')
+    expect(fuente).toMatch(/arcaEnElPlan=\{funciones\.tiene\('arca'\)\}/)
+    expect(fuente).toMatch(/planConArca=\{funciones\.disponibleEn\('arca'\)\}/)
+  })
 })

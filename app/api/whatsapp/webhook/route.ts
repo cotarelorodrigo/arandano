@@ -13,6 +13,7 @@ import { coincideConAlguno } from '@/lib/bot/numeros-de-prueba'
 import { modeloConfigurado } from '@/lib/bot/agente'
 import { botHabilitadoEn } from '@/lib/bot/habilitado'
 import { procesarMensaje } from '@/lib/bot/procesar'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import type { ModoBot, MotivoSinRespuesta } from '@/generated/prisma/client'
 
 /**
@@ -105,12 +106,21 @@ export async function POST(request: Request): Promise<Response> {
   const entrantes = mensajesDelWebhook(cuerpo)
   if (entrantes.length === 0) return new Response('ok', { status: 200 })
 
-  // La lista se lee UNA vez por webhook, y sólo si el bot no está apagado: en
+  // El bot en el plan del local (funciones por plan, Task 5). NO es un 404
+  // como el gate del rollout: el número está conectado y es de este local, y
+  // lo que le escribieron se guarda igual —si vuelve a tener el bot, no perdió
+  // nada (spec 2026-12-03, decisión 10)—. Sólo no se contesta: el corte va en
+  // `evaluarCorte`, entre guardar y agendar la respuesta, así que ni el modelo
+  // ni Kapso se enteran. Después de la firma, como toda lectura del local; un
+  // local exento no paga ni esta consulta.
+  const botEnElPlan = (await funcionesDelRequest(resolucion.tenant)).tiene('bot')
+
+  // La lista se lee UNA vez por webhook, y sólo si el bot puede contestar: en
   // PRUEBA decide quién recibe respuesta, en TODOS decide quién no tiene el
   // tope por hora. Va después de la firma y del cruce de phone_number_id, como
   // toda lectura del local: un request sin firmar no gasta ni esta consulta.
   const numerosDePrueba =
-    bot.modo === 'APAGADO'
+    bot.modo === 'APAGADO' || !botEnElPlan
       ? []
       : (
           await prismaParaTenant(tenantId).numeroDePruebaBot.findMany({ select: { digitos: true } })
@@ -123,6 +133,7 @@ export async function POST(request: Request): Promise<Response> {
       phoneNumberId: bot.phoneNumberId,
       numeroVisible: bot.numeroVisible,
       modo: bot.modo,
+      botEnElPlan,
       numerosDePrueba,
       aQueSeDedica: bot.aQueSeDedica,
       instrucciones: bot.instrucciones,
@@ -139,6 +150,7 @@ type Local = {
   phoneNumberId: string
   numeroVisible: string | null
   modo: ModoBot
+  botEnElPlan: boolean
   numerosDePrueba: string[]
   aQueSeDedica: string
   instrucciones: string
@@ -208,12 +220,18 @@ async function atender(entrante: MensajeEntrante, local: Local): Promise<void> {
  * ningún modo —ese tope defiende del ping-pong entre automatizaciones, y quien
  * prueba es una persona que llega a doce preguntas en diez minutos—, pero sí el
  * mensual, porque cada respuesta de prueba se paga igual.
+ *
+ * **Sin el bot en el plan** (funciones por plan, Task 5) el motivo es
+ * `BOT_APAGADO`, el mismo que el switch: para el dueño es lo que pasó —el bot
+ * estuvo apagado, por el plan en vez de por él—, y la fila queda igual de
+ * honesta sin sumar un valor al enum (que sería una migración para decir lo
+ * mismo). Va primero: con el bot fuera del plan no importa el modo guardado.
  */
 async function evaluarCorte(
   entrante: MensajeEntrante,
   local: Local,
 ): Promise<MotivoSinRespuesta | null> {
-  if (local.modo === 'APAGADO') return 'BOT_APAGADO'
+  if (!local.botEnElPlan || local.modo === 'APAGADO') return 'BOT_APAGADO'
   const esDePrueba = coincideConAlguno(entrante.waId, local.numerosDePrueba)
   if (local.modo === 'PRUEBA' && !esDePrueba) return 'MODO_PRUEBA'
   if (entrante.texto === '') return 'SIN_TEXTO'

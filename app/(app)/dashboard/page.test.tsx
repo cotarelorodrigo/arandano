@@ -1,12 +1,26 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
+import Dashboard, {
   Tile, ChipDeDelta, SegmentadoDeRango, monedaEfectiva, pieDelCostoDelStock, tileDelCostoDelStock,
 } from './page'
 import { Prisma } from '@/generated/prisma/client'
 import { formatearPrecio, formatearDolares } from '@/lib/formato/mostrar'
 import { SelectorDeMonedaElegida } from '@/components/selector-de-moneda-elegida'
+
+// Sólo para el bloque de funciones por plan, al final: el resto del archivo
+// prueba piezas puras de la página y no pasa por ninguno de estos tres.
+const exigirDuenio = vi.fn()
+vi.mock('@/lib/auth/sesion', () => ({ exigirDuenio: () => exigirDuenio() }))
+const funcionesDelRequest = vi.fn()
+vi.mock('@/lib/planes/del-request', () => ({
+  funcionesDelRequest: (...a: unknown[]) => funcionesDelRequest(...a),
+}))
+const prismaParaTenant = vi.fn()
+vi.mock('@/lib/tenant/prisma', async (original) => ({
+  ...(await original<typeof import('@/lib/tenant/prisma')>()),
+  prismaParaTenant: (...a: unknown[]) => prismaParaTenant(...a),
+}))
 
 // La decisión de invertir el tile —qué magnitud es "el número grande" cuando
 // el período sólo cobró dólares— es la regla real, y vive en `soloEnDolares`
@@ -337,5 +351,49 @@ describe('/dashboard es sólo del dueño', () => {
   // arriba en verde y dejaría entrar a cualquier sesión.
   it('y no queda ningún exigirSesion en la pantalla', () => {
     expect(FUENTE).not.toContain('exigirSesion')
+  })
+})
+
+/**
+ * Funciones por plan (Task 5): sin `reportes`, la pantalla dibuja el bloqueo
+ * en lugar de los paneles, y no consulta nada de lo que los paneles muestran.
+ * Las dos direcciones: sin la segunda, una página que se bloqueara siempre
+ * pasaría la primera en verde.
+ */
+describe('/dashboard según el plan', () => {
+  const SESION = { tenant: { id: 'tenant-1', nombre: 'Celulares Flor' }, usuario: { rol: 'DUENO' } }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    exigirDuenio.mockResolvedValue(SESION)
+  })
+
+  async function render() {
+    const { SidebarProvider } = await import('@/components/ui/sidebar')
+    const elemento = await Dashboard({ searchParams: Promise.resolve({}) })
+    return renderToStaticMarkup(<SidebarProvider>{elemento}</SidebarProvider>)
+  }
+
+  it('sin reportes: el bloqueo con el plan que los tiene, y ninguna consulta de los paneles', async () => {
+    funcionesDelRequest.mockResolvedValue({
+      tiene: (f: string) => f !== 'reportes',
+      disponibleEn: (f: string) => (f === 'reportes' ? 'Negocio' : null),
+    })
+    const html = await render()
+    expect(html).toContain('data-bloqueo-de-plan')
+    expect(html).toContain('El tablero de reportes está disponible en el plan Negocio.')
+    // La pantalla es sólo del dueño, así que el link va siempre.
+    expect(html).toContain('href="/suscripcion"')
+    expect(html).not.toContain('Exportar')
+    expect(prismaParaTenant, 'se consultaron los paneles sin reportes en el plan').not.toHaveBeenCalled()
+    expect(funcionesDelRequest).toHaveBeenCalledWith(SESION.tenant)
+  })
+
+  it('con reportes: sigue a las consultas de los paneles', async () => {
+    funcionesDelRequest.mockResolvedValue({ tiene: () => true, disponibleEn: () => null })
+    prismaParaTenant.mockImplementation(() => {
+      throw new Error('SIGUIO_A_LOS_PANELES')
+    })
+    await expect(render()).rejects.toThrow('SIGUIO_A_LOS_PANELES')
   })
 })

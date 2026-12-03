@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Navegacion, PESTANAS } from '@/components/navegacion'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { CLAVES_DE_PERMISO, type Permiso } from '@/lib/permisos/catalogo'
+import type { Interruptor } from '@/lib/planes/funciones'
 
 // usePathname sólo existe adentro del router de Next. Acá interesa qué
 // renderiza la navegación para una ruta dada, no cómo Next la averigua.
@@ -20,6 +21,7 @@ async function render(
   ruta: string,
   permisos: readonly Permiso[] = CLAVES_DE_PERMISO,
   facturacion = false,
+  bloqueadas: readonly Interruptor[] = [],
 ) {
   usePathname.mockReturnValue(ruta)
   const { Navegacion } = await import('@/components/navegacion')
@@ -41,9 +43,14 @@ async function render(
   const { SidebarProvider } = await import('@/components/ui/sidebar')
   return renderToStaticMarkup(
     <SidebarProvider>
-      <Navegacion rol={rol} permisos={permisos} facturacion={facturacion} />
+      <Navegacion rol={rol} permisos={permisos} facturacion={facturacion} bloqueadas={bloqueadas} />
     </SidebarProvider>,
   )
+}
+
+/** El `<a>` de una pestaña, con todo lo que tiene adentro hasta su cierre. */
+function pestana(html: string, href: string): string {
+  return html.match(new RegExp(`<a[^>]*href="${href}"[^>]*>.*?</a>`))?.[0] ?? ''
 }
 
 // Import dinámico y no de arriba: el archivo usa vi.resetModules() en cada
@@ -279,5 +286,58 @@ describe('Navegacion', () => {
     )
     const svgs = html.match(/<svg[^>]*aria-hidden="true"[^>]*>/g) ?? []
     expect(svgs).toHaveLength(PESTANAS.length)
+  })
+})
+
+/**
+ * Funciones por plan (Task 5): una pestaña cuya función no está en el plan del
+ * local se dibuja con candado y SIGUE llevando a su página, que es la que
+ * muestra el bloqueo. Lo bloqueado se ve, no se esconde: esconderla le
+ * sacaría al dueño la única pista de que existe y de en qué plan está.
+ *
+ * Las dos direcciones en cada pestaña: sin el caso sin candado, un candado
+ * dibujado siempre pasaría el con candado en verde.
+ */
+describe('Navegacion: las pestañas según el plan', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    usePathname.mockReset()
+  })
+
+  it.each([
+    ['/bot', 'bot'],
+    ['/dashboard', 'reportes'],
+    ['/facturacion', 'arca'],
+  ] as const)('%s sin %s: se ve, con candado, y sigue llevando a su página', async (href, funcion) => {
+    const html = await render('DUENO', '/vender', CLAVES_DE_PERMISO, true, [funcion])
+    const a = pestana(html, href)
+    expect(a, `no se dibujó la pestaña ${href}`).not.toBe('')
+    expect(a).toContain('data-bloqueada="true"')
+    expect(a).toContain('No incluido en tu plan')
+  })
+
+  it.each(['/bot', '/dashboard', '/facturacion'])('%s con la función: sin candado', async (href) => {
+    const html = await render('DUENO', '/vender', CLAVES_DE_PERMISO, true, [])
+    const a = pestana(html, href)
+    expect(a).not.toBe('')
+    expect(a).not.toContain('data-bloqueada')
+    expect(a).not.toContain('No incluido en tu plan')
+  })
+
+  // El candado es de UNA función, no de todas: sin bot, el dashboard y la
+  // facturación siguen abiertos.
+  it('el candado de una función no alcanza a las otras', async () => {
+    const html = await render('DUENO', '/vender', CLAVES_DE_PERMISO, true, ['bot'])
+    expect(pestana(html, '/dashboard')).not.toContain('data-bloqueada')
+    expect(pestana(html, '/facturacion')).not.toContain('data-bloqueada')
+    expect(pestana(html, '/vender')).not.toContain('data-bloqueada')
+  })
+
+  // El plan se SUMA a las otras puertas, no las reemplaza: un ítem que el rol,
+  // el permiso o el entorno esconden sigue escondido, con o sin plan.
+  it('el plan no destapa lo que el rol, el permiso o el entorno esconden', async () => {
+    expect(await render('DUENO', '/vender', CLAVES_DE_PERMISO, false, ['arca'])).not.toContain('href="/facturacion"')
+    expect(await render('EMPLEADO', '/vender', [], true, ['bot', 'reportes'])).not.toContain('href="/bot"')
+    expect(await render('EMPLEADO', '/vender', [], true, ['bot', 'reportes'])).not.toContain('href="/dashboard"')
   })
 })

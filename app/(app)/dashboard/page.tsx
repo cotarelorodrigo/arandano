@@ -28,6 +28,8 @@ import {
 } from './paneles'
 import { SelectorDeMonedaElegida } from '@/components/selector-de-moneda-elegida'
 import { BotonDeExportar } from './exportar'
+import { BloqueoDePlan } from '@/components/bloqueo-de-plan'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import estilos from './tipografia.module.css'
 
 export const dynamic = 'force-dynamic'
@@ -363,6 +365,24 @@ export default async function Dashboard({
   searchParams: Promise<{ rango?: string; moneda?: string }>
 }) {
   const sesion = await exigirDuenio()
+
+  // Sin `reportes` en el plan (funciones por plan, Task 5), el bloqueo en
+  // lugar de los paneles — y ANTES de las consultas: no tiene sentido pagar
+  // siete queries para no mostrarlas. La pestaña sigue en el menú con candado
+  // y trae hasta acá, que es donde el dueño se entera de en qué plan está.
+  // `esDuenio` fijo: `exigirDuenio()` ya cortó a cualquier otro rol.
+  const funciones = await funcionesDelRequest(sesion.tenant)
+  if (!funciones.tiene('reportes')) {
+    return (
+      <>
+        <Encabezado titulo="Dashboard" />
+        <div className="p-[14px] lg:p-6">
+          <BloqueoDePlan plan={funciones.disponibleEn('reportes')} que="El tablero de reportes" esDuenio />
+        </div>
+      </>
+    )
+  }
+
   const { rango: rangoParam, moneda: monedaParam } = await searchParams
   const rango = rangoValido(rangoParam)
   const moneda = monedaValida(monedaParam)

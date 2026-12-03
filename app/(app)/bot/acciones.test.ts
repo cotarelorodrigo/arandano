@@ -28,6 +28,16 @@ vi.mock('@/lib/bot/administrar', () => ({
   quitarNumeroDePrueba: (...a: unknown[]) => quitarNumeroDePrueba(...a),
 }))
 
+// Qué funciones tiene el local: por default, todo; los casos de funciones por
+// plan lo pisan.
+const tiene = vi.fn<(f: string) => boolean>()
+vi.mock('@/lib/planes/del-request', () => ({
+  funcionesDelRequest: async () => ({
+    tiene,
+    disponibleEn: (f: string) => (f === 'bot' ? 'Negocio' : null),
+  }),
+}))
+
 const SESION = {
   tenant: { id: 'tenant-1', nombre: 'Celulares Flor' },
   subdominio: 'flor',
@@ -42,6 +52,7 @@ beforeEach(() => {
   exigirDuenio.mockResolvedValue(SESION)
   exigirPermiso.mockResolvedValue(SESION)
   generarEnlace.mockResolvedValue('https://app.kapso.ai/whatsapp/setup/abc')
+  tiene.mockReturnValue(true)
 })
 
 /**
@@ -199,5 +210,58 @@ describe('el gate del rollout alcanza a todas las acciones', () => {
     await correr()
     expect(efecto).toHaveBeenCalled()
     expect(notFound).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * Funciones por plan (Task 5): sin `bot` en el plan, toda acción que cambia lo
+ * que el bot hace rechaza en el servidor —la pantalla ya no ofrece los
+ * controles, pero una action es un endpoint— y devuelve el cartel con el plan
+ * que lo incluye, en la misma forma que cualquier otro error de la pantalla.
+ *
+ * `desconectarNumero` queda afuera a propósito: sacar algo nunca se bloquea.
+ * Un local que bajó de plan tiene que poder soltar su número de WhatsApp.
+ */
+describe('sin bot en el plan', () => {
+  beforeEach(() => {
+    tiene.mockImplementation((f) => f !== 'bot')
+  })
+
+  it.each([
+    ['generarEnlaceDeConexion', () => acciones.generarEnlaceDeConexion(), generarEnlace],
+    ['confirmarNumeroDelLocal', () => acciones.confirmarNumeroDelLocal('pn_1'), confirmarNumero],
+    ['guardarInformacionDelLocal', () => acciones.guardarInformacionDelLocal({ aQueSeDedica: 'x', instrucciones: 'y' }), guardarInformacion],
+    ['cambiarModoDelBot', () => acciones.cambiarModoDelBot('TODOS'), cambiarModo],
+    ['agregarNumeroDePruebaDelLocal', () => acciones.agregarNumeroDePruebaDelLocal('1155550000'), agregarNumeroDePrueba],
+    ['quitarNumeroDePruebaDelLocal', () => acciones.quitarNumeroDePruebaDelLocal('np_1'), quitarNumeroDePrueba],
+  ] as const)('%s rechaza sin tocar nada', async (_nombre, llamar, efecto) => {
+    const r = await llamar()
+    expect(r).toEqual({
+      error: 'El bot de WhatsApp está disponible en el plan Negocio.',
+      aviso: null,
+      enlace: null,
+    })
+    expect(efecto, 'la acción hizo su efecto sin bot en el plan').not.toHaveBeenCalled()
+    expect(tiene).toHaveBeenCalledWith('bot')
+  })
+
+  it('desconectarNumero sigue andando: sacar algo nunca se bloquea', async () => {
+    const r = await acciones.desconectarNumero()
+    expect(r.error).toBeNull()
+    expect(desconectar).toHaveBeenCalledWith('tenant-1')
+  })
+
+  // El rollout manda primero: en un local fuera de BOT_HABILITADO_EN la
+  // pantalla no existe, y el plan no cambia eso por un cartel.
+  it('fuera del rollout sigue siendo notFound, no el cartel del plan', async () => {
+    process.env.BOT_HABILITADO_EN = 'otro'
+    await expect(acciones.cambiarModoDelBot('TODOS')).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(cambiarModo).not.toHaveBeenCalled()
+  })
+
+  it('con bot en el plan, la acción hace lo suyo', async () => {
+    tiene.mockReturnValue(true)
+    await acciones.cambiarModoDelBot('TODOS')
+    expect(cambiarModo).toHaveBeenCalled()
   })
 })

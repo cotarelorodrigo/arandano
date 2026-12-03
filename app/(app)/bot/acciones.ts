@@ -5,6 +5,8 @@ import { notFound } from 'next/navigation'
 import { exigirDuenio } from '@/lib/auth/sesion'
 import { exigirPermiso } from '@/lib/permisos/guarda'
 import { botHabilitadoEn } from '@/lib/bot/habilitado'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
+import type { Sesion } from '@/lib/auth/sesion'
 import { ErrorDeBot } from '@/lib/bot/errores'
 import { ErrorDeKapso } from '@/lib/bot/kapso'
 import {
@@ -77,10 +79,38 @@ function exigirBotHabilitado(subdominio: string): void {
   if (!botHabilitadoEn(subdominio)) notFound()
 }
 
+/**
+ * El bot en el plan del local (funciones por plan, Task 5), en toda acción que
+ * cambia lo que el bot hace o a quién le contesta. Sin `bot`, la pantalla ya
+ * no ofrece esos controles, pero una action es un endpoint.
+ *
+ * Tira un `ErrorDeBot` para que `traducir` lo devuelva como el cartel de
+ * cualquier otro error de la pantalla, con el plan que lo incluye.
+ *
+ * Va después del gate del rollout: en un local fuera de `BOT_HABILITADO_EN` la
+ * pantalla no existe, y un cartel de "disponible en Negocio" anunciaría algo
+ * que todavía no se ofrece ahí.
+ *
+ * `desconectarNumero` no lo llama, a propósito: sacar algo nunca se bloquea.
+ * Un local que bajó de plan tiene que poder soltar su número.
+ */
+async function exigirBotEnElPlan(sesion: Sesion): Promise<void> {
+  const funciones = await funcionesDelRequest(sesion.tenant)
+  if (funciones.tiene('bot')) return
+  const plan = funciones.disponibleEn('bot')
+  throw new ErrorDeBot(
+    'FUERA_DEL_PLAN',
+    plan
+      ? `El bot de WhatsApp está disponible en el plan ${plan}.`
+      : 'El bot de WhatsApp no está incluido en tu plan.',
+  )
+}
+
 export async function generarEnlaceDeConexion(): Promise<EstadoBot> {
   try {
     const sesion = await exigirDuenio()
     exigirBotHabilitado(sesion.subdominio)
+    await exigirBotEnElPlan(sesion)
     const url = await generarEnlace({
       tenantId: sesion.tenant.id,
       nombreLocal: sesion.tenant.nombre,
@@ -101,6 +131,7 @@ export async function confirmarNumeroDelLocal(phoneNumberId: string): Promise<Es
   try {
     const sesion = await exigirDuenio()
     exigirBotHabilitado(sesion.subdominio)
+    await exigirBotEnElPlan(sesion)
     await confirmarNumero({
       tenantId: sesion.tenant.id,
       subdominio: sesion.subdominio,
@@ -136,6 +167,7 @@ export async function guardarInformacionDelLocal(entrada: {
   try {
     const sesion = await exigirPermiso('BOT')
     exigirBotHabilitado(sesion.subdominio)
+    await exigirBotEnElPlan(sesion)
     await guardarInformacion(sesion.tenant.id, entrada)
     revalidatePath('/bot')
     return { error: null, aviso: 'Guardado.', enlace: null }
@@ -163,6 +195,7 @@ export async function cambiarModoDelBot(modo: string): Promise<EstadoBot> {
   try {
     const sesion = await exigirPermiso('BOT')
     exigirBotHabilitado(sesion.subdominio)
+    await exigirBotEnElPlan(sesion)
     await cambiarModo(sesion.tenant.id, modo)
     revalidatePath('/bot')
     return { error: null, aviso: AVISO_DEL_MODO[modo] ?? null, enlace: null }
@@ -177,6 +210,7 @@ export async function agregarNumeroDePruebaDelLocal(texto: string): Promise<Esta
   try {
     const sesion = await exigirPermiso('BOT')
     exigirBotHabilitado(sesion.subdominio)
+    await exigirBotEnElPlan(sesion)
     await agregarNumeroDePrueba(sesion.tenant.id, texto)
     revalidatePath('/bot')
     return { error: null, aviso: 'Número de prueba agregado.', enlace: null }
@@ -189,6 +223,7 @@ export async function quitarNumeroDePruebaDelLocal(id: string): Promise<EstadoBo
   try {
     const sesion = await exigirPermiso('BOT')
     exigirBotHabilitado(sesion.subdominio)
+    await exigirBotEnElPlan(sesion)
     await quitarNumeroDePrueba(sesion.tenant.id, id)
     revalidatePath('/bot')
     return { error: null, aviso: 'Número de prueba quitado.', enlace: null }

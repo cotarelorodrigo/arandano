@@ -10,6 +10,8 @@ import { RegistrarServiceWorker } from '@/components/service-worker'
 import { AvisosDeCobro } from '@/components/suscripcion/aviso-de-cobro'
 import { avisosDeCobro, type Aviso } from '@/lib/suscripcion/avisos'
 import { preciosDePlanes } from '@/lib/suscripcion/precios'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
+import { INTERRUPTORES } from '@/lib/planes/funciones'
 import { salir } from './acciones'
 
 // Todas las pantallas de adentro heredan este guard: una ruta nueva bajo (app)
@@ -80,6 +82,15 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   const ahora = new Date()
   const avisos = await avisosDeLaSesion(sesion, ahora)
 
+  // Las pestañas cuya función no está en el plan van con candado (funciones
+  // por plan, Task 5). Memoizada por request: la página y sus acciones
+  // preguntan lo mismo y la consulta corre una vez; un local exento ni la
+  // paga. A diferencia de los avisos, si esto tira la pantalla tira: la
+  // página va a hacer la misma pregunta para decidir si se bloquea, así que
+  // tragarse el error acá sólo lo correría de lugar.
+  const funciones = await funcionesDelRequest(sesion.tenant, ahora)
+  const bloqueadas = INTERRUPTORES.filter((f) => !funciones.tiene(f))
+
   return (
     // 15.5rem = 248 px, que es lo que dibuja design/arandano.pen. El default de
     // shadcn es 16rem: ocho pixeles que arrastrarían las diez pantallas.
@@ -93,6 +104,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
         // de cliente. Apagada (lo normal en producción, por ahora), la pestaña
         // de Facturación no se dibuja.
         facturacion={facturacionDisponible()}
+        bloqueadas={bloqueadas}
         alSalir={salir}
       />
       {/* El SidebarTrigger vivía suelto acá (m-2 md:hidden) sólo para que en

@@ -1,6 +1,7 @@
 'use server'
 
 import { exigirDuenio } from '@/lib/auth/sesion'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
 import { hoyEnArgentina } from '@/lib/formato/fechas'
 import { rangoValido, periodoDeRango, filtroDe } from '@/lib/dashboard/rango'
@@ -69,6 +70,13 @@ import { ENCABEZADO_CSV, filaDeVenta } from './csv'
  */
 export async function exportarVentas(rango: string): Promise<string> {
   const sesion = await exigirDuenio()
+  // El CSV es parte de los reportes (funciones por plan, Task 5): sin ellos en
+  // el plan la pantalla ya no dibuja el botón, pero esta acción es un endpoint.
+  // Tira y no devuelve un string vacío: un CSV vacío diría "no hubo ventas",
+  // que es mentira. `BotonDeExportar` ya muestra su cartel de error.
+  if (!(await funcionesDelRequest(sesion.tenant)).tiene('reportes')) {
+    throw new Error('Los reportes no están incluidos en tu plan.')
+  }
   const periodo = periodoDeRango(rangoValido(rango), hoyEnArgentina())
   const prisma = prismaParaTenant(sesion.tenant.id)
 

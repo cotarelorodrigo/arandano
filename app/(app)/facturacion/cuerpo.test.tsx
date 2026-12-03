@@ -34,6 +34,8 @@ function html(props: Partial<Parameters<typeof CuerpoFacturacion>[0]> = {}) {
       configuracion={null}
       cuitDeArandano={CUIT_DE_ARANDANO}
       enHomologacion={false}
+      arcaEnElPlan
+      planConArca={null}
       {...props}
     />,
   )
@@ -160,5 +162,57 @@ describe('puedeGuardar', () => {
     expect(puedeGuardar('RESPONSABLE_INSCRIPTO', 'si')).toBe(true)
     expect(puedeGuardar('RESPONSABLE_INSCRIPTO', 'no')).toBe(false)
     expect(puedeGuardar('RESPONSABLE_INSCRIPTO', '')).toBe(false)
+  })
+})
+
+/**
+ * Funciones por plan (Task 5): ARCA apagado en el plan. La configuración se ve
+ * pero no se inicia ni se cambia (spec 2026-12-03, decisión 11). Lo que lo
+ * hace valer son las actions (acciones.test.ts); esto es lo que el dueño ve.
+ */
+describe('sin ARCA en el plan', () => {
+  it('sin configurar: el bloqueo con el plan que lo tiene, y ningún formulario que iniciar', () => {
+    const h = html({ arcaEnElPlan: false, planConArca: 'Profesional' })
+    expect(h).toContain('data-bloqueo-de-plan')
+    expect(h).toContain('Facturar con ARCA está disponible en el plan Profesional.')
+    // La pantalla es sólo del dueño: el link va siempre.
+    expect(h).toContain('href="/suscripcion"')
+    expect(h).not.toContain('name="cuit"')
+    expect(h).not.toContain('<button')
+  })
+
+  it('configurado: los datos se ven, en un formulario apagado, sin botones para guardar ni verificar', () => {
+    const h = html({ arcaEnElPlan: false, planConArca: 'Profesional', configuracion: config() })
+    expect(h).toContain('data-bloqueo-de-plan')
+    expect(h).toContain('value="20-22222222-3"')
+    expect(h).toMatch(/<fieldset[^>]*disabled/)
+    expect(h).not.toContain('>Guardar<')
+    expect(h).not.toContain('Ya delegué')
+    expect(h).not.toContain('Verificar')
+  })
+
+  // Lo hecho se sigue viendo: una delegación ya verificada se muestra, sin el
+  // botón que la vuelve a consultar.
+  it('con la delegación verificada, se ve que lo está, sin "Verificar"', () => {
+    const h = html({ arcaEnElPlan: false, planConArca: 'Profesional', configuracion: config({ estado: 'VERIFICADA' }) })
+    expect(h).toContain('Delegación en ARCA')
+    expect(h).toContain('ARCA nos deja operar por tu CUIT')
+    expect(h).not.toContain('Verificar')
+  })
+
+  it('con ARCA en el plan, ni bloqueo ni formulario apagado', () => {
+    const h = html({ configuracion: config() })
+    expect(h).not.toContain('data-bloqueo-de-plan')
+    expect(h).not.toMatch(/<fieldset[^>]*disabled/)
+    expect(h).toContain('>Guardar<')
+    expect(h).toContain('Verificar')
+  })
+
+  // El entorno manda: con la facturación apagada en Arándano no hay plan que
+  // la prenda, y prometer "disponible en Profesional" sería mentir.
+  it('con la facturación apagada, el aviso es el del entorno y no el del plan', () => {
+    const h = html({ disponible: false, cuitDeArandano: null, arcaEnElPlan: false, planConArca: 'Profesional' })
+    expect(h).toContain('todavía no está disponible en Arándano')
+    expect(h).not.toContain('data-bloqueo-de-plan')
   })
 })
