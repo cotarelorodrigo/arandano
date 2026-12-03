@@ -15,6 +15,14 @@ COPY . .
 # imagen sin cliente generado.
 RUN npx prisma generate
 RUN npm run build
+# Los source maps del servidor (experimental.serverSourceMaps en
+# next.config.ts) al standalone. Next los genera junto a cada chunk pero el
+# output standalone los descarta a propósito al copiar
+# (next/dist/build/collect-build-traces.js, '**/*.map'), así que sin este
+# paso la imagen corre sin ellos y --enable-source-maps no tiene nada que
+# aplicar: los stacks que llegan a PostHog dirían chunks/xxx.js:1:48211. Son
+# ~46 MB; se copian sólo los .map, los chunks que el standalone no trazó no.
+RUN cd .next/server && find . -name '*.map' | tar -cf - -T - | tar -xf - -C ../standalone/.next/server
 
 # Imagen de migración: el CLI de Prisma no está en la de runtime, que sale del
 # output standalone y no lleva devDependencies. Se buildea del mismo SHA que la
@@ -86,7 +94,12 @@ WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
-    HOSTNAME=0.0.0.0
+    HOSTNAME=0.0.0.0 \
+    NODE_OPTIONS=--enable-source-maps
+# --enable-source-maps es lo que hace que Node traduzca cada stacktrace con
+# los .map que copia la etapa build: sin él, los mapas están en la imagen y no
+# se usan. El costo es memoria la primera vez que se arma un stack, y sólo
+# cuando hay un error.
 
 # Usuario no-root: si alguien escapa del proceso, no arranca como root.
 RUN addgroup -g 1001 -S arandano && adduser -u 1001 -S arandano -G arandano
