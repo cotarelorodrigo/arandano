@@ -4,6 +4,7 @@ import { configuracionFiscal } from './configuracion'
 import { entornoArca } from './entorno'
 import { ErrorFiscal } from './errores'
 import { ErrorDeArca, type PuertoArca } from './puerto'
+import { log } from '@/lib/observabilidad/log'
 
 export type ResultadoDeVerificar =
   | { estado: 'VERIFICADA' }
@@ -96,7 +97,7 @@ export async function verificarDelegacion(e: {
     // válido") que no tiene nada que ver con el local. Tratarlo como
     // delegación faltante le sacaría la facturación a un local verificado.
     if (err.falla !== 'NO_AUTORIZADO') {
-      console.error('[facturacion] ARCA devolvió un error sin clasificar al verificar:', err.message)
+      log.error('[facturacion] ARCA devolvió un error sin clasificar al verificar', { tenant_id: e.tenantId, falla: err.falla }, err)
       return { estado: 'SIN_VERIFICAR', codigo: 'ARCA_NO_RESPONDE', mensaje: ARCA_ERROR_INESPERADO }
     }
     const mensaje = config.delegacionAvisadaEn ? FALTA_ARANDANO : FALTA_DELEGAR

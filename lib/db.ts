@@ -1,6 +1,7 @@
 import { Pool } from 'pg'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@/generated/prisma/client'
+import { log } from '@/lib/observabilidad/log'
 
 // Singleton: en dev el hot reload re-evalúa los módulos y sin esto se
 // abriría un pool nuevo en cada recarga hasta agotar las conexiones.
@@ -29,7 +30,7 @@ function crearPool(): Pool {
   // loguear. Se registra acá, junto a la construcción, para que el
   // singleton de abajo no lo reatache en cada hot reload.
   p.on('error', (err) => {
-    console.error('[pg pool] error en un cliente idle:', err)
+    log.error('[pg pool] error en un cliente idle', {}, err)
   })
 
   return p

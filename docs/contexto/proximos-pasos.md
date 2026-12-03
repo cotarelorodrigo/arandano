@@ -32,7 +32,8 @@ Los primeros cuatro son de entorno y van antes que cualquier línea de producto,
   descartable.~~ **Hecho** (2026-08-04). Ver *Bloqueantes antes del primer
   tenant real*, punto 2, y `docs/runbook-backups.md`.
 - Completar el healthcheck — ver *Bloqueantes antes del primer tenant real*, que es donde vive la lista con el detalle.
-- Conectar Sentry y un uptime check externo contra el healthcheck.
+- ~~Conectar Sentry~~ **Reemplazado por PostHog Logs** (2026-12-03): exportación por OpenTelemetry desde `instrumentation.ts` (`onRequestError` para lo que Next no ataja), `log` de `lib/observabilidad/log.ts` en lugar de `console.error`/`console.warn` en los 17 lugares que había, y clave pública sólo en `docker/compose.prod.yml`. `BatchLogRecordProcessor` con envío cada 1 s y no el `SimpleLogRecordProcessor` de la guía de PostHog (un request por log); como Next sale con `process.exit` en el SIGTERM sin esperar, se pierde a lo sumo ~1 s de logs por deploy. Los errores de validación de Prisma van sin mensaje, porque copian los valores de la query. `lib/leads/notificar.ts` queda sólo en consola a propósito: lleva nombre y email del prospecto. **Pendiente**: el uptime check externo contra el healthcheck; analítica de producto y session replay quedaron fuera de este ciclo (session replay en pantallas con datos de clientes exige enmascarado total antes de prenderse).
+- Un uptime check externo contra el healthcheck.
 - ~~Apuntar el DNS de `arandano.app` y el wildcard `*.arandano.app` al servidor,
   y configurar el certificado wildcard por DNS-01 en Caddy.~~ **Hecho**
   (2026-08-10). El DNS se delegó de DonWeb a Hetzner —el wildcard exige DNS-01 y

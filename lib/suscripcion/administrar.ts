@@ -5,6 +5,7 @@ import type { ClavePlan } from '@/generated/prisma/enums'
 import { accesoEfectivo } from './acceso'
 import { precioDePlan } from './precios'
 import { ErrorDeMercadoPago, type PuertoMercadoPago } from './puerto'
+import { log } from '@/lib/observabilidad/log'
 
 /**
  * Suscribirse, cambiar de plan y darse de baja (spec
@@ -177,12 +178,17 @@ export async function suscribir(
   } catch (err) {
     // Regla 3. Cualquier error, no sólo de Mercado Pago: lo que importa es que
     // el PreApproval existe allá y no acá.
-    console.error(`suscribir: no se guardó la suscripción ${creada.id}; se cancela en Mercado Pago`, err)
+    log.error(
+      `suscribir: no se guardó la suscripción ${creada.id}; se cancela en Mercado Pago`,
+      { tenant_id: e.tenantId, preapproval_id: creada.id },
+      err,
+    )
     try {
       await puerto.cancelar(creada.id)
     } catch (errCancelar) {
-      console.error(
+      log.error(
         `suscribir: el PreApproval ${creada.id} quedó huérfano en Mercado Pago (cancelarlo a mano)`,
+        { tenant_id: e.tenantId, preapproval_id: creada.id },
         errCancelar,
       )
     }

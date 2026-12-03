@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db'
 import { notificarLead } from './notificar'
+import { log } from '@/lib/observabilidad/log'
 
 /**
  * `nombre`, `email` y `rubro` son nullable desde la Task 5 del cierre del
@@ -40,6 +41,6 @@ export async function guardarLead(lead: LeadNuevo): Promise<void> {
   try {
     await notificarLead(lead)
   } catch (e) {
-    console.error('[lead] guardado, pero el aviso falló:', e)
+    log.error('[lead] guardado, pero el aviso falló', {}, e)
   }
 }

@@ -4,6 +4,7 @@ import { firmaMercadoPagoValida } from '@/lib/suscripcion/firma'
 import { puertoMercadoPago } from '@/lib/suscripcion/mercadopago'
 import { procesarNotificacion } from '@/lib/suscripcion/notificacion'
 import { ErrorDeMercadoPago } from '@/lib/suscripcion/puerto'
+import { log } from '@/lib/observabilidad/log'
 
 /**
  * Por acá entran las notificaciones de Mercado Pago sobre las suscripciones de
@@ -78,7 +79,7 @@ export async function POST(request: Request): Promise<Response> {
     await procesarNotificacion({ tipo, dataId }, puertoMercadoPago(config.accessToken), ahora)
   } catch (e) {
     if (e instanceof ErrorDeMercadoPago) {
-      console.error(`[mercadopago] webhook ${tipo} ${dataId}: ${e.message}`)
+      log.error(`[mercadopago] webhook ${tipo} ${dataId}`, { tipo, data_id: dataId }, e)
       return new Response('reintentar', { status: 500 })
     }
     throw e

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { log } from '@/lib/observabilidad/log'
 
 /**
  * El cliente de Kapso, que es la capa de WhatsApp del bot.
@@ -271,7 +272,7 @@ export async function borrarWebhook(webhookId: string): Promise<void> {
     // error tampoco puede frenar una desconexión: lo que el dueño pidió es
     // dejar de recibir mensajes, y eso lo garantiza borrar la fila nuestra.
     if (!(e instanceof ErrorDeKapso)) throw e
-    console.warn('[bot] no se pudo borrar el webhook en Kapso:', e.detalle ?? e.message)
+    log.warn('[bot] no se pudo borrar el webhook en Kapso', { detalle: e.detalle }, e)
   }
 }
 

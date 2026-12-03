@@ -11,6 +11,7 @@ import { AvisosDeCobro } from '@/components/suscripcion/aviso-de-cobro'
 import { avisosDeCobro, type Aviso } from '@/lib/suscripcion/avisos'
 import { preciosDePlanes } from '@/lib/suscripcion/precios'
 import { salir } from './acciones'
+import { log } from '@/lib/observabilidad/log'
 
 // Todas las pantallas de adentro heredan este guard: una ruta nueva bajo (app)
 // queda protegida sin que nadie se acuerde de nada. test/rutas-con-guard.test.ts
@@ -28,7 +29,7 @@ async function avisosDeLaSesion(sesion: Sesion, ahora: Date): Promise<Aviso[]> {
       sesion.usuario.rol === 'DUENO' && tenant.accesoHasta && tenant.planId ? await preciosDePlanes(ahora) : []
     return avisosDeCobro({ rol: sesion.usuario.rol, tenant, precios, ahora })
   } catch (e) {
-    console.error(`layout: no se pudieron armar los avisos de cobro del local ${tenant.id}`, e)
+    log.error(`layout: no se pudieron armar los avisos de cobro del local ${tenant.id}`, { tenant_id: tenant.id }, e)
     return []
   }
 }
