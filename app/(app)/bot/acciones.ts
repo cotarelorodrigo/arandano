@@ -91,8 +91,9 @@ function exigirBotHabilitado(subdominio: string): void {
  * pantalla no existe, y un cartel de "disponible en Negocio" anunciaría algo
  * que todavía no se ofrece ahí.
  *
- * `desconectarNumero` no lo llama, a propósito: sacar algo nunca se bloquea.
- * Un local que bajó de plan tiene que poder soltar su número.
+ * `desconectarNumero` y `quitarNumeroDePruebaDelLocal` no lo llaman, a
+ * propósito: sacar algo nunca se bloquea (Ruling 10). Un local que bajó de
+ * plan tiene que poder soltar su número y vaciar su lista de prueba.
  */
 async function exigirBotEnElPlan(sesion: Sesion): Promise<void> {
   const funciones = await funcionesDelRequest(sesion.tenant)
@@ -223,7 +224,6 @@ export async function quitarNumeroDePruebaDelLocal(id: string): Promise<EstadoBo
   try {
     const sesion = await exigirPermiso('BOT')
     exigirBotHabilitado(sesion.subdominio)
-    await exigirBotEnElPlan(sesion)
     await quitarNumeroDePrueba(sesion.tenant.id, id)
     revalidatePath('/bot')
     return { error: null, aviso: 'Número de prueba quitado.', enlace: null }

@@ -200,6 +200,27 @@ describe('sin ARCA en el plan', () => {
     expect(h).not.toContain('Verificar')
   })
 
+  // Lo hecho se sigue viendo: si el dueño ya avisó que delegó, la card de la
+  // delegación sigue, en sólo lectura — sin los pasos para iniciarla (el plan
+  // no deja) y sin botones.
+  it('con la delegación avisada y sin verificar, se ve en qué quedó, sin pasos ni botones', () => {
+    const h = html({
+      arcaEnElPlan: false,
+      planConArca: 'Profesional',
+      configuracion: config({ delegacionAvisadaEn: new Date('2026-11-30T12:00:00Z') }),
+    })
+    expect(h).toContain('Delegá la facturación en ARCA')
+    expect(h).toContain('Avisaste que delegaste')
+    expect(h).not.toContain('Administrador de Relaciones')
+    expect(h).not.toContain('Ya delegué')
+    expect(h).not.toContain('Verificar')
+  })
+
+  it('sin avisar la delegación, no hay card de delegación que ver', () => {
+    const h = html({ arcaEnElPlan: false, planConArca: 'Profesional', configuracion: config() })
+    expect(h).not.toContain('Delegá la facturación en ARCA')
+  })
+
   it('con ARCA en el plan, ni bloqueo ni formulario apagado', () => {
     const h = html({ configuracion: config() })
     expect(h).not.toContain('data-bloqueo-de-plan')

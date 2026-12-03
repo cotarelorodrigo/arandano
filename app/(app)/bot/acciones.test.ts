@@ -219,8 +219,9 @@ describe('el gate del rollout alcanza a todas las acciones', () => {
  * controles, pero una action es un endpoint— y devuelve el cartel con el plan
  * que lo incluye, en la misma forma que cualquier otro error de la pantalla.
  *
- * `desconectarNumero` queda afuera a propósito: sacar algo nunca se bloquea.
- * Un local que bajó de plan tiene que poder soltar su número de WhatsApp.
+ * `desconectarNumero` y `quitarNumeroDePruebaDelLocal` quedan afuera a
+ * propósito: sacar algo nunca se bloquea (Ruling 10). Un local que bajó de
+ * plan tiene que poder soltar su número y vaciar su lista de prueba.
  */
 describe('sin bot en el plan', () => {
   beforeEach(() => {
@@ -233,7 +234,6 @@ describe('sin bot en el plan', () => {
     ['guardarInformacionDelLocal', () => acciones.guardarInformacionDelLocal({ aQueSeDedica: 'x', instrucciones: 'y' }), guardarInformacion],
     ['cambiarModoDelBot', () => acciones.cambiarModoDelBot('TODOS'), cambiarModo],
     ['agregarNumeroDePruebaDelLocal', () => acciones.agregarNumeroDePruebaDelLocal('1155550000'), agregarNumeroDePrueba],
-    ['quitarNumeroDePruebaDelLocal', () => acciones.quitarNumeroDePruebaDelLocal('np_1'), quitarNumeroDePrueba],
   ] as const)('%s rechaza sin tocar nada', async (_nombre, llamar, efecto) => {
     const r = await llamar()
     expect(r).toEqual({
@@ -243,6 +243,12 @@ describe('sin bot en el plan', () => {
     })
     expect(efecto, 'la acción hizo su efecto sin bot en el plan').not.toHaveBeenCalled()
     expect(tiene).toHaveBeenCalledWith('bot')
+  })
+
+  it('quitarNumeroDePruebaDelLocal sigue andando: sacar algo nunca se bloquea', async () => {
+    const r = await acciones.quitarNumeroDePruebaDelLocal('np_1')
+    expect(r.error).toBeNull()
+    expect(quitarNumeroDePrueba).toHaveBeenCalledWith('tenant-1', 'np_1')
   })
 
   it('desconectarNumero sigue andando: sacar algo nunca se bloquea', async () => {

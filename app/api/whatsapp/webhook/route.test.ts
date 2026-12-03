@@ -259,6 +259,20 @@ describe('el webhook de WhatsApp', () => {
       expect(funcionesDelRequest).toHaveBeenCalledWith(expect.objectContaining({ id: 'tenant-1' }))
     })
 
+    /**
+     * Si no se puede saber el plan (la consulta tira para un local no
+     * exento), falla cerrado: el entrante se guarda igual y no se contesta.
+     * Tirar acá perdería el mensaje —antes de registrarlo— y le compraría a
+     * Kapso el ciclo de reintentos.
+     */
+    it('si no se puede leer el plan, guarda, calla y lo deja en el log', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      funcionesDelRequest.mockRejectedValue(new Error('se cayó la base'))
+      await noContesta('BOT_APAGADO')
+      expect(error).toHaveBeenCalled()
+      error.mockRestore()
+    })
+
     it('sin el bot en el plan no lee la lista de prueba', async () => {
       tieneBot.mockReturnValue(false)
       await POST(pedido())

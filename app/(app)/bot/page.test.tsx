@@ -396,13 +396,30 @@ describe('/bot sin bot en el plan', () => {
     // El encabezado no dice "Contestando": no contesta.
     expect(html).not.toContain('Contestando')
     expect(html).toContain('No incluido en tu plan')
-    // Modo, números de prueba e información, apagados por un fieldset.
-    const apagado = html.match(/<fieldset[^>]*disabled[^>]*>[\s\S]*<\/fieldset>/)?.[0] ?? ''
-    expect(apagado).toContain('Sólo prueba')
-    expect(apagado).toContain('una waflería')
+    // El modo y la información, cada uno adentro de un fieldset apagado.
+    const apagados = [...html.matchAll(/<fieldset[^>]*disabled[^>]*>([\s\S]*?)<\/fieldset>/g)].map((m) => m[1])
+    expect(apagados.some((f) => f.includes('Sólo prueba'))).toBe(true)
+    expect(apagados.some((f) => f.includes('una waflería'))).toBe(true)
     // Sacar algo nunca se bloquea: Desconectar está, y fuera de lo apagado.
     expect(html).toContain('Desconectar')
-    expect(apagado).not.toContain('Desconectar')
+    expect(apagados.some((f) => f.includes('Desconectar'))).toBe(false)
+  })
+
+  // Ruling 10: agregar un número de prueba es empezar algo y se apaga; quitar
+  // uno es sacar, y sigue andando.
+  it('con números de prueba: agregar apagado, quitar habilitado', async () => {
+    botDelLocal.mockResolvedValue(CONECTADO)
+    numerosDePruebaDelLocal.mockResolvedValue([
+      { id: 'np_1', digitos: '1155550000', ultimoMensajeEn: null },
+    ])
+    const html = await render()
+    const apagados = [...html.matchAll(/<fieldset[^>]*disabled[^>]*>([\s\S]*?)<\/fieldset>/g)].map((m) => m[1])
+    expect(apagados.some((f) => f.includes('Agregar'))).toBe(true)
+    const quitar = html.match(/<button[^>]*aria-label="Quitar [^"]*"[^>]*>/)?.[0] ?? ''
+    expect(quitar, 'no se dibujó el botón de quitar').not.toBe('')
+    // El atributo, no las clases `disabled:*` de Tailwind que trae Button.
+    expect(quitar).not.toMatch(/\sdisabled(=""|[\s>])/)
+    expect(apagados.some((f) => f.includes('aria-label="Quitar'))).toBe(false)
   })
 
   it('con número y uno por confirmar: no ofrece confirmarlo', async () => {

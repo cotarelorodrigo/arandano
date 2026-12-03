@@ -297,6 +297,12 @@ function Delegacion({
             ARCA nos deja operar por tu CUIT. Si alguna vez revocás la delegación, acá vas a verlo
             al verificar.
           </p>
+        ) : soloLectura ? (
+          // Sin ARCA en el plan: en qué quedó, sin los pasos para seguir —
+          // serían instrucciones para algo que el plan no deja hacer.
+          <p className="text-sm text-foreground-soft">
+            Avisaste que delegaste la facturación en ARCA. La delegación todavía no está verificada.
+          </p>
         ) : (
           <>
             <p className="text-sm text-foreground-soft">
@@ -423,10 +429,13 @@ export function CuerpoFacturacion({
       {(!soloLectura || configuracion) && (
         <DatosFiscales configuracion={configuracion} soloLectura={soloLectura} />
       )}
-      {/* En sólo lectura, la delegación sólo si ya está verificada: los pasos
-          para iniciarla serían instrucciones para algo que el plan no deja
-          hacer. El chip "Sin verificar" de arriba ya dice en qué quedó. */}
-      {configuracion && (!soloLectura || configuracion.estado === 'VERIFICADA') && (
+      {/* En sólo lectura, la delegación sólo si hay algo hecho que mostrar:
+          verificada, o avisada y todavía sin verificar. Si nunca se avisó, la
+          card sólo tendría los pasos para iniciarla, que el plan no deja. */}
+      {configuracion &&
+        (!soloLectura ||
+          configuracion.estado === 'VERIFICADA' ||
+          configuracion.delegacionAvisadaEn !== null) && (
         <Delegacion
           configuracion={configuracion}
           cuitDeArandano={cuitDeArandano}

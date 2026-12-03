@@ -113,7 +113,16 @@ export async function POST(request: Request): Promise<Response> {
   // `evaluarCorte`, entre guardar y agendar la respuesta, así que ni el modelo
   // ni Kapso se enteran. Después de la firma, como toda lectura del local; un
   // local exento no paga ni esta consulta.
-  const botEnElPlan = (await funcionesDelRequest(resolucion.tenant)).tiene('bot')
+  //
+  // Si la consulta tira, falla cerrado: cuenta como sin bot. El mensaje se
+  // guarda igual y no se contesta; tirar acá lo perdería antes de registrarlo
+  // y le compraría a Kapso el ciclo de reintentos. Queda en el log.
+  let botEnElPlan = false
+  try {
+    botEnElPlan = (await funcionesDelRequest(resolucion.tenant)).tiene('bot')
+  } catch (e) {
+    console.error(`[bot] no se pudo leer el plan del local ${tenantId}; no se contesta`, e)
+  }
 
   // La lista se lee UNA vez por webhook, y sólo si el bot puede contestar: en
   // PRUEBA decide quién recibe respuesta, en TODOS decide quién no tiene el

@@ -428,23 +428,28 @@ function NumerosDePrueba({ vista }: { vista: VistaDelBot }) {
           agregar()
         }}
       >
-        <Label htmlFor="bot-numero-prueba" className="sr-only">
-          Número de prueba
-        </Label>
-        <Input
-          id="bot-numero-prueba"
-          inputMode="tel"
-          autoComplete="off"
-          placeholder="11 2233-4455"
-          value={texto}
-          disabled={lleno || enCurso}
-          onChange={(e) => setTexto(e.target.value)}
-          className="min-w-0 flex-1"
-        />
-        <Button type="submit" size="sm" disabled={lleno || enCurso || !texto.trim()}>
-          <Plus className="size-4" />
-          Agregar
-        </Button>
+        {/* Sin el bot en el plan, agregar se apaga y quitar no: sacar algo
+            nunca se bloquea (Ruling 10). Por eso el fieldset envuelve sólo
+            el alta y no la sección entera. */}
+        <fieldset disabled={!vista.enElPlan} className="contents">
+          <Label htmlFor="bot-numero-prueba" className="sr-only">
+            Número de prueba
+          </Label>
+          <Input
+            id="bot-numero-prueba"
+            inputMode="tel"
+            autoComplete="off"
+            placeholder="11 2233-4455"
+            value={texto}
+            disabled={lleno || enCurso}
+            onChange={(e) => setTexto(e.target.value)}
+            className="min-w-0 flex-1"
+          />
+          <Button type="submit" size="sm" disabled={lleno || enCurso || !texto.trim()}>
+            <Plus className="size-4" />
+            Agregar
+          </Button>
+        </fieldset>
       </form>
       <p className={AYUDA}>
         {lleno
@@ -649,10 +654,15 @@ export function CuerpoBot({ vista }: { vista: VistaDelBot }) {
               controles de adentro —el segmentado, los campos, los botones—,
               sin depender de que cada uno se acuerde de su `disabled`. Con
               `contents` no dibuja nada. Conexion queda afuera a propósito:
-              Desconectar sigue andando. */}
+              Desconectar sigue andando; y Números de prueba apaga sólo el
+              alta, porque quitar tampoco se bloquea. */}
           <fieldset disabled={!vista.enElPlan} className="contents">
             <ModoDelBot vista={vista} />
-            <NumerosDePrueba vista={vista} />
+          </fieldset>
+          {/* Afuera del fieldset: apaga sólo el alta por su cuenta, porque
+              quitar un número sigue andando sin el plan. */}
+          <NumerosDePrueba vista={vista} />
+          <fieldset disabled={!vista.enElPlan} className="contents">
             <Informacion vista={vista} />
           </fieldset>
         </div>
