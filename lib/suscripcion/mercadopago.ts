@@ -37,14 +37,18 @@ function cobro(j: Json): CobroMp {
   }
 }
 
-/** Tamaño de página de la búsqueda de cobros. */
-const POR_PAGINA = 50
 /**
- * Tope de páginas: 20 × 50 son 1000 cobros, más de 80 años de una suscripción
+ * Tamaño de página de la búsqueda de cobros: 12 es el MÁXIMO que acepta
+ * Mercado Pago (medido el 2026-12-03: `limit=20` y `limit=50` responden 400
+ * "Invalid value for limit"), y también su default.
+ */
+const POR_PAGINA = 12
+/**
+ * Tope de páginas: 100 × 12 son 1200 cobros, un siglo de una suscripción
  * mensual. Sólo existe para que una respuesta rota (un `total` que nunca se
  * alcanza) no deje el loop girando.
  */
-const MAX_PAGINAS = 20
+const MAX_PAGINAS = 100
 
 function suscripcion(j: Json): SuscripcionMp {
   return {

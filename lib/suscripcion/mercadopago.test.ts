@@ -144,9 +144,10 @@ describe('buscarCobros', () => {
   }
 
   it('busca por preapproval_id y mapea cada resultado igual que leerCobro', async () => {
-    const { f, pedidos } = paginas({ paging: { offset: 0, limit: 50, total: 1 }, results: [pago(7)] })
+    const { f, pedidos } = paginas({ paging: { offset: 0, limit: 12, total: 1 }, results: [pago(7)] })
     const cobros = await puertoMercadoPago('tok', f).buscarCobros('pre 1')
-    expect(pedidos).toEqual(['https://MP/authorized_payments/search?preapproval_id=pre%201&offset=0&limit=50'])
+    // limit=12 es el máximo que Mercado Pago acepta: con 20 o 50 responde 400.
+    expect(pedidos).toEqual(['https://MP/authorized_payments/search?preapproval_id=pre%201&offset=0&limit=12'])
     expect(cobros).toEqual([
       {
         id: '7',
@@ -160,18 +161,18 @@ describe('buscarCobros', () => {
   })
 
   it('pagina hasta el total', async () => {
-    const primera = Array.from({ length: 50 }, (_, i) => pago(i + 1))
+    const primera = Array.from({ length: 12 }, (_, i) => pago(i + 1))
     const { f, pedidos } = paginas(
-      { paging: { offset: 0, limit: 50, total: 51 }, results: primera },
-      { paging: { offset: 50, limit: 50, total: 51 }, results: [pago(51)] },
+      { paging: { offset: 0, limit: 12, total: 13 }, results: primera },
+      { paging: { offset: 12, limit: 12, total: 13 }, results: [pago(13)] },
     )
     const cobros = await puertoMercadoPago('tok', f).buscarCobros('pre1')
-    expect(cobros).toHaveLength(51)
-    expect(pedidos[1]).toBe('https://MP/authorized_payments/search?preapproval_id=pre1&offset=50&limit=50')
+    expect(cobros).toHaveLength(13)
+    expect(pedidos[1]).toBe('https://MP/authorized_payments/search?preapproval_id=pre1&offset=12&limit=12')
   })
 
   it('una página vacía corta aunque el total diga otra cosa', async () => {
-    const { f, pedidos } = paginas({ paging: { offset: 0, limit: 50, total: 99 }, results: [] })
+    const { f, pedidos } = paginas({ paging: { offset: 0, limit: 12, total: 99 }, results: [] })
     expect(await puertoMercadoPago('tok', f).buscarCobros('pre1')).toEqual([])
     expect(pedidos).toHaveLength(1)
   })
