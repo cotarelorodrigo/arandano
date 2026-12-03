@@ -14,6 +14,8 @@
     "leads": "tsx scripts/leads.mts",
     "delegaciones": "tsx scripts/delegaciones.mts",
     "planes:precio": "tsx scripts/precio-de-plan.mts",
+    "planes:funcion": "tsx scripts/funcion-de-plan.mts",
+    "planes:excepcion": "tsx scripts/excepcion-de-funcion.mts",
     "planes:aplicar-precios": "tsx scripts/aplicar-precios.mts",
     "planes:reconciliar-cobros": "tsx scripts/reconciliar-cobros.mts",
     "ventas:sembrar": "tsx scripts/sembrar-ventas-dev.mts",

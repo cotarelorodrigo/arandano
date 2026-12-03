@@ -17,6 +17,19 @@ vi.mock('@/lib/auth/sesion', () => ({
   exigirSesion: () => exigirSesion(),
 }))
 
+// Qué trae el plan del local. Por defecto la función de verdad: los tenants de
+// estos casos son exentos (accesoHasta null), así que da todo sin consultar.
+// `plan.sinReportes` simula un plan sin `reportes` para el caso del dueño
+// que no abre en el tablero.
+const plan = vi.hoisted(() => ({ sinReportes: false }))
+vi.mock('@/lib/planes/del-request', async (original) => {
+  const real = await original<typeof import('@/lib/planes/del-request')>()
+  return {
+    funcionesDelRequest: async (...a: Parameters<typeof real.funcionesDelRequest>) =>
+      plan.sinReportes ? { tiene: (f: string) => f !== 'reportes' } : real.funcionesDelRequest(...a),
+  }
+})
+
 const notFound = vi.fn(() => {
   throw new Error('NEXT_NOT_FOUND')
 })
@@ -53,6 +66,12 @@ vi.mock('@/lib/suscripcion/precios', () => ({
   preciosDePlanes: (ahora: Date) => preciosDePlanes(ahora),
 }))
 
+// Lo que incluye cada plan sale del catálogo de funciones: mismo criterio.
+const incluyeDePlanes = vi.fn()
+vi.mock('@/lib/planes/para-precios', () => ({
+  incluyeDePlanes: (ahora: Date) => incluyeDePlanes(ahora),
+}))
+
 const PRECIOS_DE_LA_BASE = [
   { planId: 'p1', clave: 'BASICO', nombre: 'Básico', vigente: 24900, proximo: null },
   { planId: 'p2', clave: 'NEGOCIO', nombre: 'Negocio', vigente: 44900, proximo: null },
@@ -74,6 +93,8 @@ describe('página raíz', () => {
     redirect.mockClear()
     preciosDePlanes.mockReset()
     preciosDePlanes.mockResolvedValue(PRECIOS_DE_LA_BASE)
+    incluyeDePlanes.mockReset()
+    incluyeDePlanes.mockResolvedValue({ BASICO: ['7 usuarios de prueba'] })
   })
 
   it('404 para un dominio ajeno', async () => {
@@ -157,6 +178,22 @@ describe('página raíz', () => {
     expect(redirect).toHaveBeenCalledWith('/dashboard')
   })
 
+  // Sin `reportes` en el plan, /dashboard es una pantalla con candado: el
+  // dueño abre en el mostrador (lib/auth/destino.ts).
+  it('con sesión, un DUENO cuyo plan no trae reportes va a /vender', async () => {
+    plan.sinReportes = true
+    try {
+      tenantDelRequest.mockResolvedValue({
+        tipo: 'tenant',
+        tenant: { id: 'x', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: new Date('2099-01-01T00:00:00Z'), planId: 'p1', acceso: 'normal' },
+      })
+      exigirSesion.mockResolvedValue({ usuario: { id: 'u1', rol: 'DUENO' } })
+      await expect(render()).rejects.toThrow('NEXT_REDIRECT:/vender')
+    } finally {
+      plan.sinReportes = false
+    }
+  })
+
   it('con sesión, un EMPLEADO va a /vender', async () => {
     tenantDelRequest.mockResolvedValue({
       tipo: 'tenant',
@@ -192,6 +229,30 @@ describe('página raíz', () => {
     expect(preciosDePlanes).toHaveBeenCalled()
     expect(html).toContain('89.900')
     expect(html).not.toContain('79.900')
+  })
+
+  it('la landing lista lo que incluye cada plan según el catálogo', async () => {
+    process.env.DOMINIO_BASE = 'arandano.app'
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const html = renderToStaticMarkup(await render())
+    expect(incluyeDePlanes).toHaveBeenCalled()
+    expect(html).toContain('7 usuarios de prueba')
+  })
+
+  it('si la lectura del catálogo tira, la landing sale igual, con las tarjetas sin lista', async () => {
+    process.env.DOMINIO_BASE = 'arandano.app'
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    incluyeDePlanes.mockRejectedValue(new Error('la base no responde'))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const html = renderToStaticMarkup(await render())
+      expect(html).toContain('Todo el local en un solo lugar')
+      expect(html).toContain('89.900')
+      expect(html).not.toContain('7 usuarios de prueba')
+      expect(error).toHaveBeenCalled()
+    } finally {
+      error.mockRestore()
+    }
   })
 
   it('si la lectura de precios tira, la landing sale igual, sin los planes con precio', async () => {

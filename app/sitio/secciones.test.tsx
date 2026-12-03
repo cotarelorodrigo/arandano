@@ -158,6 +158,20 @@ describe('Planes', () => {
     expect(salida).toContain('A medida')
   })
 
+  it('lista lo que recibe del catálogo, no un texto propio', () => {
+    const incluye = { BASICO: ['2 cosas'], NEGOCIO: ['Todo lo del Básico', 'Una más'], PROFESIONAL: ['Nada'] }
+    const salida = renderToStaticMarkup(<Planes precios={VIGENTES} incluye={incluye} />)
+    for (const item of ['2 cosas', 'Una más', 'Nada']) expect(salida).toContain(item)
+    expect(salida).toContain('VPC propia')
+    expect(salida).not.toContain('usuarios</span>')
+  })
+
+  it('un plan sin entrada en el catálogo sale con la lista vacía, sin romper', () => {
+    const salida = renderToStaticMarkup(<Planes precios={VIGENTES} incluye={{ BASICO: ['2 cosas'] }} />)
+    expect(salida).toContain('Profesional')
+    expect(salida).toContain('2 cosas')
+  })
+
   it('uno solo lleva Más elegido', () => {
     expect(html().match(/Más elegido/g)).toHaveLength(1)
   })

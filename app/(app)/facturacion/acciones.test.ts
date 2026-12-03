@@ -21,12 +21,19 @@ const estado = vi.hoisted(() => ({
   rechazar: false,
   arca: null as PuertoArca | null,
   env: {} as Record<string, string | undefined>,
+  // Exento por default (acceso_hasta NULL): tiene todo sin consultar el plan.
+  // Los casos de funciones por plan lo pasan a un local de Básico.
+  accesoHasta: null as Date | null,
+  planId: null as string | null,
 }))
 
 vi.mock('@/lib/auth/sesion', () => ({
   exigirDuenio: async () => {
     if (estado.rechazar) throw new Error('FORBIDDEN')
-    return { tenant: { id: estado.tenantId }, usuario: { rol: 'DUENO' } }
+    return {
+      tenant: { id: estado.tenantId, accesoHasta: estado.accesoHasta, planId: estado.planId },
+      usuario: { rol: 'DUENO' },
+    }
   },
 }))
 vi.mock('@/lib/facturacion/arca', () => ({ puertoArca: () => estado.arca }))
@@ -44,6 +51,7 @@ const CUIT = '20222222223'
 let owner: Client
 let local: string
 let ajeno: string
+let planBasico: string
 
 function formulario(campos: Record<string, string>): FormData {
   const f = new FormData()
@@ -66,12 +74,16 @@ beforeAll(async () => {
   await owner.connect()
   local = await crearTenant(owner, 'fact-acciones')
   ajeno = await crearTenant(owner, 'fact-acciones-ajeno')
+  const { rows } = await owner.query(`SELECT id FROM planes_comerciales WHERE clave = 'BASICO'`)
+  planBasico = rows[0].id
 })
 
 beforeEach(async () => {
   estado.tenantId = local
   estado.rechazar = false
   estado.arca = arcaQueResponde
+  estado.accesoHasta = null
+  estado.planId = null
   await owner.query(`DELETE FROM configuraciones_fiscales WHERE tenant_id = ANY($1)`, [[local, ajeno]])
 })
 
@@ -191,5 +203,62 @@ describe('verificar', () => {
     estado.arca = null
     const r = await verificar()
     expect(r.error).toMatch(/no está disponible/)
+  })
+})
+
+/**
+ * Funciones por plan (Task 5): ARCA es de Profesional. Un local de Básico ve
+ * su configuración pero no puede iniciarla ni cambiarla — y eso lo corta cada
+ * action, porque la pantalla de sólo lectura no impide un POST. Contra el
+ * catálogo real de la base: la fila de Básico dice `arca = 0`.
+ */
+describe('sin ARCA en el plan', () => {
+  function enBasico() {
+    estado.accesoHasta = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+    estado.planId = planBasico
+  }
+
+  it('guardar no inicia la configuración, y dice en qué plan está', async () => {
+    enBasico()
+    const r = await guardar(INICIAL, formulario(DATOS))
+    expect(r.error).toMatch(/Facturar con ARCA está disponible en el plan Profesional/)
+    expect(r.aviso).toBeNull()
+    expect(await configuracionFiscal(local)).toBeNull()
+  })
+
+  it('guardar no cambia una configuración que ya estaba', async () => {
+    await guardar(INICIAL, formulario(DATOS))
+    enBasico()
+    const r = await guardar(INICIAL, formulario({ ...DATOS, puntoDeVenta: '9' }))
+    expect(r.error).toMatch(/disponible en el plan Profesional/)
+    expect((await configuracionFiscal(local))?.puntoDeVenta).toBe(5)
+  })
+
+  it('yaDelegue no deja el aviso', async () => {
+    await guardar(INICIAL, formulario(DATOS))
+    enBasico()
+    const r = await yaDelegue()
+    expect(r.error).toMatch(/disponible en el plan Profesional/)
+    expect((await configuracionFiscal(local))?.delegacionAvisadaEn).toBeNull()
+  })
+
+  it('verificar no le pregunta a ARCA', async () => {
+    await guardar(INICIAL, formulario(DATOS))
+    enBasico()
+    const ultimoAutorizado = vi.fn(async () => 0)
+    estado.arca = { ultimoAutorizado }
+    const r = await verificar()
+    expect(r.error).toMatch(/disponible en el plan Profesional/)
+    expect(ultimoAutorizado).not.toHaveBeenCalled()
+    expect((await configuracionFiscal(local))?.estado).toBe('SIN_VERIFICAR')
+  })
+
+  // El gate de entorno sigue mandando primero: con la facturación apagada en
+  // Arándano, el mensaje es ése, no el del plan.
+  it('con la facturación apagada, el aviso es el del entorno', async () => {
+    enBasico()
+    estado.arca = null
+    const r = await guardar(INICIAL, formulario(DATOS))
+    expect(r.error).toMatch(/no está disponible en Arándano/)
   })
 })

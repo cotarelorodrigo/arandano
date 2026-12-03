@@ -11,6 +11,7 @@ import { Progress } from '@/components/ui/progress'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Textarea } from '@/components/ui/textarea'
 import { CLASES_RANURA_MOVIL } from '@/components/shell/encabezado'
+import { BloqueoDePlan } from '@/components/bloqueo-de-plan'
 import { cn } from '@/lib/utils'
 import {
   MODOS,
@@ -71,6 +72,12 @@ export type VistaDelBot = {
   modeloListo: boolean
   /** Los que Kapso reporta y todavía no se confirmaron. */
   numeros: NumeroOfrecido[]
+  /** Si el bot está en el plan del local (funciones por plan, Task 5). Sin él
+   *  la pantalla se ve igual, con el bloqueo arriba y los controles que
+   *  cambian al bot apagados. */
+  enElPlan: boolean
+  /** El plan activo más barato que incluye el bot, para el bloqueo. */
+  planConBot: string | null
 }
 
 /**
@@ -202,6 +209,12 @@ function Conexion({ vista }: { vista: VistaDelBot }) {
       </Seccion>
     )
   }
+
+  // Sin el bot en el plan no se conecta un número nuevo (las acciones lo
+  // rechazan igual): ni confirmar el que Kapso reporta ni la invitación a
+  // generar el enlace. El bloqueo de arriba ya dice por qué. Lo de arriba
+  // —el número conectado y Desconectar— sí sigue: sacar algo nunca se bloquea.
+  if (!vista.enElPlan) return null
 
   if (vista.numeros.length > 0) {
     return (
@@ -415,23 +428,28 @@ function NumerosDePrueba({ vista }: { vista: VistaDelBot }) {
           agregar()
         }}
       >
-        <Label htmlFor="bot-numero-prueba" className="sr-only">
-          Número de prueba
-        </Label>
-        <Input
-          id="bot-numero-prueba"
-          inputMode="tel"
-          autoComplete="off"
-          placeholder="11 2233-4455"
-          value={texto}
-          disabled={lleno || enCurso}
-          onChange={(e) => setTexto(e.target.value)}
-          className="min-w-0 flex-1"
-        />
-        <Button type="submit" size="sm" disabled={lleno || enCurso || !texto.trim()}>
-          <Plus className="size-4" />
-          Agregar
-        </Button>
+        {/* Sin el bot en el plan, agregar se apaga y quitar no: sacar algo
+            nunca se bloquea (Ruling 10). Por eso el fieldset envuelve sólo
+            el alta y no la sección entera. */}
+        <fieldset disabled={!vista.enElPlan} className="contents">
+          <Label htmlFor="bot-numero-prueba" className="sr-only">
+            Número de prueba
+          </Label>
+          <Input
+            id="bot-numero-prueba"
+            inputMode="tel"
+            autoComplete="off"
+            placeholder="11 2233-4455"
+            value={texto}
+            disabled={lleno || enCurso}
+            onChange={(e) => setTexto(e.target.value)}
+            className="min-w-0 flex-1"
+          />
+          <Button type="submit" size="sm" disabled={lleno || enCurso || !texto.trim()}>
+            <Plus className="size-4" />
+            Agregar
+          </Button>
+        </fieldset>
       </form>
       <p className={AYUDA}>
         {lleno
@@ -621,16 +639,37 @@ export function CuerpoBot({ vista }: { vista: VistaDelBot }) {
     // lleva la otra columna a cero abajo de ~424 px. Es el defecto que
     // /formas-de-pago tuvo y que `test/responsive.test.ts` no puede atrapar —
     // su umbral mira desbordes, y esto es un colapso.
-    <div className="flex flex-col gap-3 p-[14px] lg:flex-row lg:items-start lg:gap-4 lg:p-6">
-      <div className="flex min-w-0 flex-1 flex-col gap-3 lg:gap-4">
-        <Conexion vista={vista} />
-        <ModoDelBot vista={vista} />
-        <NumerosDePrueba vista={vista} />
-        <Informacion vista={vista} />
-      </div>
-      <div className="flex w-full flex-col gap-3 lg:w-[360px] lg:gap-4">
-        <Consumo vista={vista} />
-        <QueContesta />
+    //
+    // El bloqueo del plan va arriba, a todo el ancho, y por eso el envoltorio
+    // de afuera es una columna: las dos columnas de siempre quedan adentro.
+    <div className="flex flex-col gap-3 p-[14px] lg:gap-4 lg:p-6">
+      {!vista.enElPlan && (
+        <BloqueoDePlan plan={vista.planConBot} que="El bot de WhatsApp" esDuenio={vista.esDuenio} />
+      )}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 lg:gap-4">
+          <Conexion vista={vista} />
+          {/* Sin el bot en el plan, lo que cambia qué hace el bot se ve pero
+              no se toca: un `<fieldset disabled>` apaga de una todos los
+              controles de adentro —el segmentado, los campos, los botones—,
+              sin depender de que cada uno se acuerde de su `disabled`. Con
+              `contents` no dibuja nada. Conexion queda afuera a propósito:
+              Desconectar sigue andando; y Números de prueba apaga sólo el
+              alta, porque quitar tampoco se bloquea. */}
+          <fieldset disabled={!vista.enElPlan} className="contents">
+            <ModoDelBot vista={vista} />
+          </fieldset>
+          {/* Afuera del fieldset: apaga sólo el alta por su cuenta, porque
+              quitar un número sigue andando sin el plan. */}
+          <NumerosDePrueba vista={vista} />
+          <fieldset disabled={!vista.enElPlan} className="contents">
+            <Informacion vista={vista} />
+          </fieldset>
+        </div>
+        <div className="flex w-full flex-col gap-3 lg:w-[360px] lg:gap-4">
+          <Consumo vista={vista} />
+          <QueContesta />
+        </div>
       </div>
     </div>
   )

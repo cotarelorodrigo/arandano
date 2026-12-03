@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { AvisoDeLimite, textoDelCupo } from './cupo'
 
 /**
  * `Usuarios` (el default export de page.tsx) es un Server Component async que
@@ -49,5 +51,52 @@ describe('el Encabezado gana su accionMovil en el teléfono (Task 10)', () => {
     expect(bloque).toContain('icono: UserPlus')
     expect(bloque).toContain("href: '#alta'")
     expect(bloque).toContain("tono: 'accion'")
+  })
+})
+
+/**
+ * Funciones por plan, Task 4: el contador de usuarios y el aviso de límite.
+ * Viven en un componente propio (cupo.tsx) justamente para poder rendirlos
+ * acá: la página no se monta fuera de un request (ver arriba de todo).
+ */
+describe('el cupo de usuarios del plan', () => {
+  it('el contador dice "4 de 5 usuarios"', () => {
+    expect(textoDelCupo(4, 5)).toBe('4 de 5 usuarios')
+    expect(textoDelCupo(1, 3)).toBe('1 de 3 usuarios')
+  })
+
+  it('debajo del límite no hay aviso', () => {
+    expect(renderToStaticMarkup(<AvisoDeLimite activos={4} limite={5} planConMas="Profesional" />)).toBe('')
+  })
+
+  it('en el límite: el mensaje y "Disponible en <plan>" con link a /suscripcion', () => {
+    const html = renderToStaticMarkup(<AvisoDeLimite activos={5} limite={5} planConMas="Profesional" />)
+    expect(html).toContain('Tu plan permite 5 usuarios.')
+    expect(html).toMatch(/<a[^>]*href="\/suscripcion"[^>]*>[^<]*Disponible en Profesional/)
+  })
+
+  it('por encima del límite también avisa', () => {
+    // 10 de 5: el plan que se ofrece es uno que dé más de 10 (Profesional,
+    // 15), no el siguiente al límite (page.tsx lo pide contra los activos).
+    const html = renderToStaticMarkup(<AvisoDeLimite activos={10} limite={5} planConMas="Profesional" />)
+    expect(html).toContain('Tu plan permite 5 usuarios.')
+    expect(html).toContain('Disponible en Profesional')
+  })
+
+  it('si ningún plan tiene más, sólo el límite: sin link a ningún lado', () => {
+    const html = renderToStaticMarkup(<AvisoDeLimite activos={15} limite={15} planConMas={null} />)
+    expect(html).toContain('Tu plan permite 15 usuarios.')
+    expect(html).not.toContain('Disponible en')
+    expect(html).not.toContain('/suscripcion')
+  })
+
+  it('page.tsx cuenta los activos, pide el plan con más y usa los dos', () => {
+    const fuente = readFileSync('app/(app)/usuarios/page.tsx', 'utf8')
+    expect(fuente).toContain('funcionesDelRequest(sesion.tenant)')
+    expect(fuente).toContain("limite('usuarios')")
+    // Contra los activos: con 10 de 5, un plan de 5 no le sirve de nada.
+    expect(fuente).toContain("planConMasDe('usuarios', activos)")
+    expect(fuente).toContain('textoDelCupo(')
+    expect(fuente).toContain('<AvisoDeLimite')
   })
 })

@@ -10,6 +10,8 @@ import { RegistrarServiceWorker } from '@/components/service-worker'
 import { AvisosDeCobro } from '@/components/suscripcion/aviso-de-cobro'
 import { avisosDeCobro, type Aviso } from '@/lib/suscripcion/avisos'
 import { preciosDePlanes } from '@/lib/suscripcion/precios'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
+import { INTERRUPTORES, type FuncionesDelLocal } from '@/lib/planes/funciones'
 import { salir } from './acciones'
 import { log } from '@/lib/observabilidad/log'
 
@@ -22,12 +24,16 @@ export const dynamic = 'force-dynamic'
 // todo lo que cuelgue de (app), así que una pantalla nueva nace cubierta.
 export const metadata: Metadata = { robots: { index: false, follow: false } }
 
-async function avisosDeLaSesion(sesion: Sesion, ahora: Date): Promise<Aviso[]> {
+async function avisosDeLaSesion(
+  sesion: Sesion,
+  ahora: Date,
+  recortes: FuncionesDelLocal['recortes'],
+): Promise<Aviso[]> {
   const { tenant } = sesion
   try {
     const precios =
       sesion.usuario.rol === 'DUENO' && tenant.accesoHasta && tenant.planId ? await preciosDePlanes(ahora) : []
-    return avisosDeCobro({ rol: sesion.usuario.rol, tenant, precios, ahora })
+    return avisosDeCobro({ rol: sesion.usuario.rol, tenant, precios, recortes, ahora })
   } catch (e) {
     log.error(`layout: no se pudieron armar los avisos de cobro del local ${tenant.id}`, { tenant_id: tenant.id }, e)
     return []
@@ -79,7 +85,16 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   // precio vigente es un error de datos que `preciosDePlanes` hace explotar a
   // propósito), la app sigue andando sin avisos y el error queda en el log.
   const ahora = new Date()
-  const avisos = await avisosDeLaSesion(sesion, ahora)
+  // Las pestañas cuya función no está en el plan van con candado (funciones
+  // por plan, Task 5). Memoizada por request: la página y sus acciones
+  // preguntan lo mismo y la consulta corre una vez; un local exento ni la
+  // paga. A diferencia de los avisos, si esto tira la pantalla tira: la
+  // página va a hacer la misma pregunta para decidir si se bloquea, así que
+  // tragarse el error acá sólo lo correría de lugar.
+  const funciones = await funcionesDelRequest(sesion.tenant, ahora)
+  const avisos = await avisosDeLaSesion(sesion, ahora, funciones.recortes)
+
+  const bloqueadas = INTERRUPTORES.filter((f) => !funciones.tiene(f))
 
   return (
     // 15.5rem = 248 px, que es lo que dibuja design/arandano.pen. El default de
@@ -94,6 +109,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
         // de cliente. Apagada (lo normal en producción, por ahora), la pestaña
         // de Facturación no se dibuja.
         facturacion={facturacionDisponible()}
+        bloqueadas={bloqueadas}
         alSalir={salir}
       />
       {/* El SidebarTrigger vivía suelto acá (m-2 md:hidden) sólo para que en

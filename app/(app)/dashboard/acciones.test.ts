@@ -22,6 +22,11 @@ vi.mock('@/lib/tenant/prisma', () => ({
   prismaParaTenant: () => ({ venta: { findMany: (...a: unknown[]) => findMany(...a) } }),
 }))
 
+// Qué funciones tiene el local: por default, todo; el caso de funciones por
+// plan lo pisa.
+const tiene = vi.fn<(f: string) => boolean>()
+vi.mock('@/lib/planes/del-request', () => ({ funcionesDelRequest: async () => ({ tiene }) }))
+
 const SESION = {
   tenant: { id: 'tenant-1', nombre: 'Celulares Flor' },
   subdominio: 'canario',
@@ -34,6 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   exigirDuenio.mockResolvedValue(SESION)
   findMany.mockResolvedValue([])
+  tiene.mockReturnValue(true)
 })
 
 describe('el guard de exportarVentas', () => {
@@ -48,5 +54,23 @@ describe('el guard de exportarVentas', () => {
     exigirDuenio.mockRejectedValue(new Error('forbidden'))
     await expect(exportarVentas('estemes')).rejects.toThrow()
     expect(findMany, 'se consultaron las ventas sin ser dueño').not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * Funciones por plan (Task 5): el CSV es parte de los reportes. Sin
+ * `reportes` la pantalla ya no muestra el botón, pero la acción es un endpoint
+ * y se invoca sin pasar por ella, así que corta por su cuenta.
+ */
+describe('exportarVentas según el plan', () => {
+  it('sin reportes en el plan, rechaza antes de consultar', async () => {
+    tiene.mockImplementation((f) => f !== 'reportes')
+    await expect(exportarVentas('estemes')).rejects.toThrow('no están incluidos en tu plan')
+    expect(findMany, 'se consultaron las ventas sin reportes en el plan').not.toHaveBeenCalled()
+  })
+
+  it('con reportes, exporta', async () => {
+    await expect(exportarVentas('estemes')).resolves.toEqual(expect.any(String))
+    expect(tiene).toHaveBeenCalledWith('reportes')
   })
 })

@@ -1,6 +1,6 @@
 import { authParaTenant } from '@/lib/auth/para-tenant'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
-import { enTransaccionDeTenant } from '@/lib/tenant/transaccion'
+import { enTransaccionDeTenant, type ClienteTx } from '@/lib/tenant/transaccion'
 import { ErrorDeUsuario } from './errores'
 
 type RolUsuario = 'DUENO' | 'EMPLEADO'
@@ -12,6 +12,44 @@ export type EntradaCrearEmpleado = {
   email: string
   clave: string
   rol: RolUsuario
+  /** `funcionesDelRequest(...).limite('usuarios')`: null es ilimitado. Lo
+   *  pasa quien llama, y no se lee acá, para que este módulo no dependa de
+   *  cómo se resuelve el plan y los tests puedan fijarlo sin armar uno. */
+  limiteDeUsuarios: number | null
+}
+
+function errorDeLimite(limite: number): ErrorDeUsuario {
+  return new ErrorDeUsuario('LIMITE_DEL_PLAN', `Tu plan permite ${limite} usuarios. Para sumar más, cambiá de plan.`)
+}
+
+/**
+ * Cuántos usuarios activos tiene el local (dueño incluido; los desactivados
+ * no), con la fila del tenant bloqueada hasta que termine `tx`.
+ *
+ * El lock es lo que hace valer el límite con dos altas a la vez: sin él, bajo
+ * READ COMMITTED las dos cuentan 4 de 5, las dos pasan y el local queda en 6.
+ * Con él, la segunda espera a que la primera comitee y cuenta sobre lo ya
+ * escrito. Se bloquea la fila del TENANT y no las de `users`: lo que se
+ * cuida es un conjunto (los activos), y bloquear las filas que existen no
+ * frena a una fila que todavía no existe.
+ *
+ * `FOR NO KEY UPDATE` y no `FOR UPDATE`: serializa igual entre dos guardas
+ * (las dos piden el mismo modo, que choca consigo mismo), pero no choca con
+ * el `FOR KEY SHARE` que toma cada INSERT con FK a `tenants`. Con
+ * `FOR UPDATE`, mientras dure esta transacción quedaría en espera cualquier
+ * alta de cualquier tabla del local —una venta, un movimiento de stock, el
+ * signUpEmail de la otra alta—, y nada de eso tiene que ver con el límite.
+ *
+ * Que la fila vuelva se chequea: si la policy de `tenants` la escondiera (sin
+ * GUC, o con la de otro local), el SELECT no bloquearía nada y el conteo
+ * saldría 0 — la guarda pasaría de largo sin avisar.
+ */
+async function activosConElLocalBloqueado(tx: ClienteTx, tenantId: string): Promise<number> {
+  const filas = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM tenants WHERE id = ${tenantId}::uuid FOR NO KEY UPDATE
+  `
+  if (filas.length !== 1) throw new Error(`no se pudo bloquear el tenant ${tenantId} para contar sus usuarios`)
+  return tx.user.count({ where: { desactivadoEn: null } })
 }
 
 /**
@@ -85,6 +123,14 @@ export async function crearEmpleado(entrada: EntradaCrearEmpleado): Promise<{ id
   // el alta de tenants; acá sería el mismo, con empleados.
   const email = entrada.email.trim().toLowerCase()
 
+  // Primera pasada del límite, sin lock: el caso común (el local ya está en
+  // el límite y el dueño prueba igual) se frena acá, antes de crear nada. La
+  // que vale ante una carrera es la de más abajo, con el tenant bloqueado.
+  if (entrada.limiteDeUsuarios !== null) {
+    const activos = await db.user.count({ where: { desactivadoEn: null } })
+    if (activos >= entrada.limiteDeUsuarios) throw errorDeLimite(entrada.limiteDeUsuarios)
+  }
+
   // El @@unique([tenantId, email]) es la defensa real; esto sólo traduce a algo
   // legible en vez de dejar salir el error crudo. Queda una ventana entre este
   // chequeo y el signUpEmail de abajo — una carrera la puede saltear — y por
@@ -124,8 +170,34 @@ export async function crearEmpleado(entrada: EntradaCrearEmpleado): Promise<{ id
     throw new ErrorDeUsuario('MAIL_REPETIDO', `ya hay alguien con el mail ${email} en este local`)
   }
 
+  // El límite de verdad. El alta no puede ir en la misma transacción que el
+  // conteo (signUpEmail escribe por su cuenta, ver el JSDoc), así que se
+  // confirma después: con el tenant bloqueado se cuenta a todos los activos
+  // —esta alta incluida, y la de cualquier otra que haya escrito ya— y si se
+  // pasa, la propia se borra ahí mismo, en la misma transacción. Ante dos
+  // altas con 4 de 5, la primera en tomar el lock ve 6 si la otra ya
+  // insertó (y se retira) o 5 si no (y queda); la segunda cuenta sobre lo que
+  // la primera dejó. En todo orden queda exactamente una.
+  //
+  // El borrado va ADENTRO del lock y no en el catch de compensación de más
+  // abajo: borrar después de soltar el lock dejaría a la otra alta contando
+  // una fila que está por irse, y se rechazarían las dos.
+  //
+  // El rol se escribe en la misma transacción: si eso falla, se revierte
+  // todo y la compensación borra la fila igual que antes.
+  const limite = entrada.limiteDeUsuarios
+  // El límite que se pasó, o null si entró: así el throw de abajo no necesita
+  // un cast para saber que `limite` no era null.
+  let excedido: number | null
   try {
-    await db.user.update({ where: { id: creado.id }, data: { rol: entrada.rol } })
+    excedido = await enTransaccionDeTenant(entrada.tenantId, async (tx) => {
+      if (limite !== null && (await activosConElLocalBloqueado(tx, entrada.tenantId)) > limite) {
+        await tx.user.delete({ where: { id: creado.id } })
+        return limite
+      }
+      await tx.user.update({ where: { id: creado.id }, data: { rol: entrada.rol } })
+      return null
+    })
   } catch (e) {
     // Compensación, no prolijidad: la fila ya existe con el rol por default
     // (EMPLEADO), y si acá se pedía DUENO, dejarla sería peor que no haberla
@@ -138,6 +210,7 @@ export async function crearEmpleado(entrada: EntradaCrearEmpleado): Promise<{ id
     await db.user.delete({ where: { id: creado.id } }).catch(() => {})
     throw e
   }
+  if (excedido !== null) throw errorDeLimite(excedido)
 
   return { id: creado.id }
 }
@@ -259,10 +332,28 @@ export async function desactivar(entrada: { tenantId: string; usuarioId: string 
   })
 }
 
-export async function reactivar(entrada: { tenantId: string; usuarioId: string }): Promise<void> {
-  const db = prismaParaTenant(entrada.tenantId)
-  const usuario = await db.user.findUnique({ where: { id: entrada.usuarioId } })
-  if (!usuario) throw new ErrorDeUsuario('NO_EXISTE', 'ese usuario no existe en este local')
+/**
+ * Volver a habilitar a alguien suma un activo igual que un alta, así que
+ * choca con el mismo límite y con el mismo lock (ver
+ * `activosConElLocalBloqueado`). Acá sí entra todo en una transacción: no hay
+ * escritura de Better Auth en el medio.
+ */
+export async function reactivar(entrada: {
+  tenantId: string
+  usuarioId: string
+  limiteDeUsuarios: number | null
+}): Promise<void> {
+  const limite = entrada.limiteDeUsuarios
+  await enTransaccionDeTenant(entrada.tenantId, async (tx) => {
+    const activos = limite === null ? null : await activosConElLocalBloqueado(tx, entrada.tenantId)
 
-  await db.user.update({ where: { id: entrada.usuarioId }, data: { desactivadoEn: null } })
+    const usuario = await tx.user.findUnique({ where: { id: entrada.usuarioId } })
+    if (!usuario) throw new ErrorDeUsuario('NO_EXISTE', 'ese usuario no existe en este local')
+    // Ya activo: no suma a nadie, así que no hay límite que lo frene.
+    if (usuario.desactivadoEn === null) return
+
+    if (limite !== null && activos !== null && activos >= limite) throw errorDeLimite(limite)
+
+    await tx.user.update({ where: { id: entrada.usuarioId }, data: { desactivadoEn: null } })
+  })
 }

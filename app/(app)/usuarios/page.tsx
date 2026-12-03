@@ -4,8 +4,10 @@ import { Button } from '@/components/ui/button'
 import { exigirDuenio } from '@/lib/auth/sesion'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
 import { contarDuenosActivos } from '@/lib/usuarios/resumen'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import type { Permiso } from '@/lib/permisos/catalogo'
 import { CuerpoUsuarios } from './formularios'
+import { AvisoDeLimite, textoDelCupo } from './cupo'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,6 +19,17 @@ export default async function Usuarios() {
   })
 
   const duenosActivos = contarDuenosActivos(usuarios)
+
+  // El cupo del plan: activos con el dueño incluido, el mismo conteo que hace
+  // la guarda de lib/usuarios/administrar.ts. Exento o ilimitado: null, y no
+  // hay contador ni aviso que mostrar.
+  const funciones = await funcionesDelRequest(sesion.tenant)
+  const limite = funciones.limite('usuarios')
+  const activos = usuarios.filter((u) => u.desactivadoEn === null).length
+  // Contra los activos y no contra el límite: un local que bajó a Básico (3)
+  // con 10 personas no gana nada con que le ofrezcan Negocio (5). El aviso
+  // sólo se ve con activos >= límite, así que nunca se pide menos que hoy.
+  const planConMas = limite === null ? null : funciones.planConMasDe('usuarios', activos)
 
   // Una sola consulta para todas las filas, no una por empleado: la tabla ya
   // trajo la lista entera, y N consultas más sobre un pool de 5 conexiones es
@@ -41,6 +54,7 @@ export default async function Usuarios() {
             {usuarios.length === 1 ? '1 persona' : `${usuarios.length} personas`}
             {' · '}
             {duenosActivos === 1 ? '1 dueño activo' : `${duenosActivos} dueños activos`}
+            {limite === null ? null : <>{' · '}{textoDelCupo(activos, limite)}</>}
           </>
         }
         // "Agregar persona" (design/arandano.pen, nodo `tr89h`): consultado en
@@ -74,6 +88,7 @@ export default async function Usuarios() {
           cualquier fila y puede dispararlo tanto el alta como el reseteo de
           una fila cualquiera, así que necesita un estado compartido por
           encima de los dos — ver el comentario de CuerpoUsuarios. */}
+      {limite === null ? null : <AvisoDeLimite activos={activos} limite={limite} planConMas={planConMas} />}
       <CuerpoUsuarios
         usuarios={usuarios}
         usuarioActualId={sesion.usuario.id}

@@ -1,5 +1,5 @@
 import type { BaseDeTenant } from './entrar'
-import type { PreciosDeLista } from './datos'
+import type { IncluyeDePlanes, PreciosDeLista } from './datos'
 import { Formulario } from './formulario'
 import { Hero } from './hero'
 import { Nav, Pie } from './nav'
@@ -37,11 +37,14 @@ export function Landing({
   base,
   whatsapp,
   precios,
+  incluye,
 }: {
   base: BaseDeTenant
   whatsapp: string
   /** Los vigentes de `precios_de_plan`, que lee la página (ver `Planes`). */
   precios: PreciosDeLista
+  /** Lo que da cada plan, del catálogo, que también lee la página. */
+  incluye?: IncluyeDePlanes
 }) {
   return (
     // bg-card, no sólo min-h-full: el .pen pinta el frame raíz (vDLU8) con
@@ -60,7 +63,7 @@ export function Landing({
           <Video />
           <Modulos />
           <Rubros />
-          <Planes precios={precios} />
+          <Planes precios={precios} incluye={incluye} />
           <Cierre whatsapp={whatsapp}>
             {/* variante="oscura": este Formulario vive sobre la franja --marca
                 del Cierre, no sobre un fondo claro como el del Hero. */}

@@ -13,6 +13,14 @@ const procesarMensaje = vi.fn()
 const agendado = vi.fn()
 const buscarNumeros = vi.fn()
 
+// Qué funciones tiene el local. El tenant de arriba es exento (acceso_hasta
+// NULL), que no consulta nada; los casos de funciones por plan lo pisan con
+// uno que no tiene `bot`.
+const tieneBot = vi.fn<() => boolean>()
+const funcionesDelRequest = vi.fn()
+vi.mock('@/lib/planes/del-request', () => ({
+  funcionesDelRequest: (...a: unknown[]) => funcionesDelRequest(...a),
+}))
 vi.mock('@/lib/tenant/desde-request', () => ({ tenantDelRequest: () => tenantDelRequest() }))
 vi.mock('@/lib/tenant/prisma', () => ({
   prismaParaTenant: () => ({
@@ -92,6 +100,8 @@ beforeEach(() => {
   respuestasDelMes.mockResolvedValue(0)
   respuestasDeLaUltimaHora.mockResolvedValue(0)
   buscarNumeros.mockResolvedValue([])
+  tieneBot.mockReturnValue(true)
+  funcionesDelRequest.mockImplementation(async () => ({ tiene: (f: string) => f !== 'bot' || tieneBot() }))
 })
 
 describe('el webhook de WhatsApp', () => {
@@ -234,6 +244,40 @@ describe('el webhook de WhatsApp', () => {
       expect(registrarEntrante.mock.calls[0][1]).toMatchObject({ motivo: motivoEsperado })
       expect(agendado).not.toHaveBeenCalled()
     }
+
+    /**
+     * Funciones por plan (Task 5): sin `bot` en el plan, el entrante se guarda
+     * igual —el local no pierde lo que le escribieron si vuelve a prenderlo—
+     * y no se agenda respuesta, así que ni el modelo ni Kapso se enteran.
+     * Con `BOT_APAGADO`, que es lo que le pasa para el dueño: el bot está
+     * apagado, por plan y no por el switch (spec 2026-12-03, decisión 10).
+     * El circuito entero, con procesar.ts de verdad, en plan.test.ts.
+     */
+    it('sin el bot en el plan guarda y calla', async () => {
+      tieneBot.mockReturnValue(false)
+      await noContesta('BOT_APAGADO')
+      expect(funcionesDelRequest).toHaveBeenCalledWith(expect.objectContaining({ id: 'tenant-1' }))
+    })
+
+    /**
+     * Si no se puede saber el plan (la consulta tira para un local no
+     * exento), falla cerrado: el entrante se guarda igual y no se contesta.
+     * Tirar acá perdería el mensaje —antes de registrarlo— y le compraría a
+     * Kapso el ciclo de reintentos.
+     */
+    it('si no se puede leer el plan, guarda, calla y lo deja en el log', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      funcionesDelRequest.mockRejectedValue(new Error('se cayó la base'))
+      await noContesta('BOT_APAGADO')
+      expect(error).toHaveBeenCalled()
+      error.mockRestore()
+    })
+
+    it('sin el bot en el plan no lee la lista de prueba', async () => {
+      tieneBot.mockReturnValue(false)
+      await POST(pedido())
+      expect(buscarNumeros).not.toHaveBeenCalled()
+    })
 
     it('con el bot apagado guarda y calla', async () => {
       buscarBot.mockResolvedValue({ ...BOT_CONECTADO, modo: 'APAGADO' })

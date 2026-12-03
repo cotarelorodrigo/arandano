@@ -7,6 +7,15 @@
  * Reemplazarla —CLAUDE.md pide poder hacerlo— es reescribir ese archivo contra
  * este tipo, sin tocar a nadie más. Y los tests de todo lo demás usan un doble
  * de ESTE tipo, no de la librería: así ningún test del gate habla con ARCA.
+ *
+ * **La emisión, cuando exista, pregunta `tiene('arca')` antes de llamar a este
+ * puerto** (`funcionesDelRequest`, lib/planes/del-request.ts; spec
+ * docs/superpowers/specs/2026-12-03-funciones-por-plan-design.md, decisión
+ * 11). ARCA es una función del plan: sin ella el local no emite comprobantes
+ * nuevos, aunque su delegación siga verificada. Hoy lo único que habla con
+ * ARCA es la verificación de /facturacion, que ya lo pregunta en sus actions.
+ * La pregunta va en quien emite y no acá: el puerto no sabe de locales ni de
+ * planes, y no tiene por qué empezar a saber.
  */
 
 /**

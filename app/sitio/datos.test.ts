@@ -114,37 +114,24 @@ describe('los datos de la landing', () => {
     })
 
     /**
-     * La escalera es acumulativa: cada plan lista lo que AGREGA y hereda el
-     * resto con "Todo lo del X". Estos casos existen porque mover una feature
-     * de escalón —el bot bajó a Negocio, ARCA subió a Profesional— es
-     * exactamente cuando las dos listas se desincronizan sin que nada avise.
+     * La escalera ya no se escribe acá: sale del catálogo de la base
+     * (`incluyeDePlanes`, probada en lib/planes/para-precios.test.ts). Lo que
+     * queda a mano y se afirma es que los tres planes con precio no traen una
+     * lista propia que pise a la de la base.
      */
     describe('la escalera', () => {
       const porNombre = (nombre: string) => PLANES.find((plan) => plan.nombre === nombre)!
 
-      it('cada plan hereda el anterior en vez de repetirlo', () => {
-        expect(porNombre('Negocio').incluye).toContain('Todo lo del Básico')
-        expect(porNombre('Profesional').incluye).toContain('Todo lo del Negocio')
+      it('los planes con precio no escriben lo que incluyen: lo pone el catálogo', () => {
+        for (const plan of PLANES.filter((plan) => plan.clave !== null)) expect(plan.incluye).toBeUndefined()
       })
 
-      it('el bot entra en Negocio y Profesional no lo repite', () => {
-        expect(porNombre('Negocio').incluye).toContain('Bot de WhatsApp')
-        expect(porNombre('Profesional').incluye).not.toContain('Bot de WhatsApp')
-      })
-
-      it('la facturación ARCA entra recién en Profesional', () => {
-        expect(porNombre('Básico').incluye).not.toContain('Facturación ARCA')
-        expect(porNombre('Negocio').incluye).not.toContain('Facturación ARCA')
-        expect(porNombre('Profesional').incluye).toContain('Facturación ARCA')
-      })
-
-      it('ningún plan promete el bot de Instagram, que no existe', () => {
+      it('Premium sí lo escribe, y no promete el bot de Instagram, que no existe', () => {
         // El ciclo del bot construyó WhatsApp y dejó Instagram para más
         // adelante (CLAUDE.md). Prometerlo en una tabla de precios es una
         // promesa comercial, no una aspiración de roadmap.
-        for (const plan of PLANES) {
-          for (const item of plan.incluye) expect(item).not.toContain('Instagram')
-        }
+        expect(porNombre('Premium').incluye?.length).toBeGreaterThan(0)
+        for (const item of porNombre('Premium').incluye ?? []) expect(item).not.toContain('Instagram')
       })
 
       it('el detalle de cada plan no contradice lo que incluye', () => {
@@ -152,12 +139,6 @@ describe('los datos de la landing', () => {
         // subtítulo que dice lo contrario que la lista de abajo es de las
         // cosas que nadie relee al cambiar un número.
         expect(porNombre('Básico').detalle).not.toContain('una persona')
-      })
-
-      it('la cantidad de usuarios sube con el plan', () => {
-        expect(porNombre('Básico').incluye).toContain('3 usuarios')
-        expect(porNombre('Negocio').incluye).toContain('5 usuarios')
-        expect(porNombre('Profesional').incluye).toContain('15 usuarios')
       })
     })
 

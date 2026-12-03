@@ -21,6 +21,13 @@ vi.mock('@/lib/db', () => ({
   },
 }))
 
+// El check de planes consulta funciones por plan con Prisma (lib/planes/
+// funciones.ts), no por el pool: se mockea acá con la respuesta sana de un
+// trial. Contra la base lo prueba test/health-planes.test.ts.
+vi.mock('@/lib/planes/funciones', () => ({
+  funcionesDelLocal: async () => ({ tiene: () => true, limite: () => 15 }),
+}))
+
 describe('GET /api/health', () => {
   beforeEach(() => {
     query.mockReset()

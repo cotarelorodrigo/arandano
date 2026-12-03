@@ -21,7 +21,14 @@ import type { RolUsuario } from './sesion'
  * el sidebar —no es una restricción de acceso, es dónde aterriza—, y esa es la
  * diferencia con `exigirDuenio()` (lib/auth/sesion.ts), que sí cierra una
  * pantalla.
+ *
+ * Salvo que el plan del local no tenga `reportes`: ahí el tablero es una
+ * pantalla con candado, y abrir ahí sería recibir al dueño con un "no tenés
+ * esto" cada mañana. Lo bloqueado se ve —sigue en el sidebar, con su
+ * candado— pero no es la puerta de entrada (spec 2026-12-03 de funciones por
+ * plan, decisión 4). Por eso el segundo argumento: `tiene('reportes')` de
+ * `funcionesDelRequest`, que para un exento es siempre `true` y no consulta.
  */
-export function destinoAlEntrar(rol: RolUsuario): string {
-  return rol === 'DUENO' ? '/dashboard' : '/vender'
+export function destinoAlEntrar(rol: RolUsuario, tieneReportes: boolean): string {
+  return rol === 'DUENO' && tieneReportes ? '/dashboard' : '/vender'
 }

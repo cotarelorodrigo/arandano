@@ -4,11 +4,13 @@ import { tenantDelRequest } from '@/lib/tenant/desde-request'
 import { piezasDeOrigen } from '@/lib/auth/origen'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { destinoAlEntrar } from '@/lib/auth/destino'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { Landing } from '@/app/sitio/landing'
 import type { BaseDeTenant } from '@/app/sitio/entrar'
-import type { PreciosDeLista } from '@/app/sitio/datos'
+import type { IncluyeDePlanes, PreciosDeLista } from '@/app/sitio/datos'
 import { preciosDePlanes } from '@/lib/suscripcion/precios'
 import { log } from '@/lib/observabilidad/log'
+import { incluyeDePlanes } from '@/lib/planes/para-precios'
 
 const TITULO = 'Arándano — el sistema para tu negocio'
 const DESCRIPCION =
@@ -68,14 +70,22 @@ export const dynamic = 'force-dynamic'
 // fuera async, el elemento que devuelve Home dejaría de poder renderizarse con
 // renderToStaticMarkup, que es el único método de render que tienen los tests
 // de este repo (no hay jsdom). El await vive en Home, que ya era async.
-function PaginaApex({ base, precios }: { base: BaseDeTenant; precios: PreciosDeLista }) {
+function PaginaApex({
+  base,
+  precios,
+  incluye,
+}: {
+  base: BaseDeTenant
+  precios: PreciosDeLista
+  incluye: IncluyeDePlanes
+}) {
 
   // Sin default: un wa.me con un número vacío manda a la nada, y un número
   // inventado manda al WhatsApp de un desconocido. Si falta, la landing sale
   // sin el link.
   const whatsapp = process.env.WHATSAPP_CONTACTO ?? ''
 
-  return <Landing base={base} whatsapp={whatsapp} precios={precios} />
+  return <Landing base={base} whatsapp={whatsapp} precios={precios} incluye={incluye} />
 }
 
 /**
@@ -106,11 +116,30 @@ async function preciosDeLaLanding(ahora: Date): Promise<PreciosDeLista> {
 }
 
 /**
+ * Lo que da cada plan, del catálogo de funciones (`incluyeDePlanes`): la
+ * tarjeta lista lo mismo que el servidor hace cumplir.
+ *
+ * Mismo criterio que los precios, y por el mismo motivo: si la lectura tira,
+ * la landing sale igual y cada tarjeta sin lista, con el error en el log. Una
+ * lista vacía es peor que una lista, pero mejor que una página caída — y
+ * inventar una a mano sería volver a prometer lo que la base no dice.
+ */
+async function incluyeDeLaLanding(ahora: Date): Promise<IncluyeDePlanes> {
+  try {
+    return await incluyeDePlanes(ahora)
+  } catch (e) {
+    log.error('la landing no pudo leer lo que incluye cada plan', {}, e)
+    return {}
+  }
+}
+
+/**
  * `/` no es una pantalla: es la aplicación abierta en la pestaña por defecto.
  *
  * Para un tenant con sesión esto redirige y no renderiza nada. El destino
  * depende del rol —`destinoAlEntrar`, lib/auth/destino.ts—: un `DUENO` cae en
- * /dashboard, un `EMPLEADO` en /vender. En cualquiera de los dos, el shell de
+ * /dashboard (o en /vender si su plan no trae `reportes`), un `EMPLEADO` en
+ * /vender. En cualquiera de los dos, el shell de
  * app/(app)/layout.tsx pone la navegación, la identidad y el contexto.
  *
  * El ápex se queda: llega por DNS y no por path, así que no hay forma de
@@ -128,8 +157,9 @@ export default async function Home() {
     // piezasDeOrigen() también tira si falta DOMINIO_BASE, igual que
     // tenantDelRequest(), así que acá no hay ningún caso nuevo que atajar.
     const { protocolo, dominioBase, puerto } = await piezasDeOrigen()
-    const precios = await preciosDeLaLanding(new Date())
-    return <PaginaApex base={{ protocolo, dominio: dominioBase, puerto }} precios={precios} />
+    const ahora = new Date()
+    const [precios, incluye] = await Promise.all([preciosDeLaLanding(ahora), incluyeDeLaLanding(ahora)])
+    return <PaginaApex base={{ protocolo, dominio: dominioBase, puerto }} precios={precios} incluye={incluye} />
   }
 
   // notFound() y forbidden() están tipadas como `never`, así que TypeScript
@@ -150,5 +180,7 @@ export default async function Home() {
   // test/rutas-con-guard.test.ts con esa razón escrita.
   const sesion = await exigirSesion()
 
-  redirect(destinoAlEntrar(sesion.usuario.rol))
+  // El destino también depende de si el plan trae `reportes` (ver destinoAlEntrar).
+  const funciones = await funcionesDelRequest(resolucion.tenant)
+  redirect(destinoAlEntrar(sesion.usuario.rol, funciones.tiene('reportes')))
 }

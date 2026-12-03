@@ -72,15 +72,18 @@ beforeAll(async () => {
 
   const origen = await origenDelRequest(subdominio)
   await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId, origen, nombre: 'Un vendedor',
     email: MAIL_EMPLEADO, clave: CLAVE, rol: 'EMPLEADO',
   })
   const conPermiso = await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId, origen, nombre: 'El encargado',
     email: MAIL_EMPLEADO_CON_PERMISO, clave: CLAVE, rol: 'EMPLEADO',
   })
   await otorgar({ tenantId: estado.tenantId, usuarioId: conPermiso.id, permiso: 'CANJE_VALORES' })
   await administrar.crearEmpleado({
+    limiteDeUsuarios: null,
     tenantId: estado.tenantId, origen, nombre: 'La dueña',
     email: MAIL_DUENO, clave: CLAVE, rol: 'DUENO',
   })

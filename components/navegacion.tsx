@@ -2,13 +2,14 @@
 
 import Link from 'next/link'
 import {
-  ArrowLeftRight, Bot, Contact, CreditCard, FileCheck, LayoutDashboard, Package, ReceiptText, ShoppingCart, Users, Wallet,
-  Wrench,
+  ArrowLeftRight, Bot, Contact, CreditCard, FileCheck, LayoutDashboard, Lock, Package, ReceiptText, ShoppingCart, Users,
+  Wallet, Wrench,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import type { RolUsuario } from '@/lib/auth/sesion'
 import type { Permiso } from '@/lib/permisos/catalogo'
+import type { Interruptor } from '@/lib/planes/funciones'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 
 // Las pestañas de la aplicación, en un solo lugar.
@@ -33,6 +34,16 @@ type Pestana = {
    * ni un rol: es si la capacidad existe en este entorno.
    */
   soloConFacturacion?: boolean
+  /**
+   * La función del plan que la pantalla necesita (funciones por plan, Task 5).
+   * Sin ella la pestaña NO se esconde: se dibuja con candado y sigue llevando
+   * a su página, que muestra en qué plan está. Lo bloqueado se ve — es la
+   * única pista que tiene el dueño de que existe.
+   *
+   * Se suma a las otras puertas, no las reemplaza: lo que el rol, el permiso o
+   * el entorno esconden sigue escondido.
+   */
+  funcion?: Interruptor
 }
 
 /**
@@ -54,7 +65,7 @@ export const PESTANAS: Pestana[] = [
   // Esconder la pestaña es sólo una de las tres puertas: la página y
   // `exportarVentas` re-exigen por su cuenta, porque la URL se tipea y una
   // server action es un endpoint.
-  { href: '/dashboard', texto: 'Dashboard', icono: LayoutDashboard, soloDueno: true },
+  { href: '/dashboard', texto: 'Dashboard', icono: LayoutDashboard, soloDueno: true, funcion: 'reportes' },
   // El historial de cierres de caja (ciclo del arqueo, 2026-10-18). Al lado
   // del tablero porque es lo mismo para el dueño: información de gestión.
   // `soloDueno` y no un permiso delegable, por la misma decisión que
@@ -86,7 +97,7 @@ export const PESTANAS: Pestana[] = [
   // `/bot` y no `/whatsapp`: CLAUDE.md promete el bot en "WhatsApp/Instagram",
   // así que el día que entre el segundo canal la ruta no se renombra. El rótulo
   // sí nombra WhatsApp, que es lo que hoy hace.
-  { href: '/bot', texto: 'Bot de WhatsApp', icono: Bot, permiso: 'BOT' },
+  { href: '/bot', texto: 'Bot de WhatsApp', icono: Bot, permiso: 'BOT', funcion: 'bot' },
   { href: '/usuarios', texto: 'Usuarios', icono: Users, soloDueno: true },
   // Los datos fiscales del local y la delegación en ARCA (spec
   // 2026-11-29-facturacion-arca-design.md, decisión 5). `soloDueno` porque es
@@ -101,6 +112,7 @@ export const PESTANAS: Pestana[] = [
     icono: FileCheck,
     soloDueno: true,
     soloConFacturacion: true,
+    funcion: 'arca',
   },
 ]
 
@@ -135,12 +147,18 @@ export function Navegacion({
   rol,
   permisos,
   facturacion = false,
+  bloqueadas = [],
 }: {
   rol: RolUsuario
   permisos: readonly Permiso[]
   /** Si la facturación electrónica está encendida. `false` por defecto: falla
    *  cerrado, igual que el módulo. */
   facturacion?: boolean
+  /** Las funciones que el plan del local no tiene; sus pestañas llevan
+   *  candado. Las resuelve el layout (`funcionesDelRequest`). Vacío por
+   *  default, y acá no es fallar abierto: el candado es sólo la señal, y la
+   *  puerta de verdad la cierran la página y cada acción en el servidor. */
+  bloqueadas?: readonly Interruptor[]
 }) {
   const ruta = usePathname()
 
@@ -156,6 +174,7 @@ export function Navegacion({
           (!p.soloConFacturacion || facturacion),
       ).map((p) => {
         const activa = estaActiva(p.href, ruta)
+        const bloqueada = p.funcion !== undefined && bloqueadas.includes(p.funcion)
         return (
           <SidebarMenuItem key={p.href}>
             {/* isActive pinta el fondo y el color; aria-current es lo que un
@@ -177,9 +196,25 @@ export function Navegacion({
               isActive={activa}
               className="h-auto gap-[11px] rounded-[9px] p-[9px] px-3 font-medium data-active:font-semibold [&_svg]:size-[17px]"
             >
-              <Link href={p.href} aria-current={activa ? 'page' : undefined}>
+              <Link
+                href={p.href}
+                aria-current={activa ? 'page' : undefined}
+                data-bloqueada={bloqueada ? 'true' : undefined}
+              >
                 <p.icono aria-hidden="true" />
                 <span>{p.texto}</span>
+                {/* El candado al final del renglón, chico y en gris: dice
+                    "esto no está en tu plan" sin competir con el ícono de la
+                    pestaña. `size-[13px]!` porque el `[&_svg]:size-[17px]` del
+                    botón le gana por especificidad a cualquier size suelto. El
+                    texto oculto es lo que oye un lector de pantalla: el ícono
+                    va con aria-hidden como todos los de esta lista. */}
+                {bloqueada ? (
+                  <>
+                    <Lock aria-hidden="true" className="ml-auto size-[13px]! text-muted-foreground" />
+                    <span className="sr-only">No incluido en tu plan</span>
+                  </>
+                ) : null}
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

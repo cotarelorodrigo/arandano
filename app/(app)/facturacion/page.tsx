@@ -2,6 +2,7 @@ import { Encabezado } from '@/components/shell/encabezado'
 import { exigirDuenio } from '@/lib/auth/sesion'
 import { configuracionFiscal } from '@/lib/facturacion/configuracion'
 import { entornoArca } from '@/lib/facturacion/entorno'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { CuerpoFacturacion } from './cuerpo'
 
 // No se cachea: el estado cambia cuando Arándano acepta la delegación, que no
@@ -24,6 +25,10 @@ export default async function Facturacion() {
   const sesion = await exigirDuenio()
   const entorno = entornoArca(process.env)
   const configuracion = entorno.habilitada ? await configuracionFiscal(sesion.tenant.id) : null
+  // ARCA en el plan del local (funciones por plan, Task 5): sin él, la
+  // configuración se ve en sólo lectura con el bloqueo arriba. Memoizada por
+  // request, así que el layout ya pagó la consulta (y un exento no la paga).
+  const funciones = await funcionesDelRequest(sesion.tenant)
 
   return (
     <>
@@ -35,6 +40,8 @@ export default async function Facturacion() {
         // Por el ambiente de ARCA y no por el stack: lo que cambia el trámite
         // es contra qué ARCA se habla, no en qué máquina corre la app.
         enHomologacion={entorno.habilitada && entorno.ambiente === 'test'}
+        arcaEnElPlan={funciones.tiene('arca')}
+        planConArca={funciones.disponibleEn('arca')}
       />
     </>
   )

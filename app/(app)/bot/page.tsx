@@ -12,6 +12,7 @@ import { modeloConfigurado } from '@/lib/bot/agente'
 import { respuestasDelMes, sinRespuestaEnPruebaDelMes } from '@/lib/bot/limites'
 import { subtituloDelModo } from '@/lib/bot/modo'
 import { formatearFechaCorta } from '@/lib/formato/mostrar'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { BotonDeConexion, CuerpoBot, type NumeroOfrecido, type VistaDelBot } from './formularios'
 import { log } from '@/lib/observabilidad/log'
 
@@ -36,6 +37,15 @@ export default async function PantallaDelBot() {
 
   const esDuenio = sesion.usuario.rol === 'DUENO'
 
+  // El bot en el plan del local (funciones por plan, Task 5), DESPUÉS del
+  // gate del rollout: donde el bot todavía no existe, la pantalla tampoco, y
+  // un "disponible en Negocio" anunciaría algo que ahí no se ofrece. Sin el
+  // bot en el plan la pantalla abre igual —lo bloqueado se ve—: el bloqueo
+  // arriba, lo hecho a la vista, y lo que cambia al bot apagado. Memoizada
+  // por request: el layout ya pagó la consulta.
+  const funciones = await funcionesDelRequest(sesion.tenant)
+  const enElPlan = funciones.tiene('bot')
+
   const bot = await botDelLocal(sesion.tenant.id)
   const conectado = bot.phoneNumberId !== null
 
@@ -55,7 +65,9 @@ export default async function PantallaDelBot() {
    * TODO deploy hace rollback.
    */
   let numeros: NumeroOfrecido[] = []
-  if (!conectado && bot.kapsoCustomerId) {
+  // Sin el bot en el plan tampoco: no se ofrece confirmar ninguno, así que
+  // preguntarle a Kapso sería una llamada de red para nada.
+  if (!conectado && bot.kapsoCustomerId && enElPlan) {
     try {
       numeros = (await numerosDisponibles(sesion.tenant.id)).map((n) => ({
         phoneNumberId: n.phoneNumberId,
@@ -97,15 +109,26 @@ export default async function PantallaDelBot() {
     kapsoListo: kapsoConfigurado(),
     modeloListo: modeloConfigurado(),
     numeros,
+    enElPlan,
+    planConBot: enElPlan ? null : funciones.disponibleEn('bot'),
   }
+
+  // Conectar es empezar algo, y sin el bot en el plan no se empieza: el
+  // disparador no se dibuja (la acción rechaza igual).
+  const ofrecerConexion = !conectado && enElPlan
 
   return (
     <>
       <Encabezado
         titulo="Bot de WhatsApp"
+        // Sin el bot en el plan no contesta, diga lo que diga el modo
+        // guardado: el webhook corta antes del modelo. "Contestando" sería
+        // mentir.
         subtitulo={
           conectado
-            ? `${bot.numeroVisible ?? 'Conectado'} · ${subtituloDelModo(bot.modo)}`
+            ? `${bot.numeroVisible ?? 'Conectado'} · ${
+                enElPlan ? subtituloDelModo(bot.modo) : 'No incluido en tu plan'
+              }`
             : 'Sin conectar'
         }
         // Un elemento y no una función: pasarle una función como prop a un
@@ -114,14 +137,14 @@ export default async function PantallaDelBot() {
         // `kapsoListo`—, que es lo que verifica
         // test/permisos-en-las-dos-copias.test.ts.
         acciones={
-          conectado ? undefined : (
+          ofrecerConexion ? (
             <BotonDeConexion esDuenio={esDuenio} kapsoListo={vista.kapsoListo} />
-          )
+          ) : undefined
         }
         controlMovil={
-          conectado ? undefined : (
+          ofrecerConexion ? (
             <BotonDeConexion esDuenio={esDuenio} kapsoListo={vista.kapsoListo} movil />
-          )
+          ) : undefined
         }
       />
       <CuerpoBot vista={vista} />

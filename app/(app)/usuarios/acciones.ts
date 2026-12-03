@@ -1,13 +1,14 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { exigirDuenio } from '@/lib/auth/sesion'
+import { exigirDuenio, type Sesion } from '@/lib/auth/sesion'
 import { origenDelRequest } from '@/lib/auth/origen'
 import { crearEmpleado, resetearClave, desactivar, reactivar } from '@/lib/usuarios/administrar'
 import { ErrorDeUsuario } from '@/lib/usuarios/errores'
 import { comoPermiso } from '@/lib/permisos/catalogo'
 import { otorgar, revocar } from '@/lib/permisos/administrar'
 import { ErrorDePermiso } from '@/lib/permisos/errores'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 
 export type EstadoUsuarios = {
   error: string | null
@@ -33,13 +34,21 @@ export type EstadoUsuarios = {
 
 /** Cada action vuelve a exigir dueño: que la pantalla no se muestre no es una
  *  defensa, porque una action se puede invocar sin pasar por la pantalla. */
-async function comoDuenio<T>(fn: (tenantId: string, origen: string) => Promise<T>) {
+async function comoDuenio<T>(
+  fn: (tenantId: string, origen: string, sesion: Sesion) => Promise<T>,
+) {
   const sesion = await exigirDuenio()
   // origenDelRequest necesita el subdominio YA resuelto (ver lib/auth/origen.ts);
   // sesion.subdominio es exactamente ese valor, el mismo que usa sesion.ts para
   // construirse a sí misma.
   const origen = await origenDelRequest(sesion.subdominio)
-  return fn(sesion.tenant.id, origen)
+  return fn(sesion.tenant.id, origen, sesion)
+}
+
+/** El límite de usuarios del plan, leído en el servidor: que la pantalla
+ *  avise no frena a quien invoca la action sin pasar por ella. */
+async function limiteDeUsuarios(sesion: Sesion): Promise<number | null> {
+  return (await funcionesDelRequest(sesion.tenant)).limite('usuarios')
 }
 
 function traducir(e: unknown): EstadoUsuarios {
@@ -51,7 +60,7 @@ export async function altaEmpleado(_e: EstadoUsuarios, datos: FormData): Promise
   try {
     const clave = String(datos.get('clave') ?? '')
     const nombre = String(datos.get('nombre') ?? '').trim()
-    await comoDuenio((tenantId, origen) =>
+    await comoDuenio(async (tenantId, origen, sesion) =>
       crearEmpleado({
         tenantId,
         origen,
@@ -59,6 +68,7 @@ export async function altaEmpleado(_e: EstadoUsuarios, datos: FormData): Promise
         email: String(datos.get('email') ?? '').trim(),
         clave,
         rol: datos.get('rol') === 'DUENO' ? 'DUENO' : 'EMPLEADO',
+        limiteDeUsuarios: await limiteDeUsuarios(sesion),
       }),
     )
     revalidatePath('/usuarios')
@@ -102,7 +112,13 @@ export async function baja(_e: EstadoUsuarios, datos: FormData): Promise<EstadoU
 
 export async function alta(_e: EstadoUsuarios, datos: FormData): Promise<EstadoUsuarios> {
   try {
-    await comoDuenio((tenantId) => reactivar({ tenantId, usuarioId: String(datos.get('usuarioId')) }))
+    await comoDuenio(async (tenantId, _origen, sesion) =>
+      reactivar({
+        tenantId,
+        usuarioId: String(datos.get('usuarioId')),
+        limiteDeUsuarios: await limiteDeUsuarios(sesion),
+      }),
+    )
     revalidatePath('/usuarios')
     return { error: null, aviso: 'Usuario reactivado.', claveGenerada: null }
   } catch (e) {

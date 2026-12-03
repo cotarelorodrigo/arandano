@@ -29,6 +29,16 @@ vi.mock('@/lib/bot/limites', () => ({
   sinRespuestaEnPruebaDelMes: () => sinRespuestaEnPruebaDelMes(),
 }))
 
+// Qué funciones tiene el local: por default, todo; los casos de funciones por
+// plan lo pisan.
+const tiene = vi.fn<(f: string) => boolean>()
+vi.mock('@/lib/planes/del-request', () => ({
+  funcionesDelRequest: async () => ({
+    tiene,
+    disponibleEn: (f: string) => (f === 'bot' ? 'Negocio' : null),
+  }),
+}))
+
 const notFound = vi.fn(() => {
   throw new Error('NEXT_NOT_FOUND')
 })
@@ -80,6 +90,7 @@ beforeEach(() => {
   modeloConfigurado.mockReturnValue(true)
   respuestasDelMes.mockResolvedValue(0)
   sinRespuestaEnPruebaDelMes.mockResolvedValue(0)
+  tiene.mockReturnValue(true)
 })
 
 describe('/bot', () => {
@@ -336,5 +347,99 @@ describe('/bot', () => {
       expect(html).not.toContain('Mientras estuvo en prueba')
       expect(sinRespuestaEnPruebaDelMes).not.toHaveBeenCalled()
     })
+  })
+})
+
+/**
+ * Funciones por plan (Task 5): sin `bot` en el plan, la pantalla abre igual
+ * —lo bloqueado se ve— con el bloqueo arriba y todo lo que cambia al bot
+ * apagado. Lo hecho se sigue viendo: el número, el consumo, lo que el bot sabe
+ * del local. La puerta de verdad son las acciones (acciones.test.ts).
+ */
+describe('/bot sin bot en el plan', () => {
+  beforeEach(() => {
+    tiene.mockImplementation((f) => f !== 'bot')
+  })
+
+  it('al dueño: el bloqueo con el plan que lo incluye y el link para cambiarlo', async () => {
+    const html = await render()
+    expect(html).toContain('data-bloqueo-de-plan')
+    expect(html).toContain('El bot de WhatsApp está disponible en el plan Negocio.')
+    expect(html).toContain('href="/suscripcion"')
+  })
+
+  it('a un empleado con BOT: el mismo bloqueo, sin link a una pantalla que le da 403', async () => {
+    exigirPermiso.mockResolvedValue({
+      tenant: { id: 'tenant-1', nombre: 'Celulares Flor' },
+      subdominio: 'flor',
+      usuario: { rol: 'EMPLEADO' },
+    })
+    const html = await render()
+    expect(html).toContain('El bot de WhatsApp está disponible en el plan Negocio.')
+    expect(html).not.toContain('/suscripcion')
+  })
+
+  it('sin número: no ofrece conectar uno', async () => {
+    const html = await render()
+    expect(html).not.toContain('Conectar mi WhatsApp')
+    expect(html).not.toContain('Conectá el WhatsApp del local')
+  })
+
+  it('con número: se ve todo, con los controles apagados, y Desconectar sigue', async () => {
+    botDelLocal.mockResolvedValue({ ...CONECTADO, modo: 'TODOS' })
+    respuestasDelMes.mockResolvedValue(37)
+    const html = await render()
+    // Lo hecho se sigue viendo.
+    expect(html).toContain('+54 9 11 5555 0000')
+    expect(html).toContain('una waflería')
+    expect(html).toContain('Este mes')
+    // El encabezado no dice "Contestando": no contesta.
+    expect(html).not.toContain('Contestando')
+    expect(html).toContain('No incluido en tu plan')
+    // El modo y la información, cada uno adentro de un fieldset apagado.
+    const apagados = [...html.matchAll(/<fieldset[^>]*disabled[^>]*>([\s\S]*?)<\/fieldset>/g)].map((m) => m[1])
+    expect(apagados.some((f) => f.includes('Sólo prueba'))).toBe(true)
+    expect(apagados.some((f) => f.includes('una waflería'))).toBe(true)
+    // Sacar algo nunca se bloquea: Desconectar está, y fuera de lo apagado.
+    expect(html).toContain('Desconectar')
+    expect(apagados.some((f) => f.includes('Desconectar'))).toBe(false)
+  })
+
+  // Ruling 10: agregar un número de prueba es empezar algo y se apaga; quitar
+  // uno es sacar, y sigue andando.
+  it('con números de prueba: agregar apagado, quitar habilitado', async () => {
+    botDelLocal.mockResolvedValue(CONECTADO)
+    numerosDePruebaDelLocal.mockResolvedValue([
+      { id: 'np_1', digitos: '1155550000', ultimoMensajeEn: null },
+    ])
+    const html = await render()
+    const apagados = [...html.matchAll(/<fieldset[^>]*disabled[^>]*>([\s\S]*?)<\/fieldset>/g)].map((m) => m[1])
+    expect(apagados.some((f) => f.includes('Agregar'))).toBe(true)
+    const quitar = html.match(/<button[^>]*aria-label="Quitar [^"]*"[^>]*>/)?.[0] ?? ''
+    expect(quitar, 'no se dibujó el botón de quitar').not.toBe('')
+    // El atributo, no las clases `disabled:*` de Tailwind que trae Button.
+    expect(quitar).not.toMatch(/\sdisabled(=""|[\s>])/)
+    expect(apagados.some((f) => f.includes('aria-label="Quitar'))).toBe(false)
+  })
+
+  it('con número y uno por confirmar: no ofrece confirmarlo', async () => {
+    botDelLocal.mockResolvedValue({ ...SIN_CONECTAR, kapsoCustomerId: 'cus_1' })
+    numerosDisponibles.mockResolvedValue([{ phoneNumberId: 'pn_9', numeroVisible: '+54 9 11 4444 0000' }])
+    expect(await render()).not.toContain('Es este, conectalo')
+  })
+
+  it('con bot en el plan: ni bloqueo ni controles apagados', async () => {
+    tiene.mockReturnValue(true)
+    botDelLocal.mockResolvedValue(CONECTADO)
+    const html = await render()
+    expect(html).not.toContain('data-bloqueo-de-plan')
+    expect(html).not.toMatch(/<fieldset[^>]*disabled/)
+  })
+
+  // El rollout manda: fuera de BOT_HABILITADO_EN la pantalla no existe, y el
+  // plan no la convierte en un cartel.
+  it('fuera del rollout sigue siendo notFound', async () => {
+    process.env.BOT_HABILITADO_EN = 'otro'
+    await expect(render()).rejects.toThrow('NEXT_NOT_FOUND')
   })
 })

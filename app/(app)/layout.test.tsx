@@ -34,6 +34,15 @@ vi.mock('./acciones', () => ({ salir: vi.fn() }))
 const preciosDePlanes = vi.fn<() => Promise<unknown[]>>()
 vi.mock('@/lib/suscripcion/precios', () => ({ preciosDePlanes: () => preciosDePlanes() }))
 
+// Qué funciones tiene el local (lib/planes/del-request.ts), para el candado de
+// las pestañas. Toca Postgres para un local no exento, así que se mockea: por
+// default tiene todo, y los casos de funciones por plan lo pisan.
+const tiene = vi.fn<(f: string) => boolean>()
+const funcionesDelRequest = vi.fn()
+vi.mock('@/lib/planes/del-request', () => ({
+  funcionesDelRequest: (...a: unknown[]) => funcionesDelRequest(...a),
+}))
+
 async function render() {
   const { default: LayoutApp } = await import('@/app/(app)/layout')
   const elemento = await LayoutApp({ children: <p>contenido</p> })
@@ -49,6 +58,10 @@ describe('layout de la aplicación', () => {
     permisosDe.mockResolvedValue(new Set())
     preciosDePlanes.mockReset()
     preciosDePlanes.mockResolvedValue([])
+    tiene.mockReset()
+    tiene.mockReturnValue(true)
+    funcionesDelRequest.mockReset()
+    funcionesDelRequest.mockImplementation(async () => ({ tiene, recortes: [] }))
     exigirSesion.mockResolvedValue({
       tenant: { id: 'un-id', nombre: 'Local de prueba', estado: 'ACTIVO' },
       usuario: { id: 'otro-id', nombre: 'Quien sea', rol: 'DUENO' },
@@ -192,6 +205,35 @@ describe('layout de la aplicación', () => {
     expect(await render()).toContain('href="/bot"')
   })
 
+  /**
+   * Funciones por plan (Task 5): el layout le pregunta al plan y le pasa al
+   * sidebar qué pestañas van con candado. Lo que dibuja cada combinación lo
+   * prueba components/navegacion.test.tsx; acá, que el layout CABLEE la
+   * respuesta del plan y no un valor fijo — en las dos direcciones.
+   */
+  it('sin bot en el plan, la pestaña del bot se dibuja con candado', async () => {
+    tiene.mockImplementation((f) => f !== 'bot')
+    const html = await render()
+    const bot = html.match(/<a[^>]*href="\/bot"[^>]*>/)?.[0] ?? ''
+    expect(bot).toContain('data-bloqueada="true"')
+    expect(funcionesDelRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'un-id' }),
+      expect.any(Date),
+    )
+  })
+
+  it('con todo en el plan, ninguna pestaña lleva candado', async () => {
+    expect(await render()).not.toContain('data-bloqueada')
+  })
+
+  // El gate del rollout manda sobre el plan: si BOT_HABILITADO_EN esconde la
+  // pestaña, sin bot en el plan sigue escondida (no aparece con candado).
+  it('si el rollout esconde el bot, el plan no lo destapa', async () => {
+    process.env.BOT_HABILITADO_EN = 'wafflespro'
+    tiene.mockImplementation((f) => f !== 'bot')
+    expect(await render()).not.toContain('href="/bot"')
+  })
+
   it('renderiza el contenido de adentro', async () => {
     const html = await render()
     expect(html).toContain('contenido')
@@ -252,6 +294,19 @@ describe('layout de la aplicación', () => {
       expect(html).toContain('Ir a suscripción')
     })
 
+    it('los recortes de funcionesDelRequest llegan al dueño', async () => {
+      const recortes = [{ rotulo: 'Bot de WhatsApp', valor: 0, desde: new Date('2027-01-20T15:00:00.000Z') }]
+      funcionesDelRequest.mockImplementation(async () => ({ tiene, recortes }))
+      exigirSesion.mockResolvedValue({
+        tenant: { id: 'un-id', nombre: 'Local de prueba', estado: 'ACTIVO', accesoHasta: new Date('2027-02-01'), acceso: 'normal', planId: null },
+        usuario: { id: 'otro-id', nombre: 'Quien sea', rol: 'DUENO' },
+        subdominio: 'prueba',
+      })
+      const html = await render()
+      expect(html).toContain('data-aviso="recorte"')
+      expect(html).toContain('tu plan deja de incluir Bot de WhatsApp.')
+    })
+
     it('al empleado en gracia le dice que avise al dueño, sin link a una pantalla que le da 403', async () => {
       exigirSesion.mockResolvedValue(enGracia('EMPLEADO'))
       const html = await render()
@@ -292,6 +347,7 @@ describe('el shell sigue emitiendo lo que el ticket oculta al imprimir', () => {
   // render() se cae al desestructurar sesion.tenant.
   beforeEach(() => {
     vi.resetModules()
+    funcionesDelRequest.mockImplementation(async () => ({ tiene: () => true }))
     exigirSesion.mockReset()
     exigirSesion.mockResolvedValue({
       tenant: { id: 'un-id', nombre: 'Local de prueba', estado: 'ACTIVO' },
