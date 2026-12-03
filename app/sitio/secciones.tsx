@@ -1,7 +1,7 @@
 import { Box, Check } from 'lucide-react'
 import { ANCHO, EncabezadoDeSeccion } from './base'
 import { Revelar, TarjetaAnimada } from './movimiento'
-import { MODULOS, NUCLEO, PLANES, montoDeLista, type Plan, type PreciosDeLista } from './datos'
+import { MODULOS, NUCLEO, PLANES, montoDeLista, type IncluyeDePlanes, type Plan, type PreciosDeLista } from './datos'
 import { IndiceDeRubros } from './rubros'
 import { Button } from '@/components/ui/button'
 import estilos from './cierre.module.css'
@@ -185,7 +185,15 @@ export function Rubros() {
  * o con un número inventado es peor que ninguna. Premium no tiene clave y sale
  * siempre, con su texto.
  */
-export function Planes({ precios }: { precios: PreciosDeLista }) {
+export function Planes({
+  precios,
+  incluye = {},
+}: {
+  precios: PreciosDeLista
+  /** Lo que da cada plan, del catálogo (`incluyeDePlanes`). Un plan sin
+   *  entrada sale con la lista vacía: la tarjeta no se cae. */
+  incluye?: IncluyeDePlanes
+}) {
   const ofrecidos = PLANES.flatMap((plan): { plan: Plan; monto: number | null }[] => {
     if (plan.clave === null) return [{ plan, monto: null }]
     const monto = precios[plan.clave]
@@ -236,7 +244,7 @@ export function Planes({ precios }: { precios: PreciosDeLista }) {
               <p className="text-xs text-foreground-soft">{plan.detalle}</p>
 
               <ul className="flex flex-1 flex-col gap-2">
-                {plan.incluye.map((item) => (
+                {(plan.clave === null ? (plan.incluye ?? []) : (incluye[plan.clave] ?? [])).map((item) => (
                   <li key={item} className="flex items-center gap-2">
                     <Check aria-hidden="true" className="size-[13px] shrink-0 text-primary" />
                     <span className="text-xs leading-[1.4] text-foreground-soft">{item}</span>

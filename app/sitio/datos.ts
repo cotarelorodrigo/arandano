@@ -117,6 +117,9 @@ export function loQueFalta(modulos: ClaveDeModulo[]) {
  *  plan que falta acá no se ofrece (ver `Planes`). */
 export type PreciosDeLista = Partial<Record<ClavePlan, number>>
 
+/** Lo que da cada plan, como lo arma `incluyeDePlanes` del catálogo. */
+export type IncluyeDePlanes = Partial<Record<ClavePlan, string[]>>
+
 export type Plan = {
   nombre: string
   /** Con qué fila de `planes_comerciales` se cruza para sacar el precio.
@@ -133,7 +136,9 @@ export type Plan = {
   textoSinPrecio?: string
   periodo: string
   detalle: string
-  incluye: string[]
+  /** Sólo en Premium, que no tiene filas en el catálogo. Los otros tres
+   *  salen de `incluyeDePlanes` (ver el comentario de `PLANES`). */
+  incluye?: string[]
   accion: string
   destacado?: boolean
 }
@@ -158,10 +163,19 @@ export function montoDeLista(monto: number): string {
  * Los cuatro planes de la maqueta (design/arandano.pen, nodo `ZEntb`), sin el
  * precio: ése lo pone la base (ver `Plan.clave`).
  *
+ * QUÉ INCLUYE CADA PLAN NO SE ESCRIBE ACÁ (BASICO, NEGOCIO, PROFESIONAL): sale
+ * del catálogo de la base —`funciones` y `funciones_de_plan`— por
+ * `incluyeDePlanes` (lib/planes/para-precios.ts), la misma fuente de la que el
+ * servidor decide qué puede hacer cada local. Con la lista escrita también acá,
+ * mover una función de plan dejaba la tarjeta prometiendo lo viejo (spec
+ * 2026-12-03-funciones-por-plan, decisión 8). Quedan a mano el nombre, el
+ * período, el detalle, la acción y la tarjeta Premium entera, que es a medida
+ * y no tiene filas.
+ *
  * LA ESCALERA ES ACUMULATIVA, y por eso cada plan sólo lista lo que AGREGA:
- * "Todo lo del Básico" y "Todo lo del Negocio" hacen el resto. Repetir en
- * Profesional algo que Negocio ya da no es sólo ruido — es el lugar donde las
- * dos listas se desincronizan cuando alguien mueve una feature de escalón.
+ * "Todo lo del Básico" y "Todo lo del Negocio" hacen el resto. La arma
+ * `incluyeDePlanes`: cantidades, "Todo lo del <anterior>" y los interruptores
+ * que el anterior no tenía.
  *
  * QUÉ SE MOVIÓ (pedido del dueño del producto): el bot de WhatsApp bajó de
  * Profesional a Negocio, y la facturación ARCA subió de Negocio a Profesional.
@@ -170,11 +184,12 @@ export function montoDeLista(monto: number): string {
  * argentinos, así que ARCA en Profesional significa que un local que necesita
  * facturar arranca en el plan de arriba.
  *
- * Y SE FUE INSTAGRAM. Decía "Bot de WhatsApp e Instagram" y el bot de Instagram
- * no existe: el ciclo del bot (2026-08-29) construyó WhatsApp y dejó Instagram
- * explícitamente para más adelante. Es la misma regla que este rediseño aplicó
- * en el Hero y en el Cierre — la página no promete lo que el producto todavía
- * no hace.
+ * SE FUERON DE LA PÁGINA lo que la app todavía no hace: Instagram (el ciclo del
+ * bot construyó WhatsApp y dejó Instagram para más adelante), las sucursales,
+ * el seguimiento de ventas frías y el pedido de reseñas. Es la regla "la página
+ * no promete lo que la app no hace" (spec 2026-12-03-funciones-por-plan,
+ * decisión 8), la misma que este rediseño aplicó en el Hero y en el Cierre: el
+ * día que existan, entran como funciones del catálogo y aparecen solas.
  */
 export const PLANES: Plan[] = [
   {
@@ -182,7 +197,6 @@ export const PLANES: Plan[] = [
     clave: 'BASICO',
     periodo: 'por mes, IVA incluido',
     detalle: 'El local chico.',
-    incluye: ['3 usuarios', '1 sucursal', 'Ventas, stock y caja', 'Catálogo público'],
     accion: 'Probar 5 días',
   },
   {
@@ -190,7 +204,6 @@ export const PLANES: Plan[] = [
     clave: 'NEGOCIO',
     periodo: 'por mes, IVA incluido',
     detalle: 'El local con equipo.',
-    incluye: ['5 usuarios', '1 sucursal', 'Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'],
     accion: 'Probar 5 días',
   },
   {
@@ -198,14 +211,6 @@ export const PLANES: Plan[] = [
     clave: 'PROFESIONAL',
     periodo: 'por mes, IVA incluido',
     detalle: 'El más elegido.',
-    incluye: [
-      '15 usuarios',
-      '3 sucursales',
-      'Todo lo del Negocio',
-      'Facturación ARCA',
-      'Seguimiento de ventas frías',
-      'Pedido de reseñas',
-    ],
     accion: 'Probar 5 días',
     destacado: true,
   },
