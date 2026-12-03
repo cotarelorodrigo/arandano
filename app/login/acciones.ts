@@ -5,6 +5,7 @@ import { authParaTenant } from '@/lib/auth/para-tenant'
 import { origenDelRequest } from '@/lib/auth/origen'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
 import { destinoAlEntrar } from '@/lib/auth/destino'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { claveDeIntento, loginBloqueado, registrarLoginFallido } from '@/lib/auth/limite-de-intentos'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -125,5 +126,6 @@ export async function entrar(_estado: EstadoLogin, datos: FormData): Promise<Est
   // de defecto que su docblock explica. Directo al destino y no a `/`: `/`
   // sólo redirige al mismo lugar, así que pasar por ahí sería un salto de
   // servidor de más en cada login.
-  redirect(destinoAlEntrar(usuario?.rol ?? 'EMPLEADO'))
+  const funciones = await funcionesDelRequest(resolucion.tenant)
+  redirect(destinoAlEntrar(usuario?.rol ?? 'EMPLEADO', funciones.tiene('reportes')))
 }

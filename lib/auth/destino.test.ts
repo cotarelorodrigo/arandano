@@ -4,11 +4,18 @@ import { destinoAlEntrar } from './destino'
 
 describe('cada rol abre donde trabaja', () => {
   it('el dueño abre en el tablero', () => {
-    expect(destinoAlEntrar('DUENO')).toBe('/dashboard')
+    expect(destinoAlEntrar('DUENO', true)).toBe('/dashboard')
   })
 
   it('el empleado abre en el mostrador', () => {
-    expect(destinoAlEntrar('EMPLEADO')).toBe('/vender')
+    expect(destinoAlEntrar('EMPLEADO', true)).toBe('/vender')
+    expect(destinoAlEntrar('EMPLEADO', false)).toBe('/vender')
+  })
+
+  // Sin `reportes` el tablero es una pantalla con candado: el bloqueo se ve
+  // (decisión 4 del spec de funciones por plan) pero no es donde se abre.
+  it('el dueño sin reportes en su plan abre en el mostrador', () => {
+    expect(destinoAlEntrar('DUENO', false)).toBe('/vender')
   })
 })
 
@@ -88,6 +95,15 @@ describe('el destino se deriva en UNA función, no en literales repetidos', () =
           '.rol',
         )
       }
+    }
+  })
+
+  // El segundo argumento es lo que el plan del local dice de `reportes`, no
+  // un `true` cableado: con un literal, un dueño de Básico volvería a abrir
+  // en un tablero con candado desde ese lugar y no desde los otros dos.
+  it("los tres le pasan tiene('reportes') del local, no un booleano literal", () => {
+    for (const [nombre, fuente] of Object.entries(FUENTES)) {
+      expect(fuente, nombre).toMatch(/destinoAlEntrar\([^,)]*\.rol[^,]*,\s*\w+\.tiene\('reportes'\)\)/)
     }
   })
 })

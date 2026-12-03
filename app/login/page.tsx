@@ -3,6 +3,7 @@ import { notFound, forbidden, redirect } from 'next/navigation'
 import { tenantDelRequest } from '@/lib/tenant/desde-request'
 import { sesionActual } from '@/lib/auth/sesion'
 import { destinoAlEntrar } from '@/lib/auth/destino'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { piezasDeOrigen } from '@/lib/auth/origen'
 import { FormularioLogin } from './formulario'
 import { Personaje } from '@/components/marca/personaje'
@@ -31,7 +32,10 @@ export default async function Login() {
   // ellos: un literal acá adentro es la clase de defecto que el docblock de
   // destinoAlEntrar explica.
   const sesion = await sesionActual()
-  if (sesion) redirect(destinoAlEntrar(sesion.usuario.rol))
+  if (sesion) {
+    const funciones = await funcionesDelRequest(resolucion.tenant)
+    redirect(destinoAlEntrar(sesion.usuario.rol, funciones.tiene('reportes')))
+  }
 
   // Sólo el dominio base: el pie (design/arandano.pen, nodo `y8KkFc`) muestra
   // "flor.arandano.app", sin protocolo ni puerto — es una etiqueta para leer,

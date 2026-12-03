@@ -4,6 +4,7 @@ import { tenantDelRequest } from '@/lib/tenant/desde-request'
 import { piezasDeOrigen } from '@/lib/auth/origen'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { destinoAlEntrar } from '@/lib/auth/destino'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { Landing } from '@/app/sitio/landing'
 import type { BaseDeTenant } from '@/app/sitio/entrar'
 import type { IncluyeDePlanes, PreciosDeLista } from '@/app/sitio/datos'
@@ -136,7 +137,8 @@ async function incluyeDeLaLanding(ahora: Date): Promise<IncluyeDePlanes> {
  *
  * Para un tenant con sesión esto redirige y no renderiza nada. El destino
  * depende del rol —`destinoAlEntrar`, lib/auth/destino.ts—: un `DUENO` cae en
- * /dashboard, un `EMPLEADO` en /vender. En cualquiera de los dos, el shell de
+ * /dashboard (o en /vender si su plan no trae `reportes`), un `EMPLEADO` en
+ * /vender. En cualquiera de los dos, el shell de
  * app/(app)/layout.tsx pone la navegación, la identidad y el contexto.
  *
  * El ápex se queda: llega por DNS y no por path, así que no hay forma de
@@ -177,5 +179,7 @@ export default async function Home() {
   // test/rutas-con-guard.test.ts con esa razón escrita.
   const sesion = await exigirSesion()
 
-  redirect(destinoAlEntrar(sesion.usuario.rol))
+  // El destino también depende de si el plan trae `reportes` (ver destinoAlEntrar).
+  const funciones = await funcionesDelRequest(resolucion.tenant)
+  redirect(destinoAlEntrar(sesion.usuario.rol, funciones.tiene('reportes')))
 }

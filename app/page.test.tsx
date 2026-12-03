@@ -17,6 +17,19 @@ vi.mock('@/lib/auth/sesion', () => ({
   exigirSesion: () => exigirSesion(),
 }))
 
+// Qué trae el plan del local. Por defecto la función de verdad: los tenants de
+// estos casos son exentos (accesoHasta null), así que da todo sin consultar.
+// `plan.sinReportes` simula un plan sin `reportes` para el caso del dueño
+// que no abre en el tablero.
+const plan = vi.hoisted(() => ({ sinReportes: false }))
+vi.mock('@/lib/planes/del-request', async (original) => {
+  const real = await original<typeof import('@/lib/planes/del-request')>()
+  return {
+    funcionesDelRequest: async (...a: Parameters<typeof real.funcionesDelRequest>) =>
+      plan.sinReportes ? { tiene: (f: string) => f !== 'reportes' } : real.funcionesDelRequest(...a),
+  }
+})
+
 const notFound = vi.fn(() => {
   throw new Error('NEXT_NOT_FOUND')
 })
@@ -163,6 +176,22 @@ describe('página raíz', () => {
     exigirSesion.mockResolvedValue({ usuario: { id: 'u1', rol: 'DUENO' } })
     await expect(render()).rejects.toThrow('NEXT_REDIRECT:/dashboard')
     expect(redirect).toHaveBeenCalledWith('/dashboard')
+  })
+
+  // Sin `reportes` en el plan, /dashboard es una pantalla con candado: el
+  // dueño abre en el mostrador (lib/auth/destino.ts).
+  it('con sesión, un DUENO cuyo plan no trae reportes va a /vender', async () => {
+    plan.sinReportes = true
+    try {
+      tenantDelRequest.mockResolvedValue({
+        tipo: 'tenant',
+        tenant: { id: 'x', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: new Date('2099-01-01T00:00:00Z'), planId: 'p1', acceso: 'normal' },
+      })
+      exigirSesion.mockResolvedValue({ usuario: { id: 'u1', rol: 'DUENO' } })
+      await expect(render()).rejects.toThrow('NEXT_REDIRECT:/vender')
+    } finally {
+      plan.sinReportes = false
+    }
   })
 
   it('con sesión, un EMPLEADO va a /vender', async () => {
