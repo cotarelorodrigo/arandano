@@ -55,6 +55,29 @@ check_true "le pasa el .env de prod con --env-file" \
   grep -q -- '--env-file "$ARANDANO_PROD_ENV"' <<<"$wrapper"
 check_true "el comando del contenedor es el que package.json llama planes:aplicar-precios" \
   grep -q '"planes:aplicar-precios": "tsx scripts/aplicar-precios.mts"' package.json
+check_true "la reconciliación de cobros tiene su comando en package.json" \
+  grep -q '"planes:reconciliar-cobros": "tsx scripts/reconciliar-cobros.mts"' package.json
+check_true "exige DATABASE_URL usable: la reconciliación acredita con el rol de la app" \
+  grep -q 'variable_usable "$ARANDANO_PROD_ENV" DATABASE_URL' <<<"$wrapper"
+
+printf '\n\033[1mpasos_diarios\033[0m\n'
+# Un doble de correr_en_prod que anota qué corrió y falla para lo que se le diga.
+corridos=()
+falla_en=""
+correr_en_prod() {
+  corridos+=("$2")
+  [[ "$2" != "$falla_en" ]]
+}
+falla_en=""; corridos=()
+check_true "con todo bien, sale 0" pasos_diarios abc1234
+check_eq "reconcilia primero y aplica precios después" \
+  "reconciliar-cobros.mts aplicar-precios.mts" "${corridos[*]}"
+falla_en="reconciliar-cobros.mts"; corridos=()
+check_false "si falla la reconciliación, sale ≠ 0" pasos_diarios abc1234
+check_eq "y los precios se aplican igual" \
+  "reconciliar-cobros.mts aplicar-precios.mts" "${corridos[*]}"
+falla_en="aplicar-precios.mts"; corridos=()
+check_false "si fallan los precios, sale ≠ 0" pasos_diarios abc1234
 
 printf '\n%d ok, %d fallan\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]]

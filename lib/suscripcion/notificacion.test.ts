@@ -90,7 +90,9 @@ async function suscripcion(id: string) {
 function doble(e: {
   suscripcion?: Partial<SuscripcionMp>
   cobro?: Partial<CobroMp>
-}): PuertoMercadoPago & { suscripcion: SuscripcionMp; cobro: CobroMp } {
+  /** Lo que devuelve la búsqueda de cobros de la suscripción; por defecto, ninguno. */
+  buscados?: Partial<CobroMp>[]
+}): PuertoMercadoPago & { suscripcion: SuscripcionMp; cobro: CobroMp; buscados: CobroMp[] } {
   const s: SuscripcionMp = {
     id: 'pre-x',
     estado: 'authorized',
@@ -109,12 +111,20 @@ function doble(e: {
     pagoEstado: 'approved',
     ...e.cobro,
   }
+  const buscados: CobroMp[] = (e.buscados ?? []).map((b, i) => ({
+    ...c,
+    id: `buscado-${i}`,
+    pagoId: `pago-buscado-${i}`,
+    ...b,
+  }))
   const puerto = {
     suscripcion: s,
     cobro: c,
+    buscados,
     crearSuscripcion: vi.fn(),
     leerSuscripcion: vi.fn(async () => ({ ...puerto.suscripcion })),
     leerCobro: vi.fn(async () => ({ ...puerto.cobro })),
+    buscarCobros: vi.fn(async () => puerto.buscados.map((b) => ({ ...b }))),
     cambiarMonto: vi.fn(),
     cancelar: vi.fn(),
   }
@@ -538,4 +548,98 @@ it('cualquier otro tipo: ignorada, sin pedirle nada a Mercado Pago', async () =>
   expect(await n.procesarNotificacion({ tipo: 'payment', dataId: '1' }, p, AHORA)).toBe('ignorada')
   expect(p.leerCobro).not.toHaveBeenCalled()
   expect(p.leerSuscripcion).not.toHaveBeenCalled()
+})
+
+/**
+ * El webhook de un cobro puede llegar ANTES de que el cobro exista en la API de
+ * Mercado Pago: lo vimos en la verificación del 2026-12-03 (dos 404 en GET
+ * /authorized_payments/{id}, y Mercado Pago no reintentó en la media hora
+ * siguiente). Por eso un cobro no depende de que su notificación se entregue:
+ * cada notificación de la suscripción, y la pasada diaria del timer, le piden a
+ * Mercado Pago todos los cobros de esa suscripción y acreditan los que falten.
+ */
+describe('reconciliación de cobros', () => {
+  it('la notificación de la suscripción acredita un cobro aprobado cuyo webhook no entró', async () => {
+    const l = await local('reconc-trial', { accesoHasta: new Date(AHORA.getTime() + 5 * DIA) })
+    await owner.query(`UPDATE tenants SET estado = 'TRIAL' WHERE id = $1`, [l.tenantId])
+    const proximo = new Date(AHORA.getTime() + 31 * DIA)
+    const p = doble({
+      suscripcion: { id: l.preapproval, estado: 'authorized', proximoDebito: proximo },
+      buscados: [{ id: 'reconc-1', preapprovalId: l.preapproval, pagoId: 'pago-reconc-1' }],
+    })
+
+    expect(await n.procesarNotificacion(notifPre(l.preapproval), p, AHORA)).toBe('procesada')
+
+    expect(p.buscarCobros).toHaveBeenCalledWith(l.preapproval)
+    const filas = await cobros(l.tenantId)
+    expect(filas).toHaveLength(1)
+    expect(filas[0]).toMatchObject({ mp_authorized_payment_id: 'reconc-1', mp_payment_id: 'pago-reconc-1' })
+    const t = await tenant(l.tenantId)
+    expect(t.estado).toBe('ACTIVO')
+    expect(t.acceso_hasta?.getTime()).toBe(proximo.getTime())
+  })
+
+  it('un cobro ya acreditado por su webhook no se duplica ni mueve el acceso', async () => {
+    const l = await local('reconc-ya', { accesoHasta: new Date(AHORA.getTime() + 2 * DIA) })
+    const primero = new Date(AHORA.getTime() + 35 * DIA)
+    const p = doble({
+      suscripcion: { id: l.preapproval, estado: 'authorized', proximoDebito: primero },
+      cobro: { id: 'reconc-ya-1', preapprovalId: l.preapproval },
+      buscados: [{ id: 'reconc-ya-1', preapprovalId: l.preapproval }],
+    })
+    await n.procesarNotificacion(notifCobro('reconc-ya-1'), p, AHORA)
+    // Si la reconciliación volviera a acreditar, esta fecha movería el acceso.
+    p.suscripcion.proximoDebito = new Date(AHORA.getTime() + 70 * DIA)
+
+    expect(await n.reconciliarCobros(l.preapproval, p)).toBe(0)
+
+    expect(await cobros(l.tenantId)).toHaveLength(1)
+    expect((await tenant(l.tenantId)).acceso_hasta?.getTime()).toBe(primero.getTime())
+  })
+
+  it('sólo acredita los aprobados, y devuelve cuántos cobros nuevos registró', async () => {
+    const l = await local('reconc-mixto', { accesoHasta: new Date(AHORA.getTime() + 2 * DIA) })
+    const p = doble({
+      suscripcion: { id: l.preapproval, estado: 'authorized' },
+      buscados: [
+        { id: 'reconc-rech', preapprovalId: l.preapproval, pagoEstado: 'rejected' },
+        { id: 'reconc-sin-pago', preapprovalId: l.preapproval, pagoId: null, pagoEstado: null },
+        { id: 'reconc-ok', preapprovalId: l.preapproval },
+      ],
+    })
+
+    expect(await n.reconciliarCobros(l.preapproval, p)).toBe(1)
+
+    const filas = await cobros(l.tenantId)
+    expect(filas.map((f) => f.mp_authorized_payment_id)).toEqual(['reconc-ok'])
+  })
+
+  it('un resultado de otra suscripción no se acredita a ésta', async () => {
+    const l = await local('reconc-ajeno', { accesoHasta: new Date(AHORA.getTime() + 2 * DIA) })
+    const p = doble({
+      suscripcion: { id: l.preapproval, estado: 'authorized' },
+      buscados: [{ id: 'reconc-de-otro', preapprovalId: 'pre-de-otro-local' }],
+    })
+
+    expect(await n.reconciliarCobros(l.preapproval, p)).toBe(0)
+    expect(await cobros(l.tenantId)).toHaveLength(0)
+  })
+
+  it('un PreApproval que Arándano no creó: 0, sin pedirle cobros a Mercado Pago', async () => {
+    const p = doble({ buscados: [{ id: 'reconc-x' }] })
+    expect(await n.reconciliarCobros('pre-nadie', p)).toBe(0)
+    expect(p.buscarCobros).not.toHaveBeenCalled()
+  })
+
+  it('si la búsqueda falla, la notificación de la suscripción falla para que Mercado Pago reintente', async () => {
+    const l = await local('reconc-falla', { accesoHasta: new Date(AHORA.getTime() + 2 * DIA) })
+    const p = doble({ suscripcion: { id: l.preapproval, estado: 'authorized' } })
+    vi.mocked(p.buscarCobros).mockRejectedValueOnce(new ErrorDeMercadoPago(503, 'caído'))
+
+    await expect(n.procesarNotificacion(notifPre(l.preapproval), p, AHORA)).rejects.toBeInstanceOf(
+      ErrorDeMercadoPago,
+    )
+    // El estado de la suscripción ya quedó escrito: el reintento es idempotente.
+    expect((await suscripcion(l.suscripcionId)).estado_mp).toBe('authorized')
+  })
 })

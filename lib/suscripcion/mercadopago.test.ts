@@ -124,6 +124,59 @@ describe('lecturas', () => {
   })
 })
 
+describe('buscarCobros', () => {
+  const pago = (id: number) => ({
+    id,
+    preapproval_id: 'pre1',
+    transaction_amount: 24900,
+    debit_date: '2026-12-03T17:56:26.000Z',
+    payment: { id: id * 10, status: 'approved' },
+  })
+
+  /** Una respuesta por pedido, en orden: la búsqueda pagina. */
+  function paginas(...cuerpos: unknown[]) {
+    const pedidos: string[] = []
+    const f = (async (url: string) => {
+      pedidos.push(url.replace(`https://${HOST}/`, 'https://MP/'))
+      return new Response(JSON.stringify(cuerpos[pedidos.length - 1] ?? {}), { status: 200 })
+    }) as unknown as typeof fetch
+    return { f, pedidos }
+  }
+
+  it('busca por preapproval_id y mapea cada resultado igual que leerCobro', async () => {
+    const { f, pedidos } = paginas({ paging: { offset: 0, limit: 50, total: 1 }, results: [pago(7)] })
+    const cobros = await puertoMercadoPago('tok', f).buscarCobros('pre 1')
+    expect(pedidos).toEqual(['https://MP/authorized_payments/search?preapproval_id=pre%201&offset=0&limit=50'])
+    expect(cobros).toEqual([
+      {
+        id: '7',
+        preapprovalId: 'pre1',
+        monto: 24900,
+        fechaDebito: new Date('2026-12-03T17:56:26.000Z'),
+        pagoId: '70',
+        pagoEstado: 'approved',
+      },
+    ])
+  })
+
+  it('pagina hasta el total', async () => {
+    const primera = Array.from({ length: 50 }, (_, i) => pago(i + 1))
+    const { f, pedidos } = paginas(
+      { paging: { offset: 0, limit: 50, total: 51 }, results: primera },
+      { paging: { offset: 50, limit: 50, total: 51 }, results: [pago(51)] },
+    )
+    const cobros = await puertoMercadoPago('tok', f).buscarCobros('pre1')
+    expect(cobros).toHaveLength(51)
+    expect(pedidos[1]).toBe('https://MP/authorized_payments/search?preapproval_id=pre1&offset=50&limit=50')
+  })
+
+  it('una página vacía corta aunque el total diga otra cosa', async () => {
+    const { f, pedidos } = paginas({ paging: { offset: 0, limit: 50, total: 99 }, results: [] })
+    expect(await puertoMercadoPago('tok', f).buscarCobros('pre1')).toEqual([])
+    expect(pedidos).toHaveLength(1)
+  })
+})
+
 describe('escrituras', () => {
   it('cambiarMonto hace PUT con auto_recurring', async () => {
     const { f, pedidos } = falso()

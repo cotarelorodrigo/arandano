@@ -26,6 +26,26 @@ function fecha(s: unknown): Date | null {
   return typeof s === 'string' ? new Date(s) : null
 }
 
+function cobro(j: Json): CobroMp {
+  return {
+    id: String(j.id),
+    preapprovalId: String(j.preapproval_id),
+    monto: Number(j.transaction_amount),
+    fechaDebito: new Date(j.debit_date),
+    pagoId: j.payment?.id != null ? String(j.payment.id) : null,
+    pagoEstado: j.payment?.status ?? null,
+  }
+}
+
+/** Tamaño de página de la búsqueda de cobros. */
+const POR_PAGINA = 50
+/**
+ * Tope de páginas: 20 × 50 son 1000 cobros, más de 80 años de una suscripción
+ * mensual. Sólo existe para que una respuesta rota (un `total` que nunca se
+ * alcanza) no deje el loop girando.
+ */
+const MAX_PAGINAS = 20
+
 function suscripcion(j: Json): SuscripcionMp {
   return {
     id: String(j.id),
@@ -91,15 +111,23 @@ export function puertoMercadoPago(accessToken: string, f: typeof fetch = fetch):
       return suscripcion(await llamar('GET', `/preapproval/${encodeURIComponent(id)}`))
     },
     async leerCobro(id): Promise<CobroMp> {
-      const j = await llamar('GET', `/authorized_payments/${encodeURIComponent(id)}`)
-      return {
-        id: String(j.id),
-        preapprovalId: String(j.preapproval_id),
-        monto: Number(j.transaction_amount),
-        fechaDebito: new Date(j.debit_date),
-        pagoId: j.payment?.id != null ? String(j.payment.id) : null,
-        pagoEstado: j.payment?.status ?? null,
+      return cobro(await llamar('GET', `/authorized_payments/${encodeURIComponent(id)}`))
+    },
+    async buscarCobros(preapprovalId): Promise<CobroMp[]> {
+      const todos: CobroMp[] = []
+      for (let pagina = 0; pagina < MAX_PAGINAS; pagina++) {
+        const offset = pagina * POR_PAGINA
+        const j = await llamar(
+          'GET',
+          `/authorized_payments/search?preapproval_id=${encodeURIComponent(preapprovalId)}` +
+            `&offset=${offset}&limit=${POR_PAGINA}`,
+        )
+        const resultados: Json[] = Array.isArray(j.results) ? j.results : []
+        todos.push(...resultados.map(cobro))
+        const total = Number(j.paging?.total)
+        if (resultados.length === 0 || !Number.isFinite(total) || todos.length >= total) break
       }
+      return todos
     },
     async cambiarMonto(id, monto) {
       await llamar('PUT', `/preapproval/${encodeURIComponent(id)}`, {

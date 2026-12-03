@@ -4233,8 +4233,9 @@ Y del producto:
   reparto del importe entre alícuotas antes del plan 2.
 
 - **Cobrarle el plan a cada local con una suscripción de Mercado Pago.**
-  **Construido, sin deployar y con la verificación contra Mercado Pago
-  PENDIENTE** (2026-12-02). Spec en
+  **Deployado apagado en `v1.39.0` (2026-12-02, sin credenciales y con todos
+  los locales exentos) y verificado contra Mercado Pago el 2026-12-03; la
+  verificación trajo la reconciliación de cobros (abajo).** Spec en
   `docs/superpowers/specs/2026-12-02-suscripcion-mercado-pago-design.md`; plan
   en `docs/superpowers/plans/2026-12-02-suscripcion-mercado-pago.md`; el
   runbook, en *Cobro con Mercado Pago* de `docs/runbook-stacks.md`. El objetivo
@@ -4352,35 +4353,58 @@ Y del producto:
   - `darDeBaja` usa `new Date()` y `cambiarPlan` al mismo plan igual llama a
     Mercado Pago. `health-cobro` asevera `toBeDefined` en sus casos verdes.
 
-  **Pendiente, y bloquea el deploy que enciende el cobro.**
-  1. **La verificación contra las cuentas de prueba de Mercado Pago, con el
-     dueño, después del merge y antes del deploy.** No se hizo: dev monta
-     `/root/arandano`, no el worktree donde se construyó, y la integración
-     (`mercadopago.ts`, `notificacion.ts`) sólo se probó contra el doble del
-     puerto. El checklist, en orden y copiable, está en el runbook. Cuatro cosas
-     por medir: si cambiar el monto de una suscripción `authorized` le pide al
-     pagador volver a autorizar (y desde qué débito rige); cuándo llega el
-     primer cobro y qué webhooks llegan en qué orden; qué trae `data.id` y si
-     `x-signature` valida; y qué error ve quien paga con un mail distinto del
-     `payer_email`. **Condición de parada: si cambiar el monto exige
-     reautorizar, se frena y se vuelve al dueño** — la decisión 3 (las subas
-     alcanzan a los ya suscriptos) deja de ser automática. Hay además un
-     obstáculo conocido para el webhook en dev: la ruta sólo responde en el
-     ápex y Funnel no reescribe el `Host` (ver el runbook). Al hacerla, reemplazar
-     este pendiente por lo medido.
+  **La verificación contra Mercado Pago (2026-12-03), con el dueño.** Cuentas de
+  prueba vendedora y compradora, dev expuesto con Tailscale Funnel detrás de
+  un proxy descartable, un local de dev en trial. Lo medido (detalle en
+  *Verificación contra Mercado Pago* del runbook): la firma valida en los dos
+  tipos; **el primer cobro sale ~1 minuto después de autorizar** (el spec
+  infería ~1 hora); el cobro se acredita como pide el spec (`ACTIVO`,
+  `acceso_hasta` = próximo débito); y **cambiar el monto no pidió nada por
+  API** — la suscripción siguió `authorized` con el monto nuevo. Falta que el
+  dueño confirme en el panel de la compradora que no le pide reautorizar, y el
+  caso del mail distinto del `payer_email`.
+
+  **Lo que la verificación encontró: un cobro que no se acreditaba.** El
+  webhook del primer cobro llegó **antes de que el cobro existiera en la API de
+  Mercado Pago** (dos 404 en `GET /authorized_payments/{id}`); la ruta respondió
+  500 para que reintente, y Mercado Pago **no reintentó en la media hora
+  siguiente**. Ese local habría quedado suspendido habiendo pagado. *(dueño)*
+  Se resolvió con **reconciliación**: un cobro deja de depender de que su
+  webhook se entregue. Cada notificación de la suscripción le pide a Mercado
+  Pago todos los cobros de esa suscripción (`GET /authorized_payments/search`,
+  `buscarCobros` en el puerto) y acredita los que falten, con la misma función
+  idempotente que usa el webhook del cobro (`reconciliarCobros`, regla 6 de
+  `lib/suscripcion/notificacion.ts`). Y el timer diario corre antes de los
+  precios `scripts/reconciliar-cobros.mts`, sobre las suscripciones vivas y las
+  canceladas hace menos de 40 días: un cobro perdido entra a más tardar al día
+  siguiente, muy dentro de los 10 días de gracia. *(llamada propia)* El timer
+  conserva el nombre `aplicar-precios` (renombrarlo obliga a desinstalar
+  unidades del host), la lista va como owner y la acreditación con el rol de la
+  app —la lógica del dinero en un solo lugar—, y una falla de un paso no saltea
+  el otro. Descartado: esperar el reintento de Mercado Pago (no llegó) y
+  reintentar con espera adentro del webhook (retiene una conexión del pool y
+  no cubre el caso de que el webhook directamente no llegue).
+
+  **Pendiente.**
+  1. **Antes de encender el cobro en producción**: que el dueño confirme en el
+     panel de la compradora de prueba que el cambio de monto no pide
+     reautorizar (**condición de parada**: si la pide, la decisión 3 —las subas
+     alcanzan a los ya suscriptos— deja de ser automática y se vuelve al
+     dueño), y el deploy de la reconciliación.
   2. **Dropear `resolver_tenant(text)`** (contract) en un deploy posterior: el
      ciclo la reemplazó por `resolver_tenant_acceso`, que devuelve también
      `acceso_hasta` y `plan_id`, y la vieja queda mientras el rollback a la
      imagen anterior siga siendo posible.
-  3. **Copiar `docker/compose.prod.yml` a `/srv/arandano/prod/` antes del primer
-     deploy de esta rama**, se encienda el cobro o no: el gate compara los dos
-     archivos y aborta.
-  4. **El ciclo de límites por plan** (usuarios, sucursales, bot, reportes):
+  3. **El ciclo de límites por plan** (usuarios, sucursales, bot, reportes):
      hoy el plan sólo define cuánto se cobra y nada lo hace cumplir. Su propio
      ciclo.
-  5. **Facturar estos cobros** cuando exista la emisión de ARCA (plan 2 de
+  4. **Facturar estos cobros** cuando exista la emisión de ARCA (plan 2 de
      facturación): `cobros_de_suscripcion` ya guarda lo necesario, sin ninguna
      columna de factura todavía.
+  5. **Entrar a dev desde el navegador.** Todo `.app` está en la lista HSTS
+     precargada y dev no sirve TLS: hoy sólo se entra con Firefox apagando esa
+     lista (runbook, *Llegar a un tenant desde el navegador*). Un certificado
+     para `*.dev.arandano.app` en dev lo resolvería; no se hizo en este ciclo.
   6. Abrir el registro público, prorrateo al cambiar de plan, pago anual, cupones
      y mails: fuera de alcance, cada uno su ciclo.
 

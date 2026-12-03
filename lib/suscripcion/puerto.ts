@@ -50,6 +50,12 @@ export type PuertoMercadoPago = {
   }): Promise<SuscripcionMp>
   leerSuscripcion(id: string): Promise<SuscripcionMp>
   leerCobro(id: string): Promise<CobroMp>
+  /**
+   * Todos los cobros que Mercado Pago tiene de una suscripción, aprobados o
+   * no. Es la red de la reconciliación (lib/suscripcion/notificacion.ts): no
+   * depende de que el webhook de cada cobro se haya entregado.
+   */
+  buscarCobros(preapprovalId: string): Promise<CobroMp[]>
   cambiarMonto(id: string, monto: number): Promise<void>
   cancelar(id: string): Promise<void>
 }
