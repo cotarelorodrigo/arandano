@@ -1,5 +1,6 @@
 import { pool } from '@/lib/db'
 import { configuracionMercadoPago } from '@/lib/suscripcion/configuracion'
+import { funcionesDelLocal } from '@/lib/planes/funciones'
 import type { HealthCheck } from './types'
 
 const postgresCheck: HealthCheck = {
@@ -224,6 +225,69 @@ const cobroCheck: HealthCheck = {
   },
 }
 
+/** Lo que tiene que dar el canario resuelto como trial: lo mismo que
+ *  PROFESIONAL en la carga inicial (migración de funciones por plan). */
+const USUARIOS_DEL_TRIAL = 15
+
+/**
+ * Que la consulta de funciones por plan ande para un local que NO es exento.
+ *
+ * El canario de stage y de prod es exento, y para un exento
+ * `funcionesDelLocal` vuelve sin consultar nada: sin este check, el gate
+ * entero pasaba sin ejercitar nunca el camino que usan los locales que pagan.
+ * Un GRANT faltante sobre `funciones`/`funciones_de_plan`, una policy rota o
+ * una carga inicial que no corrió dejarían a todo local en trial o con plan
+ * sin ventas (falla cerrado) con el deploy en verde.
+ *
+ * Por eso se le pregunta por el canario como si estuviera en trial
+ * (`accesoHasta` en el futuro, sin plan), que resuelve a PROFESIONAL: tiene
+ * `ventas_stock_caja` y 15 usuarios. Corre con el rol de la app y por
+ * `prismaParaTenant`, igual que una página: RLS incluido. No toca la fila del
+ * canario — el trial es sólo el argumento.
+ *
+ * El 15 está escrito acá a propósito: si alguien le cambia el límite de
+ * usuarios a PROFESIONAL con `planes:funcion`, este check falla y lo dice;
+ * hay que actualizar la constante en el mismo deploy.
+ */
+const planesCheck: HealthCheck = {
+  name: 'planes',
+  timeoutMs: 3000,
+  run: async () => {
+    const subdominio = process.env.TENANT_CANARIO_SUBDOMINIO
+    if (!subdominio) {
+      throw new Error(
+        'TENANT_CANARIO_SUBDOMINIO no está definida: el healthcheck no tiene con qué ' +
+          'local probar las funciones por plan. Definirla en el compose del stack.',
+      )
+    }
+    const { rows } = await pool.query('SELECT id FROM resolver_tenant($1)', [subdominio])
+    const id = rows[0]?.id
+    if (!id) {
+      throw new Error(`el tenant canario "${subdominio}" no existe en esta base`)
+    }
+
+    const ahora = new Date()
+    const manana = new Date(ahora.getTime() + 24 * 60 * 60 * 1000)
+    const funciones = await funcionesDelLocal({ id, accesoHasta: manana, planId: null }, ahora)
+
+    if (funciones.tiene('ventas_stock_caja') !== true) {
+      throw new Error(
+        'un local en trial resuelve sin ventas_stock_caja: la consulta de funciones ' +
+          'por plan no ve el catálogo (GRANT, policy o carga inicial) y todo local ' +
+          'que no sea exento quedaría sin vender',
+      )
+    }
+    const usuarios = funciones.limite('usuarios')
+    if (usuarios !== USUARIOS_DEL_TRIAL) {
+      throw new Error(
+        `un local en trial resuelve ${usuarios === null ? 'ilimitado' : usuarios} usuarios ` +
+          `y tendría que resolver ${USUARIOS_DEL_TRIAL} (los de PROFESIONAL)`,
+      )
+    }
+    return `trial=ventas_stock_caja,usuarios=${usuarios}`
+  },
+}
+
 /**
  * La lista de checks del healthcheck.
  *
@@ -233,4 +297,4 @@ const cobroCheck: HealthCheck = {
  * PENDIENTE — ver CLAUDE.md: falta el check de pg-boss, que espera a que
  * pg-boss se configure.
  */
-export const checks: HealthCheck[] = [postgresCheck, rolCheck, tenantCheck, cobroCheck]
+export const checks: HealthCheck[] = [postgresCheck, rolCheck, tenantCheck, cobroCheck, planesCheck]

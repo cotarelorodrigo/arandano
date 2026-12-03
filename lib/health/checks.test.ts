@@ -19,6 +19,13 @@ vi.mock('@/lib/db', () => ({
   },
 }))
 
+// El check de planes pregunta por funcionesDelLocal; contra la base de verdad
+// lo prueba test/health-planes.test.ts. Acá sólo qué hace con la respuesta.
+const funcionesDelLocal = vi.fn()
+vi.mock('@/lib/planes/funciones', () => ({
+  funcionesDelLocal: (...a: unknown[]) => funcionesDelLocal(...a),
+}))
+
 async function correrPostgresCheck() {
   const { checks } = await import('@/lib/health/checks')
   // Sólo el check de postgres: desde que se sumó el check de tenant, `checks`
@@ -232,5 +239,95 @@ describe('check de tenant', () => {
     // vuelve a funcionar, ni siquiera la próxima corrida de este mismo check.
     expect(clienteQuery).toHaveBeenCalledWith('ROLLBACK')
     expect(release).toHaveBeenCalled()
+  })
+})
+
+describe('check de planes', () => {
+  const original = process.env.TENANT_CANARIO_SUBDOMINIO
+
+  beforeEach(() => {
+    query.mockReset()
+    funcionesDelLocal.mockReset()
+    vi.resetModules()
+    process.env.TENANT_CANARIO_SUBDOMINIO = 'canario'
+  })
+
+  afterEach(() => {
+    if (original === undefined) delete process.env.TENANT_CANARIO_SUBDOMINIO
+    else process.env.TENANT_CANARIO_SUBDOMINIO = original
+  })
+
+  async function correrPlanesCheck() {
+    const { checks } = await import('@/lib/health/checks')
+    const check = checks.find((c) => c.name === 'planes')
+    expect(check, 'el check de planes tiene que estar en la lista').toBeDefined()
+    return runChecks([check!])
+  }
+
+  function conFunciones(ventas: boolean, usuarios: number | null) {
+    funcionesDelLocal.mockResolvedValue({
+      tiene: (f: string) => (f === 'ventas_stock_caja' ? ventas : false),
+      limite: () => usuarios,
+    })
+  }
+
+  it('pregunta por el canario como trial: acceso en el futuro y sin plan', async () => {
+    query.mockResolvedValue({ rows: [{ id: 'id-del-canario' }] })
+    conFunciones(true, 15)
+
+    const report = await correrPlanesCheck()
+
+    expect(report.status).toBe('ok')
+    expect(report.checks[0].detail).toBe('trial=ventas_stock_caja,usuarios=15')
+    const [tenant, ahora] = funcionesDelLocal.mock.calls[0] as [
+      { id: string; accesoHasta: Date | null; planId: string | null },
+      Date,
+    ]
+    expect(tenant.id).toBe('id-del-canario')
+    expect(tenant.planId).toBeNull()
+    // No exento: un accesoHasta null volvería sin consultar, que es justo lo
+    // que este check existe para no hacer.
+    expect(tenant.accesoHasta).toBeInstanceOf(Date)
+    expect(tenant.accesoHasta!.getTime()).toBeGreaterThan(ahora.getTime())
+  })
+
+  it('falla si el trial resuelve sin ventas_stock_caja', async () => {
+    query.mockResolvedValue({ rows: [{ id: 'id-del-canario' }] })
+    conFunciones(false, 15)
+
+    const report = await correrPlanesCheck()
+
+    expect(report.status).toBe('degraded')
+    expect(report.checks[0].detail).toMatch(/sin ventas_stock_caja/)
+  })
+
+  it('falla si el trial no resuelve 15 usuarios', async () => {
+    query.mockResolvedValue({ rows: [{ id: 'id-del-canario' }] })
+    conFunciones(true, 0)
+
+    const report = await correrPlanesCheck()
+
+    expect(report.status).toBe('degraded')
+    expect(report.checks[0].detail).toMatch(/resuelve 0 usuarios/)
+  })
+
+  it('falla si la consulta tira (p. ej. sin GRANT)', async () => {
+    query.mockResolvedValue({ rows: [{ id: 'id-del-canario' }] })
+    funcionesDelLocal.mockRejectedValue(new Error('permission denied for table funciones'))
+
+    const report = await correrPlanesCheck()
+
+    expect(report.status).toBe('degraded')
+    expect(report.checks[0].detail).toMatch(/permission denied/)
+  })
+
+  it('falla si el canario no existe', async () => {
+    query.mockResolvedValue({ rows: [] })
+
+    const report = await correrPlanesCheck()
+
+    expect(report.status).toBe('degraded')
+    expect(report.checks[0].detail).toMatch(/no existe/)
+    expect(funcionesDelLocal).not.toHaveBeenCalled()
   })
 })
