@@ -4494,6 +4494,23 @@ Y del producto:
   resolverlo. Que una función sea cantidad o interruptor se detecta por `{n}`
   en el rótulo, una convención documentada y no un campo. Queda abierto qué
   otras pantallas cuentan como "reportes" además del tablero.
+- ~~**Avisar por mail cuando alguien completa el formulario de la landing.**~~
+  **Hecho (2026-12-11)**. Pedido del dueño: que le lleguen mails de los
+  contactos. `notificarLead()` (`lib/leads/notificar.ts`) deja de sólo
+  loguear y manda un mail por **Resend**, por HTTP directo y sin SDK (plan
+  gratis: 3000/mes, 100/día). Sólo manda si están `RESEND_API_KEY` y
+  `LEADS_AVISO_A`, que viven únicamente en el `.env` de `/srv/arandano/prod`
+  —no en `docker/compose.prod.yml`, para no sumar una copia a mano del compose—,
+  así que dev, stage y el ensayo no mandan nada. `LEADS_AVISO_DESDE` es
+  opcional: por defecto el remitente es `onboarding@resend.dev`, que sólo
+  entrega al mail de la cuenta de Resend; para otro destino hay que verificar
+  `arandano.app` en Resend (DNS en Cloudflare). Si dejó mail, el aviso trae
+  `reply_to` y se contesta respondiendo; si dejó WhatsApp, trae un link a
+  `wa.me`. Timeout de 5 s; un fallo lo loguea `guardarLead` y el lead queda
+  guardado igual. Contradice a propósito la nota del ciclo de PostHog
+  ("`notificar.ts` queda sólo en consola"): aquello era para no mandar el
+  contacto a PostHog; mandarlo por mail al dueño es el propósito del aviso.
+  Lo ata `lib/leads/notificar.test.ts`.
 
 ### Bloqueantes antes del primer tenant real
 
