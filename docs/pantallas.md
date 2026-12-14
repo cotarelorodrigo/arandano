@@ -2149,6 +2149,34 @@ para después mandarles ofertas (spec
   el alta (diálogo) y el CSV no.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 40 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_-uQOvPyAyZmf-NqBYA8oU6zq`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura que ya tiene —filtros en una
+  fila, una card con una fila por cliente, el vacío centrado—, así que lo que
+  se tomó es jerarquía y ritmo, sólo en escritorio salvo el vacío:
+  - **Más aire por fila** (`lg:py-[14px]`, antes 11) y el nombre y las compras
+    en semibold: lo que se busca y lo que se compara.
+  - **El aviso** ("Se ven los primeros 200…", "Nadie coincide…") como banda
+    tenue (`bg-muted/50`) sobre la lista.
+  - **El vacío** con el ícono en un cuadro de acento (`bg-accent
+    text-primary`) y el título con el rol *Título de card*: es lo primero que
+    ve un local nuevo (y lo que abre el smoke del canario).
+  - **El consentimiento en su propio recuadro** (`bg-muted`, borde), en el
+    diálogo de "Cliente nuevo" y en la ficha, que comparten los campos.
+
+  Lo que **no** se tomó: "Buscar" como botón primario (el primario de la
+  pantalla es "Cliente nuevo", en el encabezado); la fila apilada en el
+  teléfono con compras y alta abajo (la de hoy ya entra en 390 px, decisión
+  *Filas y no una tabla*); sacar el chevron de la fila; el ancho máximo de
+  1120 px centrado (ninguna pantalla de la app lo tiene y el encabezado no lo
+  acompaña). Como features inventadas: la fila que abría la ficha en un modal
+  con "Cancelar" y un resumen de compras (la ficha es `/clientes/[id]`), la ✕
+  para limpiar el buscador, el filtrado en vivo sin "Buscar" (rompe *Funciona
+  sin JavaScript*) y un toast al guardar; y el marco (barra lateral con
+  "Reportes", el plan del local). Lo fija `page.test.tsx` (*la composición de
+  Juice*).
 
 ## `/clientes/[id]`
 
@@ -2183,6 +2211,29 @@ técnico.
   distinguirlos.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 40 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, generación `gen_lumtHNEb4BKUGRDfJBf4XNyx`, pedida
+  aparte porque el listado no responde cómo se arma una ficha con un
+  formulario). Lo que se tomó, sólo en escritorio:
+  - **Los datos pesan más que la historia**: dos columnas `1fr / 1.15fr` en
+    vez de la historia flexible y los datos en 360 px fijos. Con 360 px,
+    Teléfono y Email —lado a lado desde `sm:`— quedaban en ~156 px cada uno y
+    un email común no entraba; las filas de compras son cortas y no necesitan
+    el ancho.
+  - **El chip "Anulada" al lado del importe tachado**, en la misma línea, y
+    no debajo: la fila de una anulada no crece.
+  - **El consentimiento en su propio recuadro** (ver `/clientes`).
+
+  Lo que **no** se tomó: los datos a la **izquierda** (el orden historia /
+  datos está escrito en `FichaDelCliente`, "como el detalle de una venta", y
+  en el teléfono los datos siguen yendo primero); los contadores "2" / "1" al
+  lado de los títulos de Compras y Servicio técnico (texto nuevo, mismo
+  criterio que en `/ventas/[id]`; el tope ya lo dice el aviso); las cards sin
+  la banda del título (es el patrón de card de toda la app); "Guardar cambios"
+  alineado a la derecha; el estado de la orden como chip de color (hoy es
+  texto, y colorear estados es una decisión de `/servicio-tecnico`, no de
+  esta ficha); el ancho máximo centrado; y, como features inventadas, un toast
+  al guardar. Lo fija `[id]/page.test.tsx` (*la composición de Juice*).
 
 ## `/servicio-tecnico`
 
