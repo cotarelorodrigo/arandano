@@ -90,7 +90,7 @@ export default async function Login() {
           </p>
         </div>
 
-        <div className="hidden flex-col gap-1 lg:flex">
+        <div className={`${estilos.pie} hidden flex-col gap-1 lg:flex`}>
           <p className={estilos.pieUrl}>{dominio}</p>
           <p className={estilos.pieNota}>Cada local entra por su propia dirección.</p>
         </div>

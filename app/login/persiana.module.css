@@ -55,6 +55,13 @@
  * `flex-1` (crece para llenar lo que sobra), fijar acá el 58,33% alcanza para
  * que el formulario quede en los 600/1440 = 41,67% que le corresponden, sin
  * tocar `page.tsx`.
+ *
+ * **Y volvió a 50% el 2026-12-14**, con el rediseño de la app con Juice
+ * (`gen_3DtpETcozjvKS01FRULk1XNo`): la maqueta de la que salía el 58,33% se
+ * retiró ese día, y Juice reparte la pantalla en dos mitades iguales —el
+ * cartel del local y la puerta para entrar pesan lo mismo—. Con el formulario
+ * ahora adentro de una tarjeta de 420px, la mitad derecha tiene el aire que
+ * esa tarjeta necesita.
  */
 .pano {
   background-color: var(--marca);
@@ -86,11 +93,11 @@
  * TODO este archivo — design/arandano.pen agrega el frame `Móvil / Login`
  * (`Kp4Eg`, 390px), y el criterio del ciclo es que 1024 es el único corte que
  * sobrevive. Abajo de 1024 el paño es la franja de 300px que dibuja page.tsx
- * (`h-[300px]`); acá arriba vuelve a ser esta columna del 58.33%.
+ * (`h-[300px]`); acá arriba vuelve a ser una columna, la mitad de la pantalla.
  */
 @media (min-width: 1024px) {
   .pano {
-    width: 58.3333%;
+    width: 50%;
   }
 }
 
@@ -225,6 +232,16 @@
     font-size: 1rem;
     line-height: 1.55;
   }
+}
+
+/* El filete que separa el pie (la dirección del local) del cartel, tomado
+   de Juice el 2026-12-14: el pie es otra cosa —dónde está el local, no qué
+   es— y la línea lo dice sin texto. Sólo en escritorio, porque en el teléfono
+   el pie se muda al formulario. Con --marca-dim, el mismo tinte que la URL de
+   abajo, y no un color nuevo. */
+.pie {
+  border-top: 1px solid color-mix(in srgb, var(--marca-dim) 35%, transparent);
+  padding-top: 1.25rem; /* 20px */
 }
 
 /* El pie (design/arandano.pen, nodo `y8KkFc`): la URL del tenant en

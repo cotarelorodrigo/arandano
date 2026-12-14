@@ -263,6 +263,29 @@ Entrar a un local. Usuario y contraseña, sin magic link ni OAuth (rediseño de
   ícono `eye`/`eye-off` de mostrar/ocultar — mismo patrón que `ScanBarcode` en
   `punto-de-venta.tsx`: un botón con ícono DENTRO del `Input`, sin sumar
   ningún componente de shadcn nuevo.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, `docs/sistema-de-diseno.md`, *En la aplicación,
+  Juice da dirección y este sistema manda*; generación
+  `gen_3DtpETcozjvKS01FRULk1XNo`, con la landing y el dashboard como
+  referencia). Quedó afuera de la tanda del resto de la app por la persiana, y
+  la persiana no se tocó: ni la animación, ni el acanalado, ni el travesaño,
+  ni el halo, ni el `data-testid` que lee `scripts/smoke.sh`. Lo que se tomó,
+  sólo en escritorio:
+  - **El cartel y la puerta en mitades iguales** (`.pano` a 50%): el 58,33%
+    salía de la maqueta, retirada ese mismo día.
+  - **El formulario adentro de una tarjeta** de 420px (`bg-card`, borde,
+    32px de aire): los campos quedan en los ~356px de antes.
+  - **Un filete separa el pie** (la dirección del local) del cartel, en
+    `--marca-dim`.
+  - **"¿Olvidaste la contraseña?" en su propia línea**, con la respuesta
+    debajo; el texto no cambió.
+
+  Lo que no se tomó: el nombre del local más chico (`clamp(44px, 5vw, 68px)`
+  contra el rol tipográfico de hoy), la dirección como pastilla con un globo,
+  los rótulos de los campos más grandes, y un mensaje de error propio de
+  Juice ("Revisá tu mail y contraseña para entrar.") — los errores siguen
+  siendo los de `entrar`, en el `Alert` de siempre. `persiana.test.ts` y
+  `formulario.test.tsx` fijan la mitad, la tarjeta y la línea de la pregunta.
 
 **En el teléfono**
 
