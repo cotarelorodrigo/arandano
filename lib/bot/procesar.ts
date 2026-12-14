@@ -38,7 +38,7 @@ export async function procesarMensaje(entrada: {
   let respuesta = ''
   try {
     const historial = await historialDe(entrada.tenantId, entrada.conversacionId)
-    const { texto, articulos } = await responder({
+    const { texto, articulos, respaldo } = await responder({
       tenantId: entrada.tenantId,
       nombreLocal: entrada.nombreLocal,
       aQueSeDedica: entrada.aQueSeDedica,
@@ -47,6 +47,17 @@ export async function procesarMensaje(entrada: {
       mensaje: entrada.texto,
     })
     respuesta = texto
+
+    // El gratuito falló y contestó el pago (`MODELO_DE_RESPALDO`): cuesta
+    // plata, así que cada vez queda en el log con el porqué (429 = cupo).
+    // Info y no warn: es el respaldo haciendo su trabajo, no una falla.
+    if (respaldo) {
+      log.info('[bot] contestó el modelo pago: el gratuito falló', {
+        tenant_id: entrada.tenantId,
+        conversacion_id: entrada.conversacionId,
+        status_del_gratuito: respaldo.status,
+      })
+    }
 
     if (!respuesta) {
       // El modelo no dijo nada. Callar es mejor que mandar un mensaje vacío.

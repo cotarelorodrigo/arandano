@@ -1,4 +1,4 @@
-import { createAgent } from 'langchain'
+import { createAgent, createMiddleware } from 'langchain'
 import { tool } from '@langchain/core/tools'
 import { ChatOpenAI } from '@langchain/openai'
 import { z } from 'zod'
@@ -45,6 +45,27 @@ import { construirPrompt } from '@/lib/bot/prompt'
  * del que se probó. Cambiarlo es un deploy, con `scripts/probar-bot.mts` antes.
  */
 export const MODELO = 'nvidia/nemotron-3-ultra-550b-a55b:free'
+
+/**
+ * El modelo pago que contesta cuando el gratuito no puede: su cupo diario o
+ * por minuto se agotó (429), su proveedor está caído, o devolvió cualquier
+ * otro error. Decisión del dueño, 2026-12-14: que el bot no quede mudo por
+ * ser gratis.
+ *
+ * DeepSeek V4.1 Flash, el que se evaluó como reemplazo de Haiku: ~US$0,44 por
+ * 1000 respuestas. El techo de lo que puede costar es el tope mensual de
+ * respuestas por local (`topeMensual`), que corta antes de llamar a ningún
+ * modelo: aun si todo un mes cayera al pago, son centavos por local.
+ *
+ * Tiene su propio cliente y su propio ruteo (`crearModelo`): `'deny'` y no el
+ * `'allow'` del gratuito. Con el fallback nativo de OpenRouter (`models: [...]`
+ * en un solo pedido) el `provider` se aplicaría a los dos, y el pago podría
+ * caer en un proveedor que retiene los mensajes.
+ *
+ * Requiere crédito en la cuenta de OpenRouter: sin saldo, el pago da 402 y el
+ * cliente no recibe respuesta, igual que antes de que existiera el respaldo.
+ */
+export const MODELO_DE_RESPALDO = 'deepseek/deepseek-v4.1-flash'
 
 /** OpenRouter habla la API de chat de OpenAI; por eso el cliente es `ChatOpenAI`
  *  apuntado acá y no un SDK propio. */
@@ -107,20 +128,65 @@ const TIMEOUT_MS = 30_000
 
 /** El cliente del modelo, aparte de `responder` para que `agente.test.ts`
  *  pueda leer el cuerpo exacto que se manda (`invocationParams`) sin red. */
-export function crearModelo(): ChatOpenAI {
+export function crearModelo(modelo: string = MODELO): ChatOpenAI {
   return new ChatOpenAI({
-    model: MODELO,
+    model: modelo,
     apiKey: process.env.OPENROUTER_API_KEY,
     configuration: { baseURL: URL_OPENROUTER },
     maxTokens: TOPE_DE_SALIDA,
     // Un precio no es una oportunidad de ser creativo.
     temperature: 0,
-    modelKwargs: ruteoOpenRouter(MODELO),
+    modelKwargs: ruteoOpenRouter(modelo),
+    // LangChain reintenta 6 veces por defecto, con espera creciente. Con el
+    // cupo gratuito agotado eso gasta el tope por minuto y se come el timeout
+    // de la corrida antes de rendirse: el gratuito falla al primer error y
+    // contesta el pago. El pago sí reintenta un par de veces, porque después
+    // de él no hay nadie.
+    maxRetries: modelo.endsWith(':free') ? 0 : 2,
   })
 }
 
+/** Por qué contestó el pago: el status HTTP con el que falló el gratuito
+ *  (429 = cupo), o null si el error no traía uno (red, timeout del proveedor). */
+export type UsoDelRespaldo = { status: number | null }
+
+/**
+ * La lógica del respaldo, aparte del middleware para poder afirmarla sin red.
+ *
+ * Una corrida son 2 o 3 llamadas al modelo (buscar, contestar). Si la primera
+ * cae al pago, las siguientes van directo al pago: volver a probar el gratuito
+ * gastaría otro pedido del cupo y sumaría la demora de otro error.
+ *
+ * `cortado` es el timeout de la corrida (`TIMEOUT_MS`): si el error es que se
+ * acabó el tiempo, el pago también lo encontraría vencido, así que no se
+ * intenta y el error sube.
+ */
+export function crearRespaldo(respaldo: unknown, cortado: () => boolean) {
+  let usado: UsoDelRespaldo | null = null
+  return {
+    usado: () => usado,
+    async envolver<Q extends { model: unknown }, R>(pedido: Q, handler: (q: Q) => R | Promise<R>): Promise<R> {
+      if (usado) return await handler({ ...pedido, model: respaldo })
+      try {
+        return await handler(pedido)
+      } catch (e) {
+        if (cortado()) throw e
+        const status = (e as { status?: unknown }).status
+        usado = { status: typeof status === 'number' ? status : null }
+        return await handler({ ...pedido, model: respaldo })
+      }
+    },
+  }
+}
+
 /** Lo que el agente contestó y los artículos que leyó para contestarlo. */
-export type RespuestaDelAgente = { texto: string; articulos: ArticuloParaElBot[]; busquedas: number }
+export type RespuestaDelAgente = {
+  texto: string
+  articulos: ArticuloParaElBot[]
+  busquedas: number
+  /** No null si contestó `MODELO_DE_RESPALDO`: cuesta plata, se registra. */
+  respaldo: UsoDelRespaldo | null
+}
 
 export type TurnoDelHistorial = { rol: 'cliente' | 'bot'; texto: string }
 
@@ -174,8 +240,17 @@ export async function responder(entrada: {
     },
   )
 
+  const corte = AbortSignal.timeout(TIMEOUT_MS)
+  const respaldo = crearRespaldo(crearModelo(MODELO_DE_RESPALDO), () => corte.aborted)
+
   const agente = createAgent({
     model: crearModelo(),
+    middleware: [
+      createMiddleware({
+        name: 'respaldoPago',
+        wrapModelCall: (pedido, handler) => respaldo.envolver(pedido, handler),
+      }),
+    ],
     tools: [buscarArticulos],
     systemPrompt: construirPrompt({
       nombreLocal: entrada.nombreLocal,
@@ -194,7 +269,7 @@ export async function responder(entrada: {
         { role: 'user' as const, content: entrada.mensaje },
       ],
     },
-    { recursionLimit: PASOS_MAXIMOS, signal: AbortSignal.timeout(TIMEOUT_MS) },
+    { recursionLimit: PASOS_MAXIMOS, signal: corte },
   )
 
   const ultimo = salida.messages.at(-1)
@@ -206,5 +281,5 @@ export async function responder(entrada: {
         )
         .join('')
 
-  return { texto: texto.trim(), articulos, busquedas }
+  return { texto: texto.trim(), articulos, busquedas, respaldo: respaldo.usado() }
 }

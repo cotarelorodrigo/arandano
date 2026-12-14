@@ -1,5 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { crearModelo, MODELO, modeloConfigurado, ruteoOpenRouter, URL_OPENROUTER } from '@/lib/bot/agente'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  crearModelo,
+  crearRespaldo,
+  MODELO,
+  MODELO_DE_RESPALDO,
+  modeloConfigurado,
+  ruteoOpenRouter,
+  URL_OPENROUTER,
+} from '@/lib/bot/agente'
 
 /**
  * El cuerpo que llega a OpenRouter, sin red: `invocationParams` es lo que
@@ -64,5 +72,95 @@ describe('modeloConfigurado', () => {
     delete process.env.OPENROUTER_API_KEY
     process.env.ANTHROPIC_API_KEY = 'sk-ant-test'
     expect(modeloConfigurado()).toBe(false)
+  })
+})
+
+describe('el modelo de respaldo', () => {
+  it('es pago: con un respaldo gratuito, se agotaría el mismo cupo', () => {
+    expect(MODELO_DE_RESPALDO.endsWith(':free')).toBe(false)
+    expect(MODELO_DE_RESPALDO).toBe('deepseek/deepseek-v4.1-flash')
+  })
+
+  it('va con su propio ruteo: no hereda el "allow" del gratuito', () => {
+    const cuerpo = crearModelo(MODELO_DE_RESPALDO).invocationParams({}) as Record<string, unknown>
+    expect(cuerpo.model).toBe(MODELO_DE_RESPALDO)
+    expect(cuerpo.provider).toMatchObject({ data_collection: 'deny', require_parameters: true })
+  })
+
+  /** Con el cupo agotado, los 6 reintentos por defecto de LangChain gastan el
+   *  tope por minuto y se comen el timeout de la corrida antes de rendirse:
+   *  el gratuito tiene que fallar al toque para que conteste el pago. */
+  it('el gratuito no reintenta; el pago sí, un par de veces', () => {
+    // `maxRetries` es protegido en AsyncCaller: se lee igual, es lo que se afirma.
+    const reintentos = (m: unknown) => (m as { caller: { maxRetries: number } }).caller.maxRetries
+    expect(reintentos(crearModelo(MODELO))).toBe(0)
+    expect(reintentos(crearModelo(MODELO_DE_RESPALDO))).toBe(2)
+  })
+})
+
+describe('crearRespaldo', () => {
+  const PRIMARIO = { nombre: 'gratis' }
+  const PAGO = { nombre: 'pago' }
+  const pedido = { model: PRIMARIO as unknown, otro: 1 }
+  const error429 = Object.assign(new Error('rate limited'), { status: 429 })
+
+  it('si el gratuito contesta, el pago no se toca', async () => {
+    const r = crearRespaldo(PAGO, () => false)
+    const handler = vi.fn(async (q: typeof pedido) => q.model)
+    expect(await r.envolver(pedido, handler)).toBe(PRIMARIO)
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(r.usado()).toBeNull()
+  })
+
+  it('si el gratuito falla, la misma llamada sale por el pago y queda el motivo', async () => {
+    const r = crearRespaldo(PAGO, () => false)
+    const handler = vi.fn(async (q: typeof pedido) => {
+      if (q.model === PRIMARIO) throw error429
+      return q.model
+    })
+    expect(await r.envolver(pedido, handler)).toBe(PAGO)
+    expect(handler.mock.calls[1][0]).toMatchObject({ model: PAGO, otro: 1 })
+    expect(r.usado()).toEqual({ status: 429 })
+  })
+
+  it('una vez que cayó al pago, el resto de la corrida no vuelve a probar el gratuito', async () => {
+    const r = crearRespaldo(PAGO, () => false)
+    const handler = vi.fn(async (q: typeof pedido) => {
+      if (q.model === PRIMARIO) throw error429
+      return q.model
+    })
+    await r.envolver(pedido, handler)
+    handler.mockClear()
+    expect(await r.envolver(pedido, handler)).toBe(PAGO)
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it('un error sin status HTTP también cae al pago, con status null', async () => {
+    const r = crearRespaldo(PAGO, () => false)
+    const handler = vi.fn(async (q: typeof pedido) => {
+      if (q.model === PRIMARIO) throw new Error('socket hang up')
+      return q.model
+    })
+    expect(await r.envolver(pedido, handler)).toBe(PAGO)
+    expect(r.usado()).toEqual({ status: null })
+  })
+
+  it('si se cortó por el timeout de la corrida, no gasta plata en el pago', async () => {
+    const r = crearRespaldo(PAGO, () => true)
+    const handler = vi.fn(async () => {
+      throw new Error('aborted')
+    })
+    await expect(r.envolver(pedido, handler)).rejects.toThrow('aborted')
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(r.usado()).toBeNull()
+  })
+
+  it('si falla también el pago, el error sube: procesarMensaje lo asienta', async () => {
+    const r = crearRespaldo(PAGO, () => false)
+    const handler = vi.fn(async () => {
+      throw error429
+    })
+    await expect(r.envolver(pedido, handler)).rejects.toThrow('rate limited')
+    expect(handler).toHaveBeenCalledTimes(2)
   })
 })

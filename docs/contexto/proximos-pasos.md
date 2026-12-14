@@ -4695,6 +4695,38 @@ Y del producto:
   `docker/compose.prod.yml` (cambió un comentario), que el gate exige
   idéntico; sin la clave el bot de Waffles Pro queda mudo (`SIN_MODELO`), no
   roto; (3) revocar la clave de Anthropic una vez deployado.
+- ~~**Respaldo pago cuando el modelo gratuito del bot falla.**~~ **Hecho
+  (2026-12-14)**, rama `worktree-bot-respaldo-pago`. Pedido del dueño el día
+  del deploy de `v1.44.1`: que el bot no quede mudo al agotarse el cupo
+  gratuito de OpenRouter (50 pedidos por día para toda la cuenta). Si una
+  llamada al gratuito falla —429, proveedor caído, cualquier error—, esa
+  llamada y las siguientes de la misma respuesta las contesta
+  `MODELO_DE_RESPALDO` (`deepseek/deepseek-v4.1-flash`, ~US$0,44 por 1000
+  respuestas; el techo es el tope mensual de respuestas por local).
+
+  Lo que vale releer:
+
+  - **En nuestro código y no con el fallback nativo de OpenRouter**
+    (`models: [...]` en un pedido): ahí el `provider` vale para los dos
+    modelos, y el pago heredaría el `data_collection: 'allow'` del gratuito.
+    Cada modelo tiene su cliente y su ruteo (`crearModelo(modelo)`).
+  - **Middleware propio y no `modelFallbackMiddleware` de LangChain**, que hace
+    lo mismo pero vuelve a probar el gratuito en cada paso de la corrida
+    (gasta cupo y suma la demora de otro error) y no deja saber si se usó.
+    `crearRespaldo` es la lógica, afirmada sin red en `agente.test.ts`:
+    pegajoso dentro de la corrida, y sin pasar al pago si lo que venció es el
+    timeout.
+  - **El gratuito ya no reintenta** (`maxRetries: 0`; el pago, 2). LangChain
+    reintentaba 6 veces con espera ante un 429: con el cupo agotado, eso
+    gastaba el tope por minuto y el timeout de 30 s antes de rendirse. Era un
+    defecto de `v1.44.1`.
+  - **Cada respuesta del pago queda en el log** (`info`, con el status del
+    gratuito, sin texto). Es la forma de ver cuánto se está pagando sin
+    entrar a OpenRouter.
+  - Probado en vivo con `scripts/probar-bot.mts`, forzando un id gratuito
+    inexistente: contestó DeepSeek, con precio y stock exactos y la negativa
+    ante código. Confirma también que la cuenta tiene crédito: sin saldo, el
+    pago da 402 y el cliente no recibe respuesta, como antes.
 
 ### Bloqueantes antes del primer tenant real
 
