@@ -1025,6 +1025,39 @@ El historial por período.
   paginación vive DENTRO de la rama con resultados — sin este link, ese vacío
   por página fuera de rango no ofrece ningún control para volver. `/inventario`
   y `/servicio-tecnico` usan el mismo criterio.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_WUf_vSI0allm8ovIpsbC3GvV`, con la landing y el dashboard como
+  referencia). Lo que se tomó, sólo en escritorio:
+  - **Tres bandas a todo el ancho**: los tiles, el listado y, debajo, los dos
+    paneles de análisis. Antes "Últimas ventas" compartía fila con "Cómo entró
+    la plata" (344 px fijos a la derecha) y "Cuándo vende el local" iba solo
+    abajo, estirando doce barras sobre todo el ancho. El listado es lo que se
+    viene a buscar a esta pantalla, así que gana el ancho entero.
+  - **Tiles de anchos distintos** (`1.45fr 1fr 1fr`): el de marca, que lleva el
+    importe y a veces dos líneas, pesa más que los dos conteos.
+  - **"Cómo entró la plata" y "Cuándo vende el local" mitad y mitad**; si uno
+    de los dos no se dibuja (cada uno conserva su condición), el otro ocupa la
+    fila entera.
+  - **Bajada bajo el título** de los dos paneles —"por medio de pago", "ventas
+    por hora del día" / "ventas por día de la semana"—, como en `/dashboard`.
+  - **El gráfico de horarios crece** a una fila de 180 px con barras de hasta
+    150 (antes 90/70) y se apoya en el piso de la card, para no dejar un hueco
+    al lado del panel de medios. En el teléfono también crece: es el mismo
+    nodo, y más alto se lee mejor.
+
+  Lo que **no** se tomó: Cobrado más chico que Vendido en el tile (la decisión
+  de este componente es que ninguna magnitud pesa más que la otra); el tile de
+  marca blanco (se queda en `--marca`); el cajón lateral que abría una venta
+  al hacer clic en la fila (feature nueva: el detalle es `/ventas/[id]`); las
+  flechas ‹ › de la paginación; la bajada "Hacé clic en cualquier venta para
+  ver el detalle completo" del listado (instrucción, no descripción); y la
+  barra lateral y el encabezado, que son el marco. El teléfono no cambia
+  salvo el alto del gráfico de horarios. Los frames `App / Ventas` y `Móvil /
+  Ventas` de `design/arandano.pen` quedan desactualizados respecto de esto.
+  Lo fijan `page.test.tsx` (*la composición de Juice*), `grafico.test.tsx` y
+  `horarios.test.tsx`.
 
 **En el teléfono**
 
@@ -1319,6 +1352,29 @@ El detalle de una venta: qué se vendió, cómo se pagó, y un resumen.
   del ciclo entero: un local que no usa esto no ve ninguna diferencia. Probado
   literalmente así, no por inferencia: `test/ventas.test.ts` arma una venta
   común y afirma que el HTML entero no contiene la palabra "IMEI".
+- **La composición de Juice no cambió nada de esta pantalla, y está anotado
+  por qué** (2026-12-14, generación `gen_IFUEKmgFAUjGER6K5Cu-nUvS`, pedida
+  aparte porque el listado no responde cómo se arma un detalle). Juice
+  propuso la misma estructura que ya tiene —dos columnas, "Qué se vendió" y
+  "Cómo se pagó" a la izquierda, Resumen, Detalles y la Zona de riesgo a la
+  derecha, la acción destructiva última—, así que lo que difiere es lo que
+  **no** se tomó: la columna derecha proporcional (`1.65fr / minmax(310px,
+  1fr)`) en vez de los 324 px fijos, porque "Cómo se pagó" tiene cinco
+  columnas fijas que suman 660 px y con la derecha más ancha la columna
+  "Medio" se quedaba sin lugar a 1440 px; "Correcciones" en la columna
+  izquierda, porque su lugar entre Detalles y la Zona de riesgo está escrito
+  arriba; el desglose del total alineado a la derecha sin banda, porque la
+  banda única destacada es el ancla de la pantalla (decisión de *En el
+  teléfono*); las entradas de la bitácora como recuadros, porque su
+  tratamiento es el de la bitácora de una orden de trabajo; y, como copy o
+  features inventadas, el botón "Imprimir" (entrada 14 de
+  `docs/correcciones-pendientes-del-pen.md`), el banner rojo de anulada
+  arriba de todo (la nota de anulación ocupa el lugar de la advertencia), los
+  contadores "3 ítems" / "1 registro" en los títulos y un diálogo modal para
+  confirmar la anulación (acá la confirmación es en dos pasos sobre el mismo
+  botón, ver `formularios.tsx`). Ningún test nuevo: los de
+  `page.test.tsx` que fijan las dos columnas (`lg:w-[324px]`) y el orden
+  siguen siendo los que mandan.
 
 **En el teléfono**
 
