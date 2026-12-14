@@ -22,9 +22,11 @@ import { STOCK_BAJO_UMBRAL } from '@/app/(app)/inventario/chip-estado'
  * alcance desde acá.
  *
  * La otra mitad, que conviene no confundir: esto acota lo que el bot puede
- * LEER, no lo que puede DECIR. Que invente un precio sigue siendo posible, y
- * contra eso están la temperatura en 0, las reglas del prompt y el libro de
- * mensajes —que es lo que le permite al dueño ver qué pasó.
+ * LEER, no lo que puede DECIR. Lo que puede decir lo acota
+ * `lib/bot/datos.ts`: cada precio y cada "hay stock" de una respuesta se coteja
+ * con lo que devolvió esta función en esa corrida, y si no está ahí la
+ * respuesta no sale. Detrás quedan la temperatura en 0, las reglas del prompt
+ * y el libro de mensajes, que es lo que le permite al dueño ver qué pasó.
  */
 
 /** Cuántos artículos ve el modelo por búsqueda. Ver el docblock de `buscarArticulosVendibles`. */
@@ -62,16 +64,41 @@ function disponibilidadDe(stock: string): 'hay' | 'quedan pocas' | 'no hay' {
  * cargado en dólares dice "US$ 300" — que es exactamente lo que el local quiere
  * que diga.
  */
+/**
+ * Cada palabra en singular, con la regla castellana más corta: "-es" después
+ * de consonante se va ("cargadores" → "cargador"), si no, la "-s" final
+ * ("fundas" → "funda"). Las palabras de tres letras o menos no se tocan
+ * ("gps", "usb"). Cuando la regla se equivoca —"lentes" → "lent"— no rompe
+ * nada: la búsqueda es por contenido, y "lent" sigue estando en "Lentes".
+ */
+export function enSingular(texto: string): string {
+  return texto.replace(/\p{L}+/gu, (p) => {
+    if (p.length > 4 && /[^aeiouáéíóú]es$/i.test(p)) return p.slice(0, -2)
+    if (p.length > 3 && /s$/i.test(p)) return p.slice(0, -1)
+    return p
+  })
+}
+
 export async function buscarParaElBot(
   tenantId: string,
   texto: string,
 ): Promise<ArticuloParaElBot[]> {
-  const encontrados = await buscarArticulosVendibles(tenantId, texto, {
-    limite: RESULTADOS_DEL_BOT,
-    // Por palabras y no por la frase entera: lo que llega acá es lenguaje
-    // natural. Ver el docblock de `condicionesPorPalabra`.
-    porPalabras: true,
-  })
+  const buscar = (t: string) =>
+    buscarArticulosVendibles(tenantId, t, {
+      limite: RESULTADOS_DEL_BOT,
+      // Por palabras y no por la frase entera: lo que llega acá es lenguaje
+      // natural. Ver el docblock de `condicionesPorPalabra`.
+      porPalabras: true,
+    })
+
+  // El cliente pregunta en plural ("tenés cargadores?") y el catálogo nombra
+  // en singular ("Cargador 20W"), y un `contains` no los empareja. El prompt le
+  // pide al modelo que reintente con otras palabras, pero un modelo chico no lo
+  // hace; acá se reintenta igual. Sólo si no hubo nada: lo que ya encontraba
+  // no cambia.
+  let encontrados = await buscar(texto)
+  const singular = enSingular(texto)
+  if (encontrados.length === 0 && singular !== texto) encontrados = await buscar(singular)
 
   return encontrados.map((a) => ({
     nombre: a.nombre,

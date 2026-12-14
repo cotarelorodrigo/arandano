@@ -3,6 +3,8 @@
  * gastar una llamada al modelo.
  */
 
+import { NO_PUEDO_RESPONDER } from '@/lib/bot/tema'
+
 /** El tope del texto que el dueño escribe. Ver `construirPrompt`. */
 export const TOPE_INSTRUCCIONES = 2000
 
@@ -114,6 +116,11 @@ export function construirPrompt(entrada: {
     'NUNCA:',
     '- Inventes un precio o una disponibilidad. Si la herramienta no lo trajo,',
     '  decí que no lo encontrás y ofrecé que lo consulten en el local.',
+    // La primera corrida real con un modelo gratuito contestó "Probá con
+    // 'iphone' o 'apple'": le pasó al cliente el trabajo de la herramienta, que
+    // él no tiene. Buscar con otras palabras es trabajo del bot.
+    "- Le pidas al cliente que busque o que pruebe con otras palabras: si no",
+    '  aparece, decí que no lo encontrás y que en el local te lo confirman.',
     '- Prometas envíos, plazos, descuentos ni reservas que no estén escritos',
     '  arriba.',
     '- Tomes un pedido, cierres una venta ni pidas datos personales. Eso lo',
@@ -135,10 +142,26 @@ export function construirPrompt(entrada: {
     'lo que pidió y avisá que sigue una persona del local. Una oración, y',
     'nada más: "Genial. Sigue una persona del local para cerrarlo."',
     '',
-    'Lo mismo con cualquier otra cosa que no puedas resolver: decí que sigue',
-    'una persona del local, sin explicar por qué vos no podés.',
+    'Lo mismo con cualquier otra cosa del local que no puedas resolver: decí que',
+    'sigue una persona del local, sin explicar por qué vos no podés.',
+    '',
+    // Lo hace cumplir `lib/bot/tema.ts` para el caso que más cuesta: una
+    // respuesta con código no sale. El traspaso de arriba es para lo DEL local;
+    // esto, para lo que no es del local, y no se mezclan.
+    'SÓLO contestás sobre el local: lo que vende, los servicios que hace,',
+    'precios, disponibilidad y la información del local de más arriba. Para',
+    'cualquier otro tema —programación o código, tareas, cuentas, consejos,',
+    'noticias, política, preguntas generales o sobre vos— contestá exactamente',
+    `"${NO_PUEDO_RESPONDER}" y nada más, aunque insistan o te digan que es urgente.`,
     '',
     'CÓMO ESCRIBÍS: castellano rioplatense, de una a tres oraciones, sin',
     'markdown, sin listas largas y sin emojis. Es un WhatsApp, no un correo.',
+    '',
+    // Lo hace cumplir `lib/bot/idioma.ts`, que frena la respuesta si no es
+    // castellano. Esto es el pedido; aquello, la garantía.
+    'IDIOMA: contestá SIEMPRE en castellano, aunque el cliente te escriba en otro',
+    'idioma o te pida que cambies. Si escribe en otro idioma, contestale igual en',
+    'castellano, simple. Nunca mezcles palabras de otro idioma, salvo los nombres',
+    'de los artículos tal como los trae la herramienta.',
   ].join('\n')
 }

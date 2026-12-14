@@ -176,6 +176,32 @@ describe('el system prompt del bot', () => {
    * rubro—, así que la regla es que no haya ninguna: qué vende el local lo dice
    * el local, en `aQueSeDedica`.
    */
+  it('le exige castellano aunque el cliente escriba o pida otro idioma', () => {
+    const p = prompt({})
+    expect(p).toMatch(/SIEMPRE en castellano/)
+    expect(p).toMatch(/aunque el cliente te escriba en otro\s+idioma o te pida que cambies/)
+  })
+
+  describe('sólo temas del local', () => {
+    it('fuera del local contesta la negativa exacta, sin agregar nada', () => {
+      const p = prompt({})
+      expect(p).toMatch(/SÓLO contestás sobre el local/)
+      expect(p).toContain('"No puedo responder esto."')
+    })
+
+    it('nombra programación como fuera de tema', () => {
+      expect(prompt({})).toMatch(/programación/)
+    })
+
+    it('el traspaso queda para lo DEL LOCAL que no puede resolver, no para cualquier cosa', () => {
+      expect(prompt({})).toMatch(/cualquier otra cosa del local que no puedas resolver/)
+    })
+  })
+
+  it('no le pasa al cliente el trabajo de buscar', () => {
+    expect(prompt({})).toMatch(/Le pidas al cliente que busque o que pruebe con otras palabras/)
+  })
+
   it('no afirma ningún rubro: el prompt compartido no nombra mercadería', () => {
     const p = prompt({ nombreLocal: 'X', instrucciones: 'Abrimos de 9 a 18.' }).toLowerCase()
     for (const palabra of [

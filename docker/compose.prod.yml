@@ -57,7 +57,7 @@ services:
       #     /bot contra el canario de stage exigiendo 200.
       #
       # No es secreta —no habilita nada por sí sola, y las credenciales del bot
-      # (KAPSO_API_KEY, ANTHROPIC_API_KEY) viajan por `env_file`—, así que va
+      # (KAPSO_API_KEY, OPENROUTER_API_KEY) viajan por `env_file`—, así que va
       # inline como KAPSO_API_BASE_URL de arriba. Ver lib/bot/habilitado.ts.
       BOT_HABILITADO_EN: wafflespro
       # LOGS A POSTHOG, y sólo desde acá: es el único stack que la declara, así

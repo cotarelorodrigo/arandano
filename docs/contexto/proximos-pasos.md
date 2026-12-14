@@ -4591,6 +4591,110 @@ Y del producto:
   teléfono), "cuadra" sin color en `/caja`, la excepción tipográfica de
   `/usuarios` que sólo sostenía la maqueta, y la enmienda de espaciado de
   `docs/sistema-de-diseno.md` reescrita sin la maqueta.
+- ~~**El bot con DeepSeek por OpenRouter, en vez de Haiku por la API de
+  Anthropic.**~~ **Hecho (2026-12-14)**, rama
+  `worktree-bot-deepseek-openrouter`. Decisión del dueño, por costo: el bot
+  pasa a OpenRouter —primero `deepseek/deepseek-v4.1-flash` (~US$0,05 / 0,48
+  por millón de tokens de entrada / salida, contra US$1 / 5 de Haiku 4.5) y
+  ese mismo día a un modelo gratuito, ver abajo— y la única credencial del
+  modelo es `OPENROUTER_API_KEY`; `ANTHROPIC_API_KEY` deja de leerse. Cambió
+  sólo `lib/bot/agente.ts`: `ChatOpenAI` (`@langchain/openai`, que reemplaza a
+  `@langchain/anthropic`) apuntado a `https://openrouter.ai/api/v1`. El prompt,
+  la herramienta, los topes y los cortes del webhook no se tocaron.
+
+  Lo que vale releer:
+
+  - **Modelo gratuito por ahora: `nvidia/nemotron-3-ultra-550b-a55b:free`**
+    (decisión del
+    dueño el mismo día, después de evaluar las alternativas: DeepSeek V4.1
+    Flash costaba ~US$0,44 por local por mes y los pagos más baratos ahorraban
+    menos de US$0,40). Lo que se acepta mientras dure, escrito en el docblock
+    de `MODELO`: (1) topes de OpenRouter para TODA la cuenta, 20 pedidos por
+    minuto y 50 por día —1000 con al menos US$10 de crédito comprado—, con 2
+    o 3 pedidos por respuesta; pasado el tope el cliente no recibe nada (429,
+    asentado como error); (2) `data_collection` pasa a `'allow'`, porque los
+    proveedores gratuitos retienen y con `'deny'` no habría ninguno: los
+    mensajes de los clientes pueden terminar en un entrenamiento. Atado al
+    sufijo `:free` en `ruteoOpenRouter`, así que volver a un modelo pago
+    restablece `'deny'` solo. **Cuándo pasar a pago**: antes de habilitar el
+    bot en un segundo local (quitar `BOT_HABILITADO_EN`), o apenas el tope
+    diario empiece a cortar respuestas en Waffles Pro.
+  - **La prueba real** (`scripts/probar-bot.mts` contra el canario de dev,
+    con la clave de prod copiada a `.env.dev` por decisión del dueño). Primero
+    se eligió Gemma 4 31B gratis y no contestó nunca: 429 del cupo que Google
+    AI Studio comparte entre todos los usuarios gratuitos. Se probaron los
+    demás gratuitos; el motivo de cada descarte está en el docblock de
+    `MODELO`. Lightning destapó dos defectos que ningún test veía: (1) "tenés
+    cargadores?" no encontraba "Cargador 20W" —un `contains` no empareja
+    plural con singular— y el modelo no reintentaba; ahora
+    `buscarParaElBot` reintenta en singular si no hubo resultados
+    (`enSingular`), sin depender del modelo; (2) le decía al cliente "probá con
+    otra palabra"; el prompt ahora lo prohíbe, y Ultra lo respeta. La salida de
+    `probar-bot.mts` distingue "no buscó" de "buscó y no había" (`busquedas`).
+  - **El ruteo de OpenRouter va fijado en cada pedido** (`ruteoOpenRouter`,
+    afirmado en `lib/bot/agente.test.ts`). OpenRouter sirve este modelo desde
+    ~35 proveedores y por default elige por precio. `data_collection: 'deny'`
+    deja afuera a los que guardan o entrenan con lo que reciben —viajan los
+    mensajes de los clientes de cada local—; `require_parameters: true` deja
+    afuera a los que ignoran `tools`, que contestarían sin buscar en el
+    catálogo, o sea inventando precios.
+  - **Razonamiento apagado** (`reasoning.enabled: false`): el modelo razona si
+    se lo deja, y eso cuenta contra el tope de 400 tokens de salida; con un
+    razonamiento largo la respuesta llega vacía.
+  - **El modelo sigue siendo una constante y no una variable de entorno**, por
+    el mismo motivo que antes: lo que corre en producción es lo que se probó.
+  - **Guarda de idioma: sólo castellano** (`lib/bot/idioma.ts`, pedida por el
+    dueño el mismo día). El prompt lo pide y además `procesarMensaje` revisa
+    la respuesta antes de mandarla: una letra de otro alfabeto —el desvío
+    conocido de DeepSeek es colar chino— o dos o más palabras funcionales de
+    inglés o portugués que superen a las castellanas la frenan, y en su lugar
+    sale un traspaso fijo ("Sigue una persona del local para ayudarte"). Es la
+    primera validación de SALIDA del bot: antes todo dependía del prompt. Va
+    al log sin el texto. Tolerante a propósito con los nombres de artículo en
+    inglés, que en un local de celulares son la mayoría; los ejemplos que la
+    definen están en `idioma.test.ts`.
+  - **Guarda de tema: sólo cosas del local** (`lib/bot/tema.ts`, pedida por el
+    dueño el mismo día). El prompt acota el alcance a lo que vende el local,
+    sus servicios, precios, disponibilidad y su información, y ante cualquier
+    otro tema manda contestar exactamente "No puedo responder esto." (la
+    constante `NO_PUEDO_RESPONDER`, citada desde el prompt para que no
+    diverjan). En el código, una respuesta con sintaxis de código —backticks,
+    definiciones, llamadas, SQL, HTML, renglones que terminan en `;` o `{`— no
+    sale: sale la negativa. Corre **antes** que la de idioma, porque el código
+    trae inglés y a una pregunta de programación le corresponde la negativa,
+    no el traspaso. Se mira la respuesta y no la pregunta a propósito: un
+    local de electrónica vende "Arduino para programar". **Límite conocido**:
+    una respuesta fuera de tema en prosa (una receta, un consejo) sólo la
+    frena el prompt; frenarla en código pediría un clasificador, o sea una
+    segunda llamada al modelo por mensaje.
+  - **Guarda de datos: no inventa precios ni stock** (`lib/bot/datos.ts`,
+    pedida por el dueño el mismo día). `responder` ahora devuelve también los
+    artículos que leyó la herramienta en esa corrida, y `procesarMensaje`
+    coteja la respuesta: cada monto (`$ 15.000`, `US$ 1.200`, `15.000 pesos`,
+    `1.800.000`) tiene que coincidir en valor y moneda con un precio que trajo
+    la herramienta, un monto de la información del local o uno que el bot ya
+    dijo antes; afirmar disponibilidad exige un producto con stock o un
+    servicio entre lo leído. Si no, sale un traspaso fijo y el log anota
+    `dato: PRECIO | DISPONIBILIDAD`, sin el texto. Lo que dijo el CLIENTE no
+    habilita un monto, a propósito: es el regateo que esto frena. Orden de las
+    tres guardas: tema, datos, idioma. **Límites conocidos**: la
+    disponibilidad se mira por respuesta y no por artículo (una búsqueda con
+    algo en stock deja pasar "tenemos" sobre otro agotado), y "15 lucas" o
+    "quince mil" no se reconocen como montos. `scripts/probar-bot.mts`
+    muestra lo que leyó el bot y, si una guarda frena la respuesta, cuál y
+    qué recibiría el cliente.
+  - **`@langchain/openai` fijado en `~1.5.11`**: desde la 1.6 pide un
+    `@langchain/core` más nuevo que el 1.2.9 del repo. Subir LangChain entero
+    es otro cambio.
+
+  **Pendiente**: (1) correr `scripts/probar-bot.mts` con una clave real antes
+  del deploy —no había ninguna en dev, así que el modelo no contestó todavía ni
+  una vez: precio del catálogo, uso de la herramienta, castellano
+  rioplatense, tres renglones—; (2) cargar `OPENROUTER_API_KEY` en el `.env`
+  de `/srv/arandano/prod` **antes** del deploy y copiar el
+  `docker/compose.prod.yml` (cambió un comentario), que el gate exige
+  idéntico; sin la clave el bot de Waffles Pro queda mudo (`SIN_MODELO`), no
+  roto; (3) revocar la clave de Anthropic una vez deployado.
 
 ### Bloqueantes antes del primer tenant real
 

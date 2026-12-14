@@ -110,7 +110,11 @@ beforeEach(() => {
   vi.clearAllMocks()
   delete process.env.BOT_HABILITADO_EN
   registrarEntrante.mockResolvedValue({ conversacionId: 'conv-fila-1', esNuevo: true })
-  responder.mockResolvedValue('Sí, tenemos.')
+  responder.mockResolvedValue({
+    texto: 'Sí, tenemos.',
+    articulos: [{ nombre: 'Funda', precio: '$\u00a015.000,00', disponibilidad: 'hay' }],
+    busquedas: 1,
+  })
   enviarTexto.mockResolvedValue('wamid.SALIENTE')
 })
 
