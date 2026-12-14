@@ -500,6 +500,26 @@ describe('reintentarComprobante', () => {
     expect(r.estado).toBe('CERRADO_SIN_EMITIR')
   })
 
+  // Review de Task 4: con VACIO la librería ya tiene una reserva de esta
+  // clave. Si `emitir` la rechaza por input (p. ej. ARCA_INPUT_IDEMPOTENCY_MISMATCH
+  // → OTRO) y la fila pasara a RECHAZADO, esa reserva abierta bloquearía toda
+  // factura siguiente del punto de venta sin que nada en la pantalla pueda
+  // resolverla. Queda reintentable. Misma regla con SIN_RESERVA: una sola en
+  // el reintento.
+  it('un error de input al reemitir no cierra la fila: queda como estaba', async () => {
+    const arca = arcaDoble()
+    const { id } = await pendiente(arca)
+    arca.conciliar.mockResolvedValueOnce({ tipo: 'INDETERMINADO', numero: null, consulta: 'VACIO' })
+    arca.emitir.mockRejectedValueOnce(new ErrorDeInputFiscal('OTRO', 'idempotency mismatch'))
+    const r1 = await reintentarComprobante({ tenantId: tenant, comprobanteId: id, arca })
+    expect(r1).toMatchObject({ id, estado: 'PENDIENTE', detalleError: 'ARCA no respondió' })
+
+    arca.conciliar.mockRejectedValueOnce(new ErrorDeInputFiscal('SIN_RESERVA', 'no hay reserva'))
+    arca.emitir.mockRejectedValueOnce(new ErrorDeInputFiscal('FALTA_IDENTIFICAR', 'cargá su DNI'))
+    const r2 = await reintentarComprobante({ tenantId: tenant, comprobanteId: id, arca })
+    expect(r2).toMatchObject({ id, estado: 'PENDIENTE', detalleError: 'ARCA no respondió' })
+  })
+
   it('conflicto queda en conflicto', async () => {
     const arca = arcaDoble()
     const { id } = await pendiente(arca)

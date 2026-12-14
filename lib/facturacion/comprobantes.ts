@@ -496,7 +496,15 @@ export async function reintentarComprobante(e: {
       // volver a facturar la emite con la fecha de hoy y clave nueva.
       return escribir(e.tenantId, id, { estado: 'CERRADO_SIN_EMITIR', detalleError: null })
     }
-    if (err instanceof ErrorDeInputFiscal) return rechazarPorInput(e.tenantId, id, err, ids)
+    // Cualquier otro rechazo de input NO cierra la fila. Con VACIO la librería
+    // ya tiene una reserva de esta clave, y si la entrada no coincide con la
+    // reservada (`ARCA_INPUT_IDEMPOTENCY_MISMATCH`, que `arca.ts` traduce a
+    // OTRO) esa reserva sigue abierta: pasar la fila a RECHAZADO dejaría la
+    // secuencia del punto de venta bloqueada —cada factura siguiente vuelve
+    // INDETERMINADO/BLOQUEADO— sin nada en la pantalla que pueda resolverla.
+    // Con SIN_RESERVA no habría reserva, pero el reintento sigue una sola
+    // regla: no saber si quedó algo abierto en la librería es motivo para no
+    // cerrar. El `log.error` con el código marca que hay un bug que mirar.
     registrarFallaAlReintentar(err, ids, 'emitir')
     return leerResumen(e.tenantId, id)
   }
