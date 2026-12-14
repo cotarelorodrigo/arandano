@@ -22,7 +22,7 @@
 import { pool } from '@/lib/db'
 import { resolverTenant } from '@/lib/tenant/resolver'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
-import { responder, modeloConfigurado, MODELO } from '@/lib/bot/agente'
+import { responder, modeloConfigurado, MODELO, MODELO_DE_RESPALDO } from '@/lib/bot/agente'
 import { pareceCodigo, NO_PUEDO_RESPONDER } from '@/lib/bot/tema'
 import { datoInventado, TRASPASO_POR_DATO } from '@/lib/bot/datos'
 import { esCastellano, TRASPASO_POR_IDIOMA } from '@/lib/bot/idioma'
@@ -122,7 +122,7 @@ for (const turno of historial) {
 console.log(`cliente: ${mensaje}`)
 
 const arranque = Date.now()
-const { texto: respuesta, articulos, busquedas } = await responder({
+const { texto: respuesta, articulos, busquedas, respaldo } = await responder({
   tenantId: tenant.id,
   nombreLocal: tenant.nombre,
   aQueSeDedica,
@@ -133,6 +133,9 @@ const { texto: respuesta, articulos, busquedas } = await responder({
 const tardo = ((Date.now() - arranque) / 1000).toFixed(1)
 
 console.log(`bot    : ${respuesta || '(no dijo nada)'}`)
+if (respaldo) {
+  console.log(`modelo : ${MODELO_DE_RESPALDO} (respaldo pago: el gratuito falló con ${respaldo.status ?? 'un error sin status'})`)
+}
 console.log(
   `leyó   : ${busquedas === 0 ? '(no buscó)' : articulos.length ? articulos.map((a) => `${a.nombre} ${a.precio} ${a.disponibilidad ?? 'servicio'}`).join(' | ') : `(${busquedas} búsqueda${busquedas > 1 ? 's' : ''}, sin resultados)`}`,
 )
