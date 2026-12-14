@@ -426,7 +426,14 @@ Producción sigue apagada al terminar este plan (sin `ARCA_*` en `/srv/arandano/
 
 ## Execution
 
-Pendiente del dueño antes de arrancar: si en pantallas **dentro** de la app el
-diseño de Juice manda sobre los tokens de `docs/sistema-de-diseno.md`, o sólo da
-la dirección y se construye con los tokens existentes. Afecta sólo a los Tasks 6
-y 7; los Tasks 0–5 y 8 no tienen diseño nuevo y pueden arrancar antes.
+**Decidido (dueño, 2026-12-14; `docs/sistema-de-diseno.md`, "En la aplicación,
+Juice da dirección y este sistema manda"):** el control "Facturar" del cobro y la
+fila "Comprobante" del detalle se le piden a Juice con
+`reference_ids: ["gen_GuF9ImNzSSKsLZdTtD0CRjqf"]`; de su página se toma
+composición, jerarquía, ritmo y densidad, nunca colores, fuentes ni radios, que
+salen de `app/globals.css`.
+
+Por eso los Tasks 6 y 7 se parten en dos mitades: **6a/7a** (servidor: actions,
+`disponible.ts`, `buscar.ts`, `filasDeResumen`, textos y sus tests), que no
+dependen del diseño, y **6b/7b** (los componentes `'use client'` y su lugar en
+la pantalla), que esperan la generación de Juice.
