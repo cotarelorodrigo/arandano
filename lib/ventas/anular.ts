@@ -1,5 +1,6 @@
 import { Prisma } from '@/generated/prisma/client'
 import { enTransaccionDeTenant } from '@/lib/tenant/transaccion'
+import { hayFacturaQueBloquea } from '@/lib/facturacion/comprobantes'
 import { exigirUsuario } from './pertenencia'
 import { ErrorDeVenta, traducirErrorDeBase } from './errores'
 
@@ -16,6 +17,23 @@ export async function anularVenta(entrada: {
       // para después sería escribir la FK ajena que este chequeo existe para
       // impedir.
       await exigirUsuario(tx, usuarioId)
+
+      // Anular una venta facturada sin su nota de crédito dejaría un
+      // comprobante fiscal vivo por una venta que no existe. Este bloqueo vale
+      // hasta el plan 3, que lo cambia por la emisión de la nota. Va ANTES del
+      // UPDATE: si tirara después, el rollback deshace igual, pero preguntar
+      // primero evita tomar el lock de la fila para nada. No toca la garantía
+      // de abajo: la condición `anulada_en IS NULL` sigue viajando dentro del
+      // UPDATE.
+      //
+      // Una venta ya anulada con factura viva (no debería existir) también
+      // tira acá y no es no-op: es lo correcto, hay algo fiscal por resolver.
+      if (await hayFacturaQueBloquea(tx, ventaId)) {
+        throw new ErrorDeVenta(
+          'VENTA_FACTURADA',
+          'Esta venta tiene factura. Anular una venta facturada llega con la nota de crédito.',
+        )
+      }
 
       // Idempotente: el reintento de un click es más probable que la mala
       // intención, y anular dos veces no puede duplicar la devolución de stock.

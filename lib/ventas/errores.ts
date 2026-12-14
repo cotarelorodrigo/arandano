@@ -21,6 +21,10 @@ export type CodigoErrorDeVenta =
   // con salidas distintas, igual que ARTICULO_DESACTIVADO respecto de
   // ARTICULO_INEXISTENTE.
   | 'VENTA_ANULADA'
+  // La venta tiene una factura que no se cayó (ni rechazada ni cerrada sin
+  // emitir): corregir los pagos o anularla dejaría un comprobante fiscal que ya
+  // no dice lo que pasó (spec de facturación ARCA, decisión 10).
+  | 'VENTA_FACTURADA'
   | 'FUERA_DE_RANGO'
   // Distinto de ARTICULO_INEXISTENTE a propósito: para el que está cobrando son
   // dos situaciones con salidas distintas. "No existe" se resuelve buscando de

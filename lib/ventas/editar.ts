@@ -1,5 +1,6 @@
 import { Prisma } from '@/generated/prisma/client'
 import { enTransaccionDeTenant } from '@/lib/tenant/transaccion'
+import { hayFacturaQueBloquea } from '@/lib/facturacion/comprobantes'
 import { exigirUsuario } from './pertenencia'
 import { ErrorDeVenta, traducirErrorDeBase } from './errores'
 import {
@@ -88,6 +89,19 @@ export async function reemplazarPagos(entrada: {
         throw new ErrorDeVenta(
           'VENTA_ANULADA',
           'Esta venta está anulada: no hay nada que corregir sobre cómo se pagó.',
+        )
+      }
+
+      // Una venta con factura no se corrige (spec de facturación, decisión 10):
+      // la factura copia el reparto de lo cobrado, y cambiarlo después dejaría
+      // un comprobante que ya no coincide con la caja. Se pregunta con el lock
+      // de la venta tomado y antes de cualquier escritura, dentro de la misma
+      // transacción. Una factura RECHAZADA o cerrada sin emitir no cuenta: no
+      // hay nada fiscal vivo que proteger.
+      if (await hayFacturaQueBloquea(tx, ventaId)) {
+        throw new ErrorDeVenta(
+          'VENTA_FACTURADA',
+          'Esta venta ya tiene factura: para cambiarla, anulala y cobrala de nuevo.',
         )
       }
 

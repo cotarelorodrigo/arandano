@@ -233,6 +233,21 @@ async function detalleDe(ventaId: string): Promise<string | null> {
   return r.rows[0].detalle
 }
 
+/** Una factura AUTORIZADA sobre la venta, por SQL crudo: lo que importa acá es
+ *  que la action traduzca el bloqueo, no cómo se emitió. */
+async function facturar(ventaId: string): Promise<void> {
+  await owner.query(
+    `INSERT INTO comprobantes_fiscales
+       (id, tenant_id, venta_id, tipo, estado, cuit_emisor, punto_de_venta, clase, tipo_comprobante,
+        fecha, importe, receptor_condicion, entrada, pedido_por_id, numero, cae, cae_vencimiento,
+        creado_en, actualizado_en)
+     VALUES (gen_random_uuid(), $1, $2, 'FACTURA', 'AUTORIZADO', '20123456786', 3, 'C', 11,
+             '2026-12-14', 1000, 'CONSUMIDOR_FINAL', '{}'::jsonb, $3, 12, '75123456789012', '2026-12-24',
+             now(), now())`,
+    [estado.tenantId, ventaId, duenioId],
+  )
+}
+
 describe('anular', () => {
   it('un EMPLEADO no puede, aunque invoque la action directo', async () => {
     estado.cookie = cookieEmpleado
@@ -281,6 +296,31 @@ describe('anular una venta', () => {
     const cuerpo = FUENTE.slice(FUENTE.indexOf('export async function anular'))
     expect(cuerpo).toContain("exigirPermiso('VENTAS_ANULAR')")
     expect(cuerpo).not.toContain('exigirDuenio()')
+  })
+})
+
+describe('una venta facturada', () => {
+  it('anular sale como aviso con el texto del bloqueo, no como 500, y no anula', async () => {
+    estado.cookie = cookieDuenio
+    const ventaId = await unaVentaCobrada()
+    await facturar(ventaId)
+    const datos = new FormData()
+    datos.set('ventaId', ventaId)
+    const r = await anular(INICIAL, datos)
+    expect(r.error).toBe(
+      'Esta venta tiene factura. Anular una venta facturada llega con la nota de crédito.',
+    )
+    const { rows } = await owner.query(`SELECT anulada_en FROM ventas WHERE id = $1`, [ventaId])
+    expect(rows[0].anulada_en).toBeNull()
+  })
+
+  it('guardarDetalle sigue funcionando', async () => {
+    estado.cookie = cookieEmpleado
+    const ventaId = await unaVentaCobrada()
+    await facturar(ventaId)
+    const r = await guardarDetalle({ ventaId, detalle: 'Retira Ana' })
+    expect(r.error).toBeNull()
+    expect(await detalleDe(ventaId)).toBe('Retira Ana')
   })
 })
 
