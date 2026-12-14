@@ -59,8 +59,21 @@ function formulario(campos: Record<string, string>): FormData {
   return f
 }
 
-const arcaQueResponde: PuertoArca = { ultimoAutorizado: async () => 0 }
+// Estos tests sólo verifican la delegación: lo demás del puerto no se llama.
+const sinEmision: Omit<PuertoArca, 'ultimoAutorizado'> = {
+  previsualizar: () => {
+    throw new Error('este test no previsualiza')
+  },
+  emitir: async () => {
+    throw new Error('este test no emite')
+  },
+  conciliar: async () => {
+    throw new Error('este test no concilia')
+  },
+}
+const arcaQueResponde: PuertoArca = { ...sinEmision, ultimoAutorizado: async () => 0 }
 const arcaQueNoAutoriza: PuertoArca = {
+  ...sinEmision,
   ultimoAutorizado: async () => {
     throw new ErrorDeArca('NO_AUTORIZADO', 'simulado')
   },
@@ -246,7 +259,7 @@ describe('sin ARCA en el plan', () => {
     await guardar(INICIAL, formulario(DATOS))
     enBasico()
     const ultimoAutorizado = vi.fn(async () => 0)
-    estado.arca = { ultimoAutorizado }
+    estado.arca = { ...sinEmision, ultimoAutorizado }
     const r = await verificar()
     expect(r.error).toMatch(/disponible en el plan Profesional/)
     expect(ultimoAutorizado).not.toHaveBeenCalled()

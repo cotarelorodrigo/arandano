@@ -8,14 +8,13 @@
  * este tipo, sin tocar a nadie más. Y los tests de todo lo demás usan un doble
  * de ESTE tipo, no de la librería: así ningún test del gate habla con ARCA.
  *
- * **La emisión, cuando exista, pregunta `tiene('arca')` antes de llamar a este
- * puerto** (`funcionesDelRequest`, lib/planes/del-request.ts; spec
+ * **La emisión pregunta `tiene('arca')` antes de llamar a este puerto**, en
+ * `comprobantes.ts` (`funcionesDelRequest`, lib/planes/del-request.ts; spec
  * docs/superpowers/specs/2026-12-03-funciones-por-plan-design.md, decisión
  * 11). ARCA es una función del plan: sin ella el local no emite comprobantes
- * nuevos, aunque su delegación siga verificada. Hoy lo único que habla con
- * ARCA es la verificación de /facturacion, que ya lo pregunta en sus actions.
- * La pregunta va en quien emite y no acá: el puerto no sabe de locales ni de
- * planes, y no tiene por qué empezar a saber.
+ * nuevos, aunque su delegación siga verificada. La pregunta va en quien emite
+ * y no acá: el puerto no sabe de locales ni de planes, y no tiene por qué
+ * empezar a saber.
  */
 
 /**
@@ -54,4 +53,84 @@ export type PuertoArca = {
     puntoDeVenta: number
     tipoDeComprobante: number
   }): Promise<number>
+
+  /**
+   * Qué comprobante saldría, sin red. Sincrónico. Lanza `ErrorDeInputFiscal`.
+   */
+  previsualizar(e: { entrada: EntradaFiscal; cuitRepresentado: string }): Previa
+
+  /**
+   * Emite con `clave` como idempotencia (`comprobantes_fiscales.id`): repetir
+   * la llamada con la misma clave no duplica el comprobante. Lanza
+   * `ErrorDeInputFiscal` (no se llamó a ARCA) o `ErrorDeArca`.
+   */
+  emitir(e: {
+    clave: string
+    entrada: EntradaFiscal
+    cuitRepresentado: string
+  }): Promise<ResultadoDeEmision>
+
+  /**
+   * Consulta una reserva existente por su clave. **Nunca emite.** Lanza
+   * `ErrorDeInputFiscal` (`SIN_RESERVA`) o `ErrorDeArca`.
+   */
+  conciliar(e: { clave: string; cuitRepresentado: string }): Promise<ResultadoDeEmision>
+}
+
+/** Cómo está inscripto el emisor ante ARCA. */
+export type CondicionEmisor = 'MONOTRIBUTO' | 'RESPONSABLE_INSCRIPTO' | 'EXENTO' | 'NO_ALCANZADO'
+export type CondicionDelReceptor = 'CONSUMIDOR_FINAL' | CondicionEmisor
+
+/** Un renglón del comprobante, en centavos enteros. `alicuota` es null en clase C. */
+export type ItemFiscal = { centavos: number; alicuota: string | null }
+
+/** Todo lo que ARCA necesita para un comprobante, ya resuelto por quien emite. */
+export type EntradaFiscal = {
+  condicionEmisor: CondicionEmisor
+  puntoDeVenta: number
+  /** YYYY-MM-DD, día de Buenos Aires. */
+  fecha: string
+  concepto: 'PRODUCTOS' | 'SERVICIOS' | 'PRODUCTOS_Y_SERVICIOS'
+  receptor: { condicion: CondicionDelReceptor; cuit?: string; dni?: string }
+  items: ItemFiscal[]
+  totalCentavos: number
+}
+
+/** Lo que `emitir` mandaría, sin I/O: clase y tipo se ven antes de cobrar. */
+export type Previa = {
+  clase: 'A' | 'B' | 'C'
+  tipoComprobante: number
+  fecha: string
+  totalCentavos: number
+}
+
+/**
+ * Por qué una emisión quedó sin resolver:
+ * `VACIO` ARCA no tiene el comprobante; `FALLO` la consulta falló o se cortó;
+ * `INCOMPLETO` ARCA contestó a medias; `BLOQUEADO` otra operación sin resolver
+ * ocupa el número; `SUPERADO` la secuencia siguió de largo y esta clave ya no
+ * puede escribir.
+ */
+export type ConsultaAbierta = 'VACIO' | 'FALLO' | 'INCOMPLETO' | 'BLOQUEADO' | 'SUPERADO'
+
+export type ResultadoDeEmision =
+  | { tipo: 'AUTORIZADO'; numero: number; cae: string; caeVencimiento: string; qr: string | null }
+  | { tipo: 'RECHAZADO'; numero: number | null; motivos: string[] }
+  | { tipo: 'INDETERMINADO'; numero: number | null; consulta: ConsultaAbierta }
+  | { tipo: 'CONFLICTO'; numero: number }
+
+/**
+ * Por qué la librería rechazó la entrada ANTES de hablar con ARCA (no se
+ * emitió nada). `OTRO` lleva el mensaje técnico: va al log, no a la pantalla.
+ */
+export type CodigoInputFiscal = 'FALTA_IDENTIFICAR' | 'FECHA_FUERA_DE_VENTANA' | 'SIN_RESERVA' | 'OTRO'
+
+export class ErrorDeInputFiscal extends Error {
+  constructor(
+    readonly codigo: CodigoInputFiscal,
+    mensaje: string,
+  ) {
+    super(mensaje)
+    this.name = 'ErrorDeInputFiscal'
+  }
 }

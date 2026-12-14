@@ -2,13 +2,24 @@ import {
   createArcaClient,
   createPostgresStore,
   ArcaAuthenticationError,
+  ArcaInputError,
   ArcaInvalidSoapResponseError,
   ArcaLockTimeoutError,
   ArcaTransportError,
+  type IssueInput,
+  type IssueOutcome,
 } from 'facturas'
 import { pool } from '@/lib/db'
 import { entornoArca } from './entorno'
-import { ErrorDeArca, type FallaDeArca, type PuertoArca } from './puerto'
+import {
+  ErrorDeArca,
+  ErrorDeInputFiscal,
+  type ConsultaAbierta,
+  type EntradaFiscal,
+  type FallaDeArca,
+  type PuertoArca,
+  type ResultadoDeEmision,
+} from './puerto'
 import { log } from '@/lib/observabilidad/log'
 
 /**
@@ -100,6 +111,137 @@ export function fallaDe(e: unknown): FallaDeArca {
   return 'OTRA'
 }
 
+const CONCEPTO = {
+  PRODUCTOS: 'products',
+  SERVICIOS: 'services',
+  PRODUCTOS_Y_SERVICIOS: 'products_and_services',
+} as const satisfies Record<EntradaFiscal['concepto'], string>
+
+/**
+ * El comprobante de `PuertoArca` en el idioma de `facturas`. Exportada sólo
+ * para test/facturacion-resultados.test.ts.
+ *
+ * - Importes en centavos enteros, tal cual: la librería los toma en unidades
+ *   menores y rechaza los que tienen decimales.
+ * - Responsable inscripto manda cada renglón como `gross` (precio final con
+ *   IVA incluido) más su alícuota; las demás condiciones, como `amount` sin IVA
+ *   (en clase C la alícuota es null y no se manda).
+ * - Con servicios, ARCA exige el período y el vencimiento de pago: se usa el
+ *   día del comprobante para los tres, porque el local cobra en el momento.
+ */
+export function entradaDeFacturas(e: EntradaFiscal): IssueInput {
+  const emisor = e.condicionEmisor.toLowerCase()
+  const items =
+    e.condicionEmisor === 'RESPONSABLE_INSCRIPTO'
+      ? e.items.map((i) => ({ gross: i.centavos, vat: Number(i.alicuota) }))
+      : e.items.map((i) => ({ amount: i.centavos }))
+  const entrada = {
+    issuer: emisor,
+    salesPoint: e.puntoDeVenta,
+    to: {
+      condition: e.receptor.condicion.toLowerCase(),
+      ...(e.receptor.cuit ? { cuit: e.receptor.cuit } : {}),
+      ...(e.receptor.dni ? { dni: e.receptor.dni } : {}),
+    },
+    items,
+    total: e.totalCentavos,
+    date: e.fecha,
+    concept: CONCEPTO[e.concepto],
+    ...(e.concepto === 'PRODUCTOS'
+      ? {}
+      : { service: { from: e.fecha, to: e.fecha, dueDate: e.fecha } }),
+  }
+  // La unión de `IssueInput` (emisor × receptor × tipo de renglón) no se puede
+  // armar a partir de strings en minúscula sin que TypeScript pierda el hilo.
+  return entrada as unknown as IssueInput
+}
+
+const CONSULTA: Record<string, ConsultaAbierta> = {
+  not_found: 'VACIO',
+  failed: 'FALLO',
+  aborted: 'FALLO',
+  incomplete: 'INCOMPLETO',
+  blocked: 'BLOQUEADO',
+  superseded: 'SUPERADO',
+}
+
+/**
+ * Lo que contestó `facturas` a una emisión o a una conciliación, en los cuatro
+ * casos del puerto. Exportada sólo para test.
+ *
+ * `INDETERMINADO` no es un error: ARCA puede haber autorizado y no saberse. La
+ * reserva queda en el store y `conciliar` la resuelve.
+ */
+export function resultadoDe(o: IssueOutcome): ResultadoDeEmision {
+  switch (o.kind) {
+    case 'authorized':
+      return {
+        tipo: 'AUTORIZADO',
+        numero: o.voucher.number,
+        cae: o.voucher.cae,
+        caeVencimiento: o.voucher.caeExpiry,
+        qr: o.voucher.qr ?? null,
+      }
+    case 'rejected':
+      return {
+        tipo: 'RECHAZADO',
+        numero: o.attempted?.number ?? null,
+        motivos: o.issues.map((i) => (i.code ? `${i.code}: ${i.message}` : i.message)),
+      }
+    case 'indeterminate':
+      return {
+        tipo: 'INDETERMINADO',
+        numero: o.attempted?.number ?? null,
+        consulta: CONSULTA[o.lookup.kind] ?? 'FALLO',
+      }
+    case 'conflict':
+      return { tipo: 'CONFLICTO', numero: o.attempted.number }
+    default:
+      return o satisfies never
+  }
+}
+
+/**
+ * Un error de entrada de `facturas` (la llamada no mandó nada a ARCA) en el
+ * del puerto. Exportada sólo para test. Sólo `FALTA_IDENTIFICAR` tiene un texto
+ * pensado para la pantalla; el resto va al log.
+ */
+export function errorDeInput(e: ArcaInputError): ErrorDeInputFiscal {
+  if (e.code === 'ARCA_INPUT_MISSING_FIELD' && e.field === 'to') {
+    return new ErrorDeInputFiscal(
+      'FALTA_IDENTIFICAR',
+      'Desde $ 10.000.000 ARCA pide identificar al consumidor final: cargá su DNI o CUIT.',
+    )
+  }
+  if (e.code === 'ARCA_INPUT_DATE_OUTSIDE_WINDOW') {
+    return new ErrorDeInputFiscal('FECHA_FUERA_DE_VENTANA', e.message)
+  }
+  if (e.code === 'ARCA_INPUT_RESERVATION_NOT_FOUND') {
+    return new ErrorDeInputFiscal('SIN_RESERVA', e.message)
+  }
+  return new ErrorDeInputFiscal('OTRO', e.message)
+}
+
+/** Lo que se lanza hacia afuera: input mal armado o falla de ARCA, nunca el error crudo. */
+function traducida(e: unknown): ErrorDeArca | ErrorDeInputFiscal {
+  if (e instanceof ArcaInputError) return errorDeInput(e)
+  const falla = fallaDe(e)
+  // Todo rechazo de autenticación queda en el log con su motivo: es la
+  // única forma de que Arándano vea si el problema es la delegación de
+  // un local (600/601) o su propio certificado. Los errores de la
+  // librería son "seguros" por diseño: no llevan credenciales.
+  if (e instanceof ArcaAuthenticationError) {
+    log.warn('[facturacion] ARCA rechazó la autenticación', {
+      falla: String(falla),
+      reason: e.reason,
+      provider_code: e.providerCode == null ? undefined : String(e.providerCode),
+      operation: e.operation == null ? undefined : String(e.operation),
+    })
+  }
+  // El mensaje no se le muestra al dueño: sólo viaja para el log.
+  return new ErrorDeArca(falla, e instanceof Error ? e.message : String(e))
+}
+
 /**
  * El puerto real, o `null` si la facturación está apagada (faltan las ARCA_*).
  * Quien lo llama tiene que tratar el `null`: es el estado normal de producción
@@ -116,21 +258,48 @@ export function puertoArca(): PuertoArca | null {
           { representedTaxId: cuitRepresentado, abortSignal: AbortSignal.timeout(TOPE_MS) },
         )
       } catch (e) {
-        const falla = fallaDe(e)
-        // Todo rechazo de autenticación queda en el log con su motivo: es la
-        // única forma de que Arándano vea si el problema es la delegación de
-        // un local (600/601) o su propio certificado. Los errores de la
-        // librería son "seguros" por diseño: no llevan credenciales.
-        if (e instanceof ArcaAuthenticationError) {
-          log.warn('[facturacion] ARCA rechazó la autenticación', {
-            falla: String(falla),
-            reason: e.reason,
-            provider_code: e.providerCode == null ? undefined : String(e.providerCode),
-            operation: e.operation == null ? undefined : String(e.operation),
-          })
+        throw traducida(e)
+      }
+    },
+
+    previsualizar({ entrada, cuitRepresentado }) {
+      try {
+        const p = arca.preview(entradaDeFacturas(entrada), { representedTaxId: cuitRepresentado })
+        return {
+          clase: p.voucherClass,
+          tipoComprobante: p.voucherType,
+          fecha: p.date,
+          totalCentavos: p.amounts.sentTotal,
         }
-        // El mensaje no se le muestra al dueño: sólo viaja para el log.
-        throw new ErrorDeArca(falla, e instanceof Error ? e.message : String(e))
+      } catch (e) {
+        throw traducida(e)
+      }
+    },
+    async emitir({ clave, entrada, cuitRepresentado }) {
+      try {
+        return resultadoDe(
+          await arca.issue(entradaDeFacturas(entrada), {
+            idempotencyKey: clave,
+            representedTaxId: cuitRepresentado,
+            abortSignal: AbortSignal.timeout(TOPE_MS),
+          }),
+        )
+      } catch (e) {
+        throw traducida(e)
+      }
+    },
+    async conciliar({ clave, cuitRepresentado }) {
+      try {
+        const o = await arca.recover(clave, {
+          representedTaxId: cuitRepresentado,
+          abortSignal: AbortSignal.timeout(TOPE_MS),
+        })
+        // `recover` también puede devolver una exportación (WSFEX). Arándano
+        // no emite facturas E: si apareciera una, no hay cómo leerla acá.
+        if ('service' in o) throw new Error('la reserva es de una exportación')
+        return resultadoDe(o as IssueOutcome)
+      } catch (e) {
+        throw traducida(e)
       }
     },
   }
