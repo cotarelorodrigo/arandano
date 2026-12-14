@@ -431,9 +431,12 @@ export function FilaDeChips({
 export function SelectorDeMes({ mes, mesActual, busqueda }: { mes: string; mesActual: string; busqueda: string }) {
   const anterior = mesAnterior(mes)
   const siguiente = mesSiguiente(mes)
-  const flecha = cn(estilos.archivo, 'size-[30px] rounded-lg text-[15px] font-semibold')
+  const flecha = cn(estilos.archivo, 'size-[30px] rounded-lg text-[15px] font-semibold lg:border-transparent lg:bg-transparent lg:shadow-none')
   return (
-    <nav aria-label="Mes de las entregadas" className="flex items-center gap-[10px]">
+    <nav
+      aria-label="Mes de las entregadas"
+      className="flex items-center gap-[10px] lg:shrink-0 lg:gap-0.5 lg:rounded-lg lg:border lg:bg-card lg:p-[3px]"
+    >
       <Button asChild variant="outline" size="icon-sm" className={cn(flecha, 'text-foreground-soft')}>
         <Link href={hrefTablero({ busqueda, estado: 'ENTREGADO', mes: anterior })} aria-label={`Ver ${nombreDelMes(anterior)}`}>
           ‹
@@ -606,6 +609,12 @@ export type FilaDeOrden = {
  * al pie. En el teléfono las columnas no entran: los tres montos van en una
  * línea secundaria de la fila, sin rol propio (mismo trade-off que el chip
  * duplicado).
+ *
+ * De Juice (2026-12-14, `gen_YeXsegZnWqQbFO-k6QNTU8S1`), sólo en escritorio:
+ * más aire por fila (13 px arriba y abajo, antes 11) y en el encabezado de la
+ * card, y el pie como banda tenue con el rango en el color del texto —es el
+ * dato; la nota de al lado queda apagada—. Los anchos de columna no cambian:
+ * con las de plata a 104 px, un padding lateral más ancho partía los montos.
  */
 export function Listado({
   filas,
@@ -638,14 +647,14 @@ export function Listado({
   const notaSinDatos = totales ? notaDeSinDatos(totales.sinDatos) : null
   const encabezado = 'bg-muted px-[7px] py-3 text-[10px] font-bold tracking-[0.8px] text-muted-foreground uppercase'
   const celdaDePlata =
-    'hidden text-right text-sm font-medium text-foreground lg:block lg:whitespace-nowrap lg:border-b lg:p-[11px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors'
-  const totalDePlata = 'text-sm font-bold text-foreground lg:bg-muted lg:p-[11px] lg:px-[7px] lg:text-right lg:whitespace-nowrap'
+    'hidden text-right text-sm font-medium text-foreground lg:block lg:whitespace-nowrap lg:border-b lg:py-[13px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors'
+  const totalDePlata = 'text-sm font-bold text-foreground lg:bg-muted lg:py-[13px] lg:px-[7px] lg:text-right lg:whitespace-nowrap'
   const desde = (pagina - 1) * porPagina + 1
   const hasta = Math.min(pagina * porPagina, total)
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border bg-card">
-      <div className="flex items-center justify-between border-b px-[14px] py-3 lg:px-[18px] lg:py-[13px]">
+      <div className="flex items-center justify-between border-b px-[14px] py-3 lg:px-[18px] lg:py-4">
         <h2 className={cn(estilos.tituloDeCard, 'text-foreground')}>Equipos en el local</h2>
         <span className="text-xs font-semibold text-primary">
           {mes ? 'Ordenadas por entrega · la última primero' : 'Ordenadas por antigüedad · la más vieja primero'}
@@ -736,7 +745,7 @@ export function Listado({
                   role="cell"
                   className={cn(
                     estilos.archivo,
-                    'shrink-0 text-[14px] font-semibold text-primary lg:border-b lg:p-[11px] lg:px-[7px] lg:pl-[18px] lg:text-sm lg:font-bold lg:whitespace-nowrap lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors',
+                    'shrink-0 text-[14px] font-semibold text-primary lg:border-b lg:py-[13px] lg:px-[7px] lg:pl-[18px] lg:text-sm lg:font-bold lg:whitespace-nowrap lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors',
                   )}
                 >
                   <div className="lg:flex lg:h-full lg:items-center">
@@ -748,7 +757,7 @@ export function Listado({
                     teléfono —ya sale combinado en la Meta, más abajo—. */}
                 <div
                   role="cell"
-                  className="min-w-0 flex-1 lg:border-b lg:p-[11px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                  className="min-w-0 flex-1 lg:border-b lg:py-[13px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                 >
                   <div className="flex flex-col gap-0.5">
                     <span className="truncate text-[14px] font-medium text-foreground lg:overflow-visible lg:text-clip lg:whitespace-normal lg:text-sm">
@@ -774,7 +783,7 @@ export function Listado({
                     no hace nada porque la celda pasa a ser un ítem de grid. */}
                 <div
                   role="cell"
-                  className="basis-full whitespace-normal lg:border-b lg:p-[11px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                  className="basis-full whitespace-normal lg:border-b lg:py-[13px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                 >
                   <div className="flex flex-wrap items-baseline gap-x-1 lg:flex-col lg:flex-nowrap lg:gap-0.5">
                     <span className="text-[12px] font-normal text-foreground-soft lg:text-sm lg:font-medium lg:text-foreground">
@@ -801,7 +810,7 @@ export function Listado({
                     arriba. */}
                 <div
                   role="cell"
-                  className="basis-full lg:whitespace-nowrap lg:border-b lg:p-[11px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                  className="basis-full lg:whitespace-nowrap lg:border-b lg:py-[13px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                 >
                   <p className="text-[11px] leading-[1.2] text-muted-foreground lg:hidden">
                     {f.imeiLabel} · ingresó {f.fechaFormateada} · {f.antiguedadLabel}
@@ -838,7 +847,7 @@ export function Listado({
                     arriba—, sin cambios respecto de antes de este ciclo. */}
                 <div
                   role="cell"
-                  className="hidden text-right lg:block lg:whitespace-nowrap lg:border-b lg:p-[11px] lg:px-[7px] lg:pr-[18px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                  className="hidden text-right lg:block lg:whitespace-nowrap lg:border-b lg:py-[13px] lg:px-[7px] lg:pr-[18px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                 >
                   <div className="lg:flex lg:h-full lg:items-center lg:justify-end">
                     <CeldaDeEstado estado={f.estado} anulada={f.anulada} />
@@ -854,7 +863,7 @@ export function Listado({
               >
                 <div
                   role="cell"
-                  className="basis-full text-[10px] font-bold tracking-[0.8px] text-muted-foreground uppercase lg:col-span-4 lg:flex lg:items-center lg:bg-muted lg:p-[11px] lg:pl-[18px]"
+                  className="basis-full text-[10px] font-bold tracking-[0.8px] text-muted-foreground uppercase lg:col-span-4 lg:flex lg:items-center lg:bg-muted lg:py-[13px] lg:pl-[18px]"
                 >
                   Total del mes
                 </div>
@@ -890,9 +899,9 @@ export function Listado({
               vez de la nota cuando no entra. */}
           <nav
             aria-label="Paginación"
-            className="mt-auto flex items-center justify-between border-t px-[14px] py-3 lg:px-[18px]"
+            className="mt-auto flex items-center justify-between border-t px-[14px] py-3 lg:bg-muted/50 lg:px-[18px]"
           >
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground lg:font-medium lg:text-foreground">
               {rotuloDeRango(desde, hasta, total, filtro, buscandoEnTodas, nombreMes)}
             </span>
             {paginas > 1 ? (
@@ -1104,27 +1113,35 @@ export default async function ServicioTecnico({
             `FiltrosDeInventario` (app/(app)/inventario/page.tsx) — 40px es
             la altura de CUALQUIER input de esta app, y sumar una excepción
             acá no gana nada. */}
-        <form action="/servicio-tecnico" className="flex flex-col gap-[6px] lg:flex-row lg:items-center lg:gap-[10px]">
-          {filtro ? <input type="hidden" name="estado" value={filtro} /> : null}
-          <div className="relative lg:flex-1">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-[13px] size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              name="q"
-              defaultValue={busqueda}
-              aria-label="Buscar por número, cliente, modelo o IMEI"
-              placeholder="Número, cliente, modelo o IMEI"
-              className="h-10 w-full rounded-[9px] border-input bg-card pl-9 text-sm"
-            />
-          </div>
-          <span className="text-[11px] text-muted-foreground lg:shrink-0">
-            Buscar alcanza también a las entregadas y anuladas
-          </span>
-        </form>
+        {/* De Juice (2026-12-14, `gen_YeXsegZnWqQbFO-k6QNTU8S1`): el buscador
+            y el selector de mes comparten una fila en escritorio —el campo
+            con un ancho tope y su nota al lado, el mes a la derecha—, en vez
+            de que el mes abra una fila propia entre el buscador y el
+            listado. En el teléfono el envoltorio apila con el mismo gap-3
+            del cuerpo, así que nada cambia. */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-[18px]">
+          <form action="/servicio-tecnico" className="flex flex-col gap-[6px] lg:flex-row lg:items-center lg:gap-[10px] lg:flex-1">
+            {filtro ? <input type="hidden" name="estado" value={filtro} /> : null}
+            <div className="relative lg:w-full lg:max-w-[360px]">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-[13px] size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                name="q"
+                defaultValue={busqueda}
+                aria-label="Buscar por número, cliente, modelo o IMEI"
+                placeholder="Número, cliente, modelo o IMEI"
+                className="h-10 w-full rounded-[9px] border-input bg-card pl-9 text-sm"
+              />
+            </div>
+            <span className="text-[11px] text-muted-foreground lg:shrink-0">
+              Buscar alcanza también a las entregadas y anuladas
+            </span>
+          </form>
 
-        {porMes ? <SelectorDeMes mes={mes} mesActual={mesActual} busqueda={busqueda} /> : null}
+          {porMes ? <SelectorDeMes mes={mes} mesActual={mesActual} busqueda={busqueda} /> : null}
+        </div>
 
         {buscandoEnTodas ? (
           <p className="text-sm text-muted-foreground">

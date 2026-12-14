@@ -2370,6 +2370,35 @@ Servicio Técnico):
 - **El subtítulo del Topbar** ("N equipos en el local · el más viejo hace N
   días") se completó en este ciclo: el comentario que dejaba pendiente el ciclo
   del shell decía textualmente "para el ciclo del tablero", y éste lo fue.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_YeXsegZnWqQbFO-k6QNTU8S1`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —chips, buscador, una card
+  con la tabla de cinco columnas y el pie con el rango—, así que se tomó ritmo
+  y agrupación, sólo en escritorio:
+  - **El buscador y el selector de mes comparten una fila**: el campo con un
+    tope de 360 px y su nota al lado, el "‹ mes ›" a la derecha. Antes el mes
+    abría una fila propia entre el buscador y el listado.
+  - **El selector de mes es un solo grupo con borde**, con las flechas sin
+    borde propio adentro.
+  - **Más aire por fila** (13 px arriba y abajo, antes 11) y en el encabezado
+    de la card. Los anchos de columna no cambian: con las de plata a 104 px,
+    el padding lateral de Juice partía los montos.
+  - **El pie como banda tenue** (`bg-muted/50`), con el rango en el color del
+    texto: es el dato; la nota de al lado sigue apagada.
+
+  Lo que **no** se tomó: el chip seleccionado en lila con el conteo en una
+  pastilla sólida (el sólido `--primary` sale de la maqueta, y es color); el
+  conteo de cada chip dentro de su propia pastilla; la antigüedad en rojo a
+  partir de 14 días y la ganancia en verde (color, y una regla de "viejo" que
+  el producto no tiene); la nota del encabezado en gris (sigue en
+  `text-primary`); los títulos "Resultados de búsqueda" / "Equipos
+  entregados" y el vacío "Probá con otro número…" (copy inventado: el
+  producto ya tiene sus vacíos y su aviso de búsqueda); la cruz para limpiar
+  el buscador y la fila entera clickeable con un toast (features nuevas); y
+  la barra lateral y el encabezado, que son el marco. El teléfono no cambia.
+  Lo fija `page.test.tsx` (*la composición de Juice*).
 
 **En el teléfono**
 
@@ -2466,6 +2495,15 @@ Servicio Técnico):
   (con el aviso de que la clave no se imprime), Qué le pasa (falla, accesorios,
   daños) y "Qué se imprime" — un panel puramente informativo, sin inputs, con
   los cuatro puntos que ya explicaba el ticket.
+- **La composición de Juice no cambia esta pantalla, y está anotado por qué**
+  (2026-12-14). No se pidió una generación aparte: la de la ficha
+  (`gen_UND0o3Uj338qE3chI7Pampni`) responde cómo se arman sus cards
+  —encabezado en Archivo, campos apilados con su rótulo, botón a la
+  derecha—, y es lo que esta pantalla ya hace en sus cuatro cards. Lo que
+  Juice dibuja distinto en los formularios (rótulos de 13 px en el color del
+  texto, el "$" adentro del campo de monto) es tipografía y adorno, no
+  composición. Sigue con sus dos columnas (`flex-1` / 420 px): la derecha
+  lleva un textarea y una lista de cuatro renglones, y no pierde nada fija.
 
 **En el teléfono**
 
@@ -2586,6 +2624,38 @@ Servicio Técnico):
   firma el evento de apertura de la bitácora (`crearOrden` le asigna el mismo
   `usuarioId` a los dos), así que ese dato ya sale de ahí sin repetir la
   consulta.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, generación `gen_UND0o3Uj338qE3chI7Pampni`, con la
+  landing y el dashboard como referencia). Lo que se tomó, sólo en
+  escritorio:
+  - **El paño "ESTADO ACTUAL" a todo el ancho, arriba de las dos columnas**
+    (junto con el aviso de anulada): es lo primero que se mira y lo que más se
+    toca. `FichaDeOrden` suma la ranura `cabecera`, que va primero en el DOM,
+    así que el teléfono lee el mismo orden que antes.
+  - **Columnas proporcionales, 1.45 / 1**, en vez de la bitácora fija en
+    380 px: con el paño fuera de la izquierda, Cliente y Equipo siguen lado a
+    lado sin apretarse a 1024 px (antes la izquierda quedaba en ~340 px ahí).
+  - **Adentro del paño**: más aire, una línea tenue (el mismo
+    `--marca-foreground` translúcido de los botones fantasma) entre "dónde
+    está" y "a dónde puede ir", y la nota en la misma fila que los botones de
+    transición —que bajan a otra línea si no entran—. Con el paso de cobro
+    abierto, todo sigue apilado como antes.
+
+  Lo que **no** se tomó: **el reparto de las cards entre columnas** —Juice
+  pone Falla y Plata a la izquierda y Cliente, Equipo y la bitácora a la
+  derecha—, porque obligaba a reordenar el DOM (o usar `order-*`) y eso
+  cambia el orden de lectura del teléfono y de un lector de pantalla, el
+  mismo motivo por el que el listado no usa `order-*`; el diagnóstico
+  apilado (en Juice la columna es más angosta; acá el par entra en una
+  fila); la cita del cliente en un paño lila con borde violeta, la ganancia
+  en un paño con el monto en verde, "Append-only" como pastilla y el hover
+  rojo de "Sin reparación" (todo color); el "$" adentro de los campos de
+  monto; y el copy de ejemplo que inventó (el diagnóstico "Pin de carga
+  USB-C con sulfato…", la nota "Aprobó el presupuesto por WhatsApp", la
+  clave "PIN 4829", el placeholder "Anotá qué encontraste…"). Los botones de
+  transición siguen siendo los de `TRANSICIONES`, el primero como
+  principal. Lo fijan `formularios.test.tsx` y `[id]/page.test.tsx` (*la
+  composición de Juice* / *el paño sube a la cabecera*).
 
 **En el teléfono**
 
