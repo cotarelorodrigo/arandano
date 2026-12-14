@@ -42,6 +42,13 @@ entrada del hero, revelado por scroll, parallax de Precios); los hechos en
 `datos.ts` y los números de ejemplo en `muestra.ts`. Se fueron el punto de
 venta operable del héroe y el video: Juice no los dibuja.
 
+**Repintada el mismo día con la paleta de la aplicación** (generación
+`gen_AODtyD_xCHzX4aRoEZPC7F-P`, pedida sobre la anterior), porque el dueño
+quiso una sola marca entre el sitio y la app: el coral y el crema pasaron a
+violeta y lila, y DM Sans a Archivo. La estructura, los textos y los tamaños
+no cambiaron; el CSS se regeneró con el mismo paso mecánico. Ver
+`docs/sistema-de-diseno.md`, *La landing sale de Juice*.
+
 **Qué se puede hacer**
 
 - En `arandano.app`: leer qué es el producto —hero, los doce rubros, ventas,

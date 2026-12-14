@@ -52,9 +52,24 @@ describe('la landing', () => {
     expect(posiciones).toEqual([...posiciones].sort((a, b) => a - b))
   })
 
-  it('carga la fuente de Juice en la raíz, no en toda la aplicación', () => {
-    expect(html()).toMatch(/<div class="[^"]*fuente-dm-sans[^"]*" data-sitio/)
-    expect(readFileSync('app/layout.tsx', 'utf8')).not.toContain('dm-sans')
+  // Desde el repintado con la paleta de la app (2026-12-14) la landing usa
+  // Archivo, la cara de la aplicación, que app/layout.tsx ya carga para todas
+  // las rutas: DM Sans se fue, con su archivo y su preload.
+  it('usa la tipografía de la aplicación, no DM Sans', () => {
+    const css = readFileSync('app/sitio/landing.module.css', 'utf8')
+    expect(css).toContain('--font-display: var(--font-archivo)')
+    expect(css).not.toMatch(/dm.?sans/i)
+    expect(existsSync('app/fuentes/dm-sans-latin-var.woff2')).toBe(false)
+  })
+
+  // La misma razón: el sitio y la app son una sola marca. Sin el coral ni el
+  // crema de la primera versión de Juice; el acento es el violeta primario.
+  it('pinta con la paleta de la aplicación, no con el coral y el crema', () => {
+    const css = readFileSync('app/sitio/landing.module.css', 'utf8')
+    for (const viejo of ['#e45d4a', '#ff604a', '#f8f4ec', '#e6634e']) expect(css.toLowerCase()).not.toContain(viejo)
+    expect(css).toContain('--accent-primary: #4A2AA5')
+    expect(css).toContain('--accent-brand: #2A1760')
+    expect(css).toContain('--bg-page: #F6F5F9')
   })
 
   it('no filtra el cartel de un tenant', () => {

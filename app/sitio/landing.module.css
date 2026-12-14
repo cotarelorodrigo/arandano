@@ -1,6 +1,8 @@
 /*
- * La landing del ápex, tal cual la diseñó Juice el 2026-12-14
- * (generación gen_GuF9ImNzSSKsLZdTtD0CRjqf).
+ * La landing del ápex, diseñada por Juice el 2026-12-14
+ * (generación gen_GuF9ImNzSSKsLZdTtD0CRjqf) y repintada por Juice ese mismo
+ * día con la paleta de la aplicación (gen_AODtyD_xCHzX4aRoEZPC7F-P), a
+ * pedido del dueño: "repintá la landing con el violeta de la app".
  *
  * NO SE RESTILA. Este archivo es el <style> de la página de Juice con un solo
  * cambio mecánico: el alcance. Lo que allá era :root, html y body acá es la
@@ -8,61 +10,74 @@
  * :where(.sitio) para conservar la especificidad de un selector de elemento
  * — con .sitio a "a secas", un `.sitio a { text-decoration: none }` le ganaba
  * al subrayado de .hero-demo-link y de .enterprise-link. Ningún valor cambió.
+ * La única regla que no dibujó Juice es .sector-badge (sólo posición).
  *
- * NO USA LOS TOKENS DE LA APLICACIÓN, a propósito: la landing es material de
- * marketing, fuera de la app, y su sistema (DM Sans, crema, coral, paneles
- * oscuros sobre foto) vive entero acá y en ningún otro lado. Ver
+ * LA PALETA ES LA DE LA APLICACIÓN (violeta, lila, Archivo para títulos),
+ * escrita en hex por Juice y no como var(--primary): la landing sigue siendo
+ * la página de Juice tal cual, y sus variables viven en .sitio. Archivo llega
+ * por --font-archivo, que app/layout.tsx carga para todas las rutas. Ver
  * docs/sistema-de-diseno.md, sección "La landing sale de Juice".
  *
  * Las clases se nombran igual que en el original (con guiones) y el TSX las
  * pide por `c('hero-title')` (./clases), que explota si una no existe.
  */
 .sitio {
-  --bg-cream: #f8f4ec;
-  --bg-photo-1: #858b81;
-  --bg-photo-2: #8b8b7d;
-  --bg-panel-1: #8d978d;
-  --bg-panel-2: #8b948a;
-  --bg-sector: #c5c6bd;
+  --bg-page: #F6F5F9;
+  --bg-card: #FFFFFF;
+  --bg-photo-1: #2A1760;
+  --bg-photo-2: #2A1760;
+  --bg-panel-1: #2A1760;
+  --bg-panel-2: #2A1760;
+  --bg-sector: #E3E0EC;
 
-  --ink-main: #191a16;
-  --ink-btn: #171814;
-  --ink-dark: #111111;
-  --ink-light: #f8f8ec;
-  --ink-hero: #f5f5e9;
-  --ink-sub: #d4d6ca;
-  --ink-white: #ffffff;
+  --ink-main: #171221;
+  --ink-secondary: #6B6478;
+  --ink-btn: #FFFFFF;
+  --ink-dark: #2A1760;
+  --ink-light: #F6F5F9;
+  --ink-hero: #FFFFFF;
+  --ink-sub: #EDE8FB;
+  --ink-white: #FFFFFF;
 
-  --accent-coral: #e45d4a;
-  --accent-coral-hover: #d14c39;
-  --accent-logo: #e6634e;
-  --accent-checkout: #ff604a;
-  --accent-pill-soft: #f3e0dd;
-  --accent-pill-soft-hover: #e9cec9;
-  --dot-peach: #ffb08c;
-  --dot-sage: #a8c49a;
+  --border-color: #E3E0EC;
 
-  --panel-sales: rgba(27, 28, 24, 0.93);
-  --panel-feature: rgba(25, 27, 23, 0.87);
-  --panel-stock: rgba(20, 21, 18, 0.93);
-  --panel-tab-inactive: #777777;
-  --panel-caption: #999999;
-  --card-product: #252622;
-  --tile-stock: #272824;
-  --tile-border: #3b3c37;
+  --accent-primary: #4A2AA5;
+  --accent-primary-hover: #3B208A;
+  --accent-brand: #2A1760;
+  --accent-brand-hover: #381F7D;
+  --accent-light: #B6A6E8;
+  --accent-pill-soft: #EDE8FB;
+  --accent-pill-soft-hover: #DFD6F7;
+  --dot-violet: #B6A6E8;
+  --dot-green: #E1F3EA;
 
-  --status-ok: #41c47a;
-  --status-low: #e0a526;
-  --status-out: #d94646;
+  --panel-sales: rgba(23, 18, 33, 0.93);
+  --panel-feature: rgba(23, 18, 33, 0.88);
+  --panel-stock: rgba(23, 18, 33, 0.93);
+  --panel-tab-inactive: #9B93AC;
+  --panel-caption: #B6A6E8;
+  --card-product: #2A1760;
+  --tile-stock: #231B36;
+  --tile-border: rgba(182, 166, 232, 0.24);
 
-  --plan-bg: rgba(150, 153, 143, 0.27);
-  --plan-border: rgba(181, 183, 173, 0.44);
-  --plan-selected-bg: #f8f4ec;
-  --plan-selected-border: #171814;
-  --plan-badge-bg: #171915;
+  --status-ok: #0F7048;
+  --status-ok-bg: #E1F3EA;
+  --status-ok-dot: #26B378;
+  --status-low: #E0A526;
+  --status-out: #B32318;
+  --status-out-dot: #E0483E;
 
-  --sector-bg: rgba(164, 165, 157, 0.30);
-  --sector-border: rgba(182, 182, 172, 0.44);
+  --plan-bg: rgba(42, 23, 96, 0.42);
+  --plan-border: rgba(182, 166, 232, 0.38);
+  --plan-selected-bg: #FFFFFF;
+  --plan-selected-border: #4A2AA5;
+  --plan-badge-bg: #2A1760;
+
+  --sector-bg: rgba(42, 23, 96, 0.24);
+  --sector-border: #E3E0EC;
+
+  --font-display: var(--font-archivo), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
   --container-w: 84.4%;
   --container-max: 1215px;
@@ -71,7 +86,9 @@
 }
 
 :where(.sitio) *,
+
 :where(.sitio) *::before,
+
 :where(.sitio) *::after {
   box-sizing: border-box;
   margin: 0;
@@ -79,25 +96,27 @@
 }
 
 .sitio {
-  background-color: var(--bg-cream);
+  background-color: var(--bg-page);
   color: var(--ink-main);
-  font-family: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-system);
   font-size: 16px;
   line-height: 24px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-.sitio {
-  overflow-x: hidden;
-}
-
-/* El crema va escrito y no como var(--bg-cream): la variable vive en .sitio,
+/* El fondo va escrito y no como variable: la variable vive en .sitio,
    y <html> está afuera de ese alcance. Sin esto, el rebote del scroll en
    Safari muestra el fondo de la aplicación por encima y por debajo. */
 :global(html):has(.sitio) {
   scroll-behavior: smooth;
-  background-color: #f8f4ec;
+  background-color: #F6F5F9;
+}
+
+.sitio {
+  background-color: var(--bg-page);
+  color: var(--ink-main);
+  overflow-x: hidden;
 }
 
 :where(.sitio) img {
@@ -125,7 +144,6 @@
   margin-right: auto;
 }
 
-/* Pills & Interactive Buttons */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -145,28 +163,28 @@
 }
 
 .pill-coral {
-  background-color: var(--accent-coral);
+  background-color: var(--accent-primary);
   color: var(--ink-btn);
 }
 
 .pill-coral:hover {
-  background-color: var(--accent-coral-hover);
+  background-color: var(--accent-primary-hover);
 }
 
 .pill-dark {
-  background-color: var(--ink-dark);
+  background-color: var(--accent-brand);
   color: var(--ink-white);
 }
 
 .pill-dark:hover {
-  background-color: #262722;
+  background-color: var(--accent-brand-hover);
 }
 
 .pill-soft {
   height: 38px;
   padding: 0 22px;
   background-color: var(--accent-pill-soft);
-  color: var(--ink-main);
+  color: var(--accent-primary);
   font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -180,24 +198,23 @@
   width: 100%;
   background-color: transparent;
   color: var(--ink-light);
-  border: 1px solid rgba(248, 248, 236, 0.55);
+  border: 1px solid rgba(237, 232, 251, 0.55);
 }
 
 .pill-outline-light:hover {
-  background-color: rgba(248, 248, 236, 0.12);
+  background-color: rgba(237, 232, 251, 0.14);
 }
 
 .pill-cream {
   width: 100%;
-  background-color: var(--bg-cream);
-  color: var(--ink-btn);
+  background-color: var(--accent-pill-soft);
+  color: var(--ink-main);
 }
 
 .pill-cream:hover {
-  background-color: #ece6da;
+  background-color: var(--accent-pill-soft-hover);
 }
 
-/* ==================== HERO & HEADER ==================== */
 .hero {
   position: relative;
   width: 100%;
@@ -227,7 +244,7 @@
 .hero-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(20, 22, 18, 0.52) 0%, rgba(20, 22, 18, 0.36) 45%, rgba(20, 22, 18, 0.58) 100%);
+  background: linear-gradient(180deg, rgba(23, 18, 33, 0.56) 0%, rgba(23, 18, 33, 0.38) 45%, rgba(23, 18, 33, 0.62) 100%);
   z-index: 1;
 }
 
@@ -252,9 +269,10 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  font-family: var(--font-display);
   font-size: 30px;
   line-height: 36px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -1px;
   color: var(--ink-light);
 }
@@ -320,6 +338,7 @@
 }
 
 .hero-title {
+  font-family: var(--font-display);
   font-size: 88px;
   line-height: 86px;
   font-weight: 500;
@@ -389,7 +408,6 @@
   opacity: 0.8;
 }
 
-/* Sales Panel (Docked Hero & Feature 1) */
 .sales-panel-dock {
   position: absolute;
   right: 32px;
@@ -398,7 +416,7 @@
   width: 425px;
   min-height: 400px;
   background-color: var(--panel-sales);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(182, 166, 232, 0.22);
   border-radius: 24px;
   padding: 24px;
   color: var(--ink-white);
@@ -421,12 +439,14 @@
 }
 
 .panel-total {
+  font-family: var(--font-display);
   font-size: 31px;
   line-height: 36px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.8px;
   color: var(--ink-white);
   margin-bottom: 20px;
+  font-variant-numeric: tabular-nums;
 }
 
 .panel-tabs {
@@ -472,7 +492,7 @@
   left: 0;
   width: 100%;
   height: 1px;
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(182, 166, 232, 0.16);
 }
 
 .sales-panel-dock .panel-row::before {
@@ -490,7 +510,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(246, 245, 249, 0.88);
 }
 
 .panel-row-icon {
@@ -501,12 +521,12 @@
 }
 
 .panel-row-val {
+  font-family: var(--font-display);
   font-weight: 500;
   color: var(--ink-white);
   font-variant-numeric: tabular-nums;
 }
 
-/* ==================== TRADE ICONS ==================== */
 .trades-section {
   padding-top: 65px;
   padding-bottom: 100px;
@@ -514,6 +534,7 @@
 }
 
 .section-heading {
+  font-family: var(--font-display);
   font-size: 60px;
   line-height: 63px;
   font-weight: 500;
@@ -538,12 +559,12 @@
   width: 110px;
   height: 110px;
   border-radius: 50%;
-  background-color: var(--bg-cream);
-  border: 1px solid rgba(25, 26, 22, 0.12);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--ink-main);
+  color: var(--accent-brand);
   opacity: 0;
   transform: scale(0.9);
   transition: transform 400ms var(--ease-out), opacity 400ms ease;
@@ -559,7 +580,6 @@
   height: 55px;
 }
 
-/* ==================== INTRODUCTION ==================== */
 .intro-section {
   padding-top: 100px;
   padding-bottom: 180px;
@@ -596,7 +616,6 @@
   margin-bottom: 45px;
 }
 
-/* ==================== FEATURE ROWS ==================== */
 .features-section {
   padding-bottom: 125px;
 }
@@ -616,14 +635,15 @@
 .feature-eyebrow {
   font-size: 16px;
   line-height: 24px;
-  font-weight: 500;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--accent-coral);
+  color: var(--accent-primary);
   margin-bottom: 20px;
 }
 
 .feature-title {
+  font-family: var(--font-display);
   font-size: 36px;
   line-height: 42px;
   font-weight: 500;
@@ -635,7 +655,7 @@
 .feature-body {
   font-size: 16px;
   line-height: 24px;
-  color: var(--ink-main);
+  color: var(--ink-secondary);
   max-width: 550px;
 }
 
@@ -666,7 +686,7 @@
   right: 24px;
   bottom: 24px;
   background-color: var(--panel-feature);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(182, 166, 232, 0.22);
   border-radius: 25px;
   padding: 24px;
   color: var(--ink-white);
@@ -682,6 +702,7 @@
 }
 
 .feature-panel-title {
+  font-family: var(--font-display);
   font-size: 20px;
   line-height: 24px;
   font-weight: 500;
@@ -689,7 +710,6 @@
   color: var(--ink-white);
 }
 
-/* Stock Mini Grid inside Feature 2 */
 .mini-stock-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -697,7 +717,7 @@
 }
 
 .mini-stock-item {
-  background-color: rgba(39, 40, 36, 0.85);
+  background-color: rgba(42, 23, 96, 0.55);
   border: 1px solid var(--tile-border);
   border-radius: 16px;
   padding: 12px;
@@ -729,11 +749,10 @@
   flex-shrink: 0;
 }
 
-.dot-ok { background-color: var(--status-ok); }
+.dot-ok { background-color: var(--status-ok-dot); }
 .dot-low { background-color: var(--status-low); }
-.dot-out { background-color: var(--status-out); }
+.dot-out { background-color: var(--status-out-dot); }
 
-/* Cash Table inside Feature 3 */
 .cash-head {
   display: flex;
   justify-content: space-between;
@@ -750,12 +769,11 @@
   justify-content: space-between;
   align-items: center;
   padding: 14px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  border-top: 1px solid rgba(182, 166, 232, 0.18);
   font-size: 14px;
   line-height: 20px;
 }
 
-/* ==================== STOCK PANEL ==================== */
 .stock-panel-section {
   padding-bottom: 130px;
 }
@@ -787,7 +805,7 @@
 .stock-panel-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(248, 244, 236, 0.28);
+  background: rgba(246, 245, 249, 0.28);
   z-index: 1;
 }
 
@@ -802,8 +820,8 @@
 }
 
 .stock-card {
-  background-color: rgba(20, 21, 34, 0.93);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: var(--panel-stock);
+  border: 1px solid rgba(182, 166, 232, 0.2);
   border-radius: 20px;
   padding: 15px;
   display: flex;
@@ -837,6 +855,7 @@
 }
 
 .stock-card-name {
+  font-family: var(--font-display);
   font-size: 25px;
   line-height: 30px;
   font-weight: 400;
@@ -854,7 +873,6 @@
   gap: 6px;
 }
 
-/* ==================== MODULES ==================== */
 .modules-section {
   padding-top: 130px;
   padding-bottom: 180px;
@@ -870,7 +888,7 @@
 .modules-intro-copy {
   font-size: 16px;
   line-height: 24px;
-  color: var(--ink-main);
+  color: var(--ink-secondary);
   max-width: 520px;
   margin-top: 35px;
   margin-bottom: 50px;
@@ -893,6 +911,7 @@
 }
 
 .module-title {
+  font-family: var(--font-display);
   font-size: 30px;
   line-height: 36px;
   font-weight: 500;
@@ -906,19 +925,19 @@
   font-weight: 500;
   padding: 3px 10px;
   border-radius: 20px;
-  background-color: rgba(25, 26, 22, 0.08);
-  color: var(--ink-main);
+  background-color: var(--accent-pill-soft);
+  color: var(--accent-brand);
 }
 
 .module-badge.is-live {
-  background-color: rgba(65, 196, 122, 0.16);
-  color: #166534;
+  background-color: var(--status-ok-bg);
+  color: var(--status-ok);
 }
 
 .module-desc {
   font-size: 16px;
   line-height: 24px;
-  color: var(--ink-main);
+  color: var(--ink-secondary);
 }
 
 .modules-portraits {
@@ -945,7 +964,7 @@
 .module-portrait-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(20, 22, 18, 0) 55%, rgba(20, 22, 18, 0.62) 100%);
+  background: linear-gradient(180deg, rgba(23, 18, 33, 0) 55%, rgba(23, 18, 33, 0.65) 100%);
 }
 
 .module-portrait-label {
@@ -960,7 +979,6 @@
   color: var(--ink-light);
 }
 
-/* ==================== SECTORS ==================== */
 .sectors-section {
   padding-bottom: 180px;
   text-align: center;
@@ -969,7 +987,7 @@
 .sectors-sub {
   font-size: 16px;
   line-height: 24px;
-  color: var(--ink-main);
+  color: var(--ink-secondary);
   max-width: 450px;
   margin: 35px auto 65px;
 }
@@ -1010,13 +1028,14 @@
 .sector-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(20, 22, 18, 0.14) 0%, rgba(20, 22, 18, 0.65) 100%);
+  background: linear-gradient(180deg, rgba(23, 18, 33, 0.14) 0%, rgba(23, 18, 33, 0.68) 100%);
   z-index: 1;
 }
 
 .sector-title {
   position: relative;
   z-index: 2;
+  font-family: var(--font-display);
   font-size: 36px;
   line-height: 42px;
   font-weight: 500;
@@ -1024,9 +1043,6 @@
   color: var(--ink-light);
 }
 
-/* Lo único que no dibujó Juice: el aviso de un rubro que espera un módulo
-   (ver SECTORES en ./datos). Es la .plan-badge tal cual, puesta arriba a la
-   izquierda con el mismo 25px de padding de la tarjeta. */
 .sector-badge {
   position: absolute;
   top: 25px;
@@ -1034,7 +1050,6 @@
   z-index: 2;
 }
 
-/* ==================== PRODUCTS ==================== */
 .products-section {
   padding-top: 100px;
   padding-bottom: 170px;
@@ -1082,6 +1097,7 @@
 }
 
 .product-title {
+  font-family: var(--font-display);
   font-size: 36px;
   line-height: 42px;
   font-weight: 500;
@@ -1094,7 +1110,7 @@
   font-size: 27px;
   line-height: 35px;
   font-weight: 400;
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(237, 232, 251, 0.9);
   margin-bottom: 32px;
   flex: 1;
 }
@@ -1104,7 +1120,6 @@
   align-items: center;
 }
 
-/* ==================== PRICING ==================== */
 .pricing-section {
   position: relative;
   width: 100%;
@@ -1130,7 +1145,7 @@
 .pricing-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(20, 22, 18, 0.56);
+  background: rgba(23, 18, 33, 0.62);
   z-index: 1;
 }
 
@@ -1142,6 +1157,7 @@
 }
 
 .pricing-heading {
+  font-family: var(--font-display);
   font-size: 76px;
   line-height: 74px;
   font-weight: 500;
@@ -1153,7 +1169,7 @@
 .pricing-sub {
   font-size: 16px;
   line-height: 24px;
-  color: var(--ink-light);
+  color: var(--ink-sub);
   max-width: 500px;
   margin: 0 auto 80px;
 }
@@ -1204,6 +1220,7 @@
 }
 
 .plan-name {
+  font-family: var(--font-display);
   font-size: 30px;
   line-height: 36px;
   font-weight: 500;
@@ -1217,22 +1234,34 @@
   margin-top: 4px;
 }
 
+.plan-card.is-featured .plan-tagline {
+  color: var(--ink-secondary);
+  opacity: 1;
+}
+
 .plan-price-block {
   text-align: right;
   flex-shrink: 0;
 }
 
 .plan-price {
+  font-family: var(--font-display);
   font-size: 54px;
   line-height: 60px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
 }
 
 .plan-iva {
   font-size: 16px;
   line-height: 24px;
   opacity: 0.8;
+}
+
+.plan-card.is-featured .plan-iva {
+  color: var(--ink-secondary);
+  opacity: 1;
 }
 
 .plan-features {
@@ -1254,13 +1283,17 @@
   flex-shrink: 0;
 }
 
+.plan-card.is-featured .plan-check {
+  color: var(--accent-primary);
+}
+
 .plan-card.is-featured .pill-cream {
-  background-color: var(--ink-dark);
+  background-color: var(--accent-primary);
   color: var(--ink-white);
 }
 
 .plan-card.is-featured .pill-cream:hover {
-  background-color: #262722;
+  background-color: var(--accent-primary-hover);
 }
 
 .plan-badge-wrap {
@@ -1309,7 +1342,6 @@
   text-underline-offset: 4px;
 }
 
-/* ==================== CLOSING / GET STARTED ==================== */
 .closing-section {
   position: relative;
   width: 100%;
@@ -1333,7 +1365,7 @@
 .closing-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(20, 22, 18, 0.56);
+  background: rgba(23, 18, 33, 0.62);
   z-index: 1;
 }
 
@@ -1348,6 +1380,7 @@
 }
 
 .closing-heading {
+  font-family: var(--font-display);
   font-size: 78px;
   line-height: 76px;
   font-weight: 500;
@@ -1360,7 +1393,7 @@
   font-size: 28px;
   line-height: 36px;
   font-weight: 400;
-  color: var(--ink-light);
+  color: var(--ink-sub);
   max-width: 620px;
   margin-bottom: 50px;
 }
@@ -1373,9 +1406,9 @@
   margin-top: 24px;
 }
 
-/* ==================== FOOTER ==================== */
 .site-footer {
-  background-color: var(--bg-cream);
+  background-color: var(--bg-page);
+  border-top: 1px solid var(--border-color);
   padding: 45px 5.5%;
   display: flex;
   align-items: center;
@@ -1383,7 +1416,7 @@
   gap: 24px;
   font-size: 16px;
   line-height: 24px;
-  color: var(--ink-main);
+  color: var(--ink-secondary);
 }
 
 .social-row {
@@ -1396,7 +1429,7 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background-color: var(--ink-dark);
+  background-color: var(--accent-brand);
   color: var(--ink-white);
   display: inline-flex;
   align-items: center;
@@ -1413,11 +1446,10 @@
   transform: translateY(-2px);
 }
 
-/* ==================== TRIAL MODAL ==================== */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(20, 22, 18, 0.65);
+  background: rgba(23, 18, 33, 0.65);
   backdrop-filter: blur(4px);
   z-index: 100;
   display: none;
@@ -1433,7 +1465,8 @@
 .modal-box {
   width: 100%;
   max-width: 440px;
-  background-color: var(--bg-cream);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   color: var(--ink-main);
   border-radius: 26px;
   padding: 32px;
@@ -1450,10 +1483,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--ink-main);
+  color: var(--ink-secondary);
 }
 
 .modal-title {
+  font-family: var(--font-display);
   font-size: 30px;
   line-height: 36px;
   font-weight: 500;
@@ -1465,15 +1499,15 @@
   font-size: 15px;
   line-height: 22px;
   margin-bottom: 22px;
-  color: rgba(25, 26, 22, 0.8);
+  color: var(--ink-secondary);
 }
 
 .modal-input {
   width: 100%;
   height: 50px;
   border-radius: 14px;
-  border: 1px solid rgba(25, 26, 22, 0.22);
-  background: #ffffff;
+  border: 1px solid var(--border-color);
+  background: var(--bg-page);
   padding: 0 16px;
   font-family: inherit;
   font-size: 16px;
@@ -1482,7 +1516,7 @@
 }
 
 .modal-input:focus {
-  outline: 2px solid var(--accent-coral);
+  outline: 2px solid var(--accent-primary);
   border-color: transparent;
 }
 
@@ -1495,9 +1529,9 @@
   padding: 12px 0;
   font-size: 16px;
   line-height: 24px;
+  color: var(--status-ok);
 }
 
-/* ==================== RESPONSIVE ==================== */
 @media (max-width: 1200px) {
   .intro-grid {
     grid-template-columns: 260px minmax(0, 1fr) 260px;
@@ -1745,7 +1779,6 @@
   }
 }
 
-/* ==================== REDUCED MOTION ==================== */
 @media (prefers-reduced-motion: reduce) {
   :where(.sitio) *,
   :where(.sitio) *::before,
@@ -1771,4 +1804,3 @@
     transition: none !important;
   }
 }
-  
