@@ -826,21 +826,41 @@ no que el plan tenga `arca`. El procedimiento, en orden y sin saltear pasos:
    la fila), con el CUIT del local —`cuit_emisor` de la fila, no el de
    Arándano—. **No se emite otro** mientras tanto, ni desde la app ni por
    fuera.
-3. **Sólo con la respuesta de ARCA en la mano, y con la reserva de la librería
-   ya resuelta** —el último "Reintentar", que corre `recover` con la clave =
-   `id` de la fila, ya no contesta "no se sabe" (`failed`, `aborted`,
-   `blocked`) sino algo definitivo—, se corrige ESA fila con un `UPDATE` a
-   mano, contra la base de prod y con el `pg_dump` previo de siempre:
-   - Si ARCA tiene el comprobante y es el de esta venta: `estado =
-     'AUTORIZADO'`, con `numero`, `cae`, `cae_vencimiento` y `qr_url` tal
-     como ARCA los informa (el CHECK `comprobantes_fiscales_autorizado_completo`
-     exige los tres primeros).
-   - Si en ese número no hay nada, o hay un comprobante que no es el de esta
-     venta (el caso típico de `EN_CONFLICTO`): `estado = 'CERRADO_SIN_EMITIR'`.
-     Recién ahí el local puede volver a facturar, y eso crea otra fila con otra
-     clave. El comprobante ajeno, si lo hay, se atribuye aparte.
-   - Siempre un `UPDATE ... WHERE id = '<id>'` de una sola fila. **Nunca un
-     `DELETE`.**
+3. **Qué se hace depende de lo que contestó la librería en el último
+   "Reintentar"** (`recover` con la clave = `id` de la fila; el `lookup.kind`
+   queda en el `log` del reintento). No todas las respuestas habilitan tocar la
+   fila a mano:
+   - **`not_found`** (ARCA confirmó que el número está vacío): **no se toca
+     nada.** La librería espera que se repita la emisión con la misma clave, y
+     eso es exactamente lo que hace "Reintentar". Cerrar la fila acá dejaría
+     una reserva abierta que la app ya no puede conciliar, y las facturas
+     siguientes de ese punto de venta volverían `blocked` por ella.
+   - **`failed` o `aborted`** (la consulta no terminó): **no se toca nada**;
+     se espera y se vuelve a "Reintentar".
+   - **`blocked`**: se resuelve primero la fila que bloquea (paso 1); ésta no
+     se toca.
+   - **`superseded`**: no hace falta intervenir: la app ya la cierra sola como
+     `CERRADO_SIN_EMITIR`.
+   - **`incomplete`** (ARCA tiene un comprobante en el número reservado, pero
+     la consulta no trae los datos para probar que es éste): se reintenta una
+     vez más y, si sigue igual, decide una persona con la consulta del paso 2.
+     Si el comprobante de ARCA **es el de esta venta** (mismo importe, fecha y
+     receptor): `UPDATE` a `estado = 'AUTORIZADO'`, con `numero`, `cae`,
+     `cae_vencimiento` y `qr_url` como ARCA los informa (el CHECK
+     `comprobantes_fiscales_autorizado_completo` exige los tres primeros). Si
+     **no es el de esta venta**, la fila no se cierra a mano: se escala, porque
+     la librería no documenta cómo libera una reserva `incomplete`, y adivinarlo
+     es el camino a un `blocked` permanente o a un duplicado.
+   - **`EN_CONFLICTO`** (la emisión devolvió `conflict`: otro comprobante ocupa
+     el número): con la consulta del paso 2 confirmando que el comprobante de
+     ese número no es el de esta venta, `UPDATE` a `estado =
+     'CERRADO_SIN_EMITIR'`. Recién ahí el local puede volver a facturar, y eso
+     crea otra fila con otra clave. El comprobante ajeno se atribuye aparte.
+   - Cada corrección es un `UPDATE ... WHERE id = '<id>'` de una sola fila,
+     contra la base de prod y con el `pg_dump` previo de siempre. **Nunca un
+     `DELETE`.** Si después de un `UPDATE` a mano las facturas nuevas de ese
+     punto de venta empiezan a volver `blocked` por esta clave, se para y se
+     escala: la salida no es tocar `arca_store` (paso 4).
 4. **Nunca se toca `arca_store`.** Ahí vive la reserva de la librería para esa
    clave: borrarla o editarla puede hacer que un reintento emita un segundo
    comprobante por la misma venta, o dejar el punto de venta respondiendo
