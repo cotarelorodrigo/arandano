@@ -4604,7 +4604,8 @@ Y del producto:
 
   Lo que vale releer:
 
-  - **Modelo gratuito por ahora: `google/gemma-4-31b-it:free`** (decisión del
+  - **Modelo gratuito por ahora: `nvidia/nemotron-3-ultra-550b-a55b:free`**
+    (decisión del
     dueño el mismo día, después de evaluar las alternativas: DeepSeek V4.1
     Flash costaba ~US$0,44 por local por mes y los pagos más baratos ahorraban
     menos de US$0,40). Lo que se acepta mientras dure, escrito en el docblock
@@ -4618,6 +4619,18 @@ Y del producto:
     restablece `'deny'` solo. **Cuándo pasar a pago**: antes de habilitar el
     bot en un segundo local (quitar `BOT_HABILITADO_EN`), o apenas el tope
     diario empiece a cortar respuestas en Waffles Pro.
+  - **La prueba real** (`scripts/probar-bot.mts` contra el canario de dev,
+    con la clave de prod copiada a `.env.dev` por decisión del dueño). Primero
+    se eligió Gemma 4 31B gratis y no contestó nunca: 429 del cupo que Google
+    AI Studio comparte entre todos los usuarios gratuitos. Se probaron los
+    demás gratuitos; el motivo de cada descarte está en el docblock de
+    `MODELO`. Lightning destapó dos defectos que ningún test veía: (1) "tenés
+    cargadores?" no encontraba "Cargador 20W" —un `contains` no empareja
+    plural con singular— y el modelo no reintentaba; ahora
+    `buscarParaElBot` reintenta en singular si no hubo resultados
+    (`enSingular`), sin depender del modelo; (2) le decía al cliente "probá con
+    otra palabra"; el prompt ahora lo prohíbe, y Ultra lo respeta. La salida de
+    `probar-bot.mts` distingue "no buscó" de "buscó y no había" (`busquedas`).
   - **El ruteo de OpenRouter va fijado en cada pedido** (`ruteoOpenRouter`,
     afirmado en `lib/bot/agente.test.ts`). OpenRouter sirve este modelo desde
     ~35 proveedores y por default elige por precio. `data_collection: 'deny'`

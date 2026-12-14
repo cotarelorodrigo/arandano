@@ -12,7 +12,7 @@ describe('crearModelo', () => {
 
   it('pide el modelo fijado, no otro', () => {
     expect(cuerpo().model).toBe(MODELO)
-    expect(MODELO).toBe('google/gemma-4-31b-it:free')
+    expect(MODELO).toBe('nvidia/nemotron-3-ultra-550b-a55b:free')
   })
 
   it('le habla a OpenRouter y no a OpenAI', () => {

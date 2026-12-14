@@ -13,6 +13,7 @@ let tenantA: string
 let tenantB: string
 let buscarParaElBot: typeof import('@/lib/bot/catalogo').buscarParaElBot
 let RESULTADOS_DEL_BOT: number
+let enSingular: typeof import('@/lib/bot/catalogo').enSingular
 
 /**
  * Los SKU llevan prefijo propio (`BOT-…`) a propósito: la base efímera se
@@ -57,7 +58,7 @@ beforeAll(async () => {
   tenantB = await crearTenant(owner, 'bot-catalogo-b')
 
   process.env.DATABASE_URL = urlApp()
-  ;({ buscarParaElBot, RESULTADOS_DEL_BOT } = await import('@/lib/bot/catalogo'))
+  ;({ buscarParaElBot, RESULTADOS_DEL_BOT, enSingular } = await import('@/lib/bot/catalogo'))
 
   await crearArticulo(tenantA, { sku: 'BOT-001', nombre: 'Funda iPhone 13', precio: '12000.00', stock: '20' })
   await crearArticulo(tenantA, { sku: 'BOT-002', nombre: 'Funda iPhone 14', precio: '13000.00', stock: '3' })
@@ -89,6 +90,7 @@ beforeAll(async () => {
     tipo: 'SERVICIO',
   })
   await crearArticulo(tenantA, { sku: 'BOT-008', nombre: 'Batería original iPhone 11', precio: '112500.00', stock: '4' })
+  await crearArticulo(tenantA, { sku: 'BOT-009', nombre: 'Cargador 20W USB-C', precio: '23750.00', stock: '9' })
   // Del otro local, con un nombre que matchea la misma búsqueda.
   await crearArticulo(tenantB, { sku: 'C-001', nombre: 'Funda del otro local', precio: '1.00', stock: '99' })
 })
@@ -224,5 +226,42 @@ describe('la búsqueda entiende cómo escribe la gente por WhatsApp', () => {
   it('un saludo suelto no devuelve el catálogo entero', async () => {
     const encontrados = await buscarParaElBot(tenantA, 'hola buenas')
     expect(encontrados, 'un saludo trajo artículos').toHaveLength(0)
+  })
+
+  /**
+   * El tercero, de la primera corrida con un modelo gratuito: "tenés
+   * cargadores?" no encontró "Cargador 20W USB-C" —el nombre no CONTIENE
+   * "cargadores"— y el modelo no reintentó como pide el prompt. Ahora reintenta
+   * la herramienta, en singular, sin depender de que el modelo obedezca.
+   */
+  it('un plural encuentra el artículo en singular', async () => {
+    const cargador = (await buscarParaElBot(tenantA, 'tenés cargadores?')).map((a) => a.nombre)
+    expect(cargador, '"cargadores" no encontró "Cargador"').toContain('Cargador 20W USB-C')
+
+    const bateria = (await buscarParaElBot(tenantA, 'baterias')).map((a) => a.nombre)
+    expect(bateria, '"baterias" no encontró "Batería"').toContain('Batería original iPhone 11')
+  })
+
+  it('con resultados no reintenta: el singular sólo entra si no hubo nada', async () => {
+    // "fundas iphone 13" ya encuentra por "iphone" y "13"; en singular traería
+    // además las otras fundas, y no tiene por qué cambiar lo que ya andaba.
+    const nombres = (await buscarParaElBot(tenantA, 'funda iphone 13')).map((a) => a.nombre)
+    expect(nombres).toContain('Funda iPhone 13')
+  })
+})
+
+describe('enSingular', () => {
+  it.each([
+    ['cargadores', 'cargador'],
+    ['fundas', 'funda'],
+    ['auriculares', 'auricular'],
+    ['baterias', 'bateria'],
+    ['celulares', 'celular'],
+    ['tenés cargadores?', 'tené cargador?'],
+    ['funda', 'funda'],
+    ['13', '13'],
+    ['gps', 'gps'],
+  ])('%s → %s', (de, a) => {
+    expect(enSingular(de)).toBe(a)
   })
 })

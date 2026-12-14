@@ -40,6 +40,7 @@ describe('procesarMensaje, guarda de idioma', () => {
     vi.mocked(responder).mockResolvedValue({
       texto: 'Sí, sale $15.000.',
       articulos: [{ nombre: 'Funda', precio: '$\u00a015.000,00', disponibilidad: 'hay' }],
+      busquedas: 1,
     })
     await procesarMensaje(entrada)
     expect(enviarTexto).toHaveBeenCalledWith(expect.objectContaining({ texto: 'Sí, sale $15.000.' }))
@@ -47,7 +48,7 @@ describe('procesarMensaje, guarda de idioma', () => {
   })
 
   it('una respuesta en otro idioma NO sale: va el traspaso en su lugar', async () => {
-    vi.mocked(responder).mockResolvedValue({ texto: '是的，我们有这个产品。', articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: '是的，我们有这个产品。', articulos: [], busquedas: 0 })
     await procesarMensaje(entrada)
     expect(enviarTexto).toHaveBeenCalledTimes(1)
     expect(enviarTexto).toHaveBeenCalledWith(expect.objectContaining({ texto: TRASPASO_POR_IDIOMA }))
@@ -55,7 +56,7 @@ describe('procesarMensaje, guarda de idioma', () => {
   })
 
   it('lo avisa en el log sin el texto: un log viaja a un tercero', async () => {
-    vi.mocked(responder).mockResolvedValue({ texto: 'Yes, we have it in stock, thanks for your message.', articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: 'Yes, we have it in stock, thanks for your message.', articulos: [], busquedas: 0 })
     await procesarMensaje(entrada)
     expect(log.warn).toHaveBeenCalledTimes(1)
     const [, contexto] = vi.mocked(log.warn).mock.calls[0]
@@ -66,7 +67,7 @@ describe('procesarMensaje, guarda de idioma', () => {
 
 describe('procesarMensaje, guarda de tema', () => {
   it('una respuesta con código NO sale: va la negativa', async () => {
-    vi.mocked(responder).mockResolvedValue({ texto: 'Podés hacerlo así: const total = a + b;', articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: 'Podés hacerlo así: const total = a + b;', articulos: [], busquedas: 0 })
     await procesarMensaje(entrada)
     expect(enviarTexto).toHaveBeenCalledTimes(1)
     expect(enviarTexto).toHaveBeenCalledWith(expect.objectContaining({ texto: NO_PUEDO_RESPONDER }))
@@ -77,13 +78,13 @@ describe('procesarMensaje, guarda de tema', () => {
    *  de idioma lo atajaría primero y el cliente recibiría el traspaso, cuando
    *  la respuesta pedida a una pregunta de programación es la negativa. */
   it('código en inglés recibe la negativa y no el traspaso de idioma', async () => {
-    vi.mocked(responder).mockResolvedValue({ texto: 'def sum(a, b):\n    return a + b  # you can use this for the total', articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: 'def sum(a, b):\n    return a + b  # you can use this for the total', articulos: [], busquedas: 0 })
     await procesarMensaje(entrada)
     expect(enviarTexto).toHaveBeenCalledWith(expect.objectContaining({ texto: NO_PUEDO_RESPONDER }))
   })
 
   it('lo avisa en el log sin el texto', async () => {
-    vi.mocked(responder).mockResolvedValue({ texto: 'function f() { return secreto }', articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: 'function f() { return secreto }', articulos: [], busquedas: 0 })
     await procesarMensaje(entrada)
     expect(log.warn).toHaveBeenCalledTimes(1)
     expect(vi.mocked(log.warn).mock.calls[0][1]).toEqual({ tenant_id: 't1', conversacion_id: 'c1' })
@@ -91,7 +92,7 @@ describe('procesarMensaje, guarda de tema', () => {
   })
 
   it('la negativa que escribió el propio modelo sale tal cual', async () => {
-    vi.mocked(responder).mockResolvedValue({ texto: NO_PUEDO_RESPONDER, articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: NO_PUEDO_RESPONDER, articulos: [], busquedas: 0 })
     await procesarMensaje(entrada)
     expect(enviarTexto).toHaveBeenCalledWith(expect.objectContaining({ texto: NO_PUEDO_RESPONDER }))
     expect(log.warn).not.toHaveBeenCalled()
@@ -102,7 +103,7 @@ describe('procesarMensaje, guarda de datos', () => {
   const FUNDA = { nombre: 'Funda', precio: '$\u00a015.000,00', disponibilidad: 'hay' as const }
 
   it('un precio que la herramienta no trajo NO sale: va el traspaso', async () => {
-    vi.mocked(responder).mockResolvedValue({ texto: 'Sale $12.000.', articulos: [FUNDA] })
+    vi.mocked(responder).mockResolvedValue({ texto: 'Sale $12.000.', articulos: [FUNDA], busquedas: 1 })
     await procesarMensaje(entrada)
     expect(enviarTexto).toHaveBeenCalledWith(expect.objectContaining({ texto: TRASPASO_POR_DATO }))
     expect(registrarSaliente).toHaveBeenCalledWith('t1', expect.objectContaining({ texto: TRASPASO_POR_DATO }))
@@ -111,13 +112,13 @@ describe('procesarMensaje, guarda de datos', () => {
   })
 
   it('stock afirmado sin haber buscado NO sale', async () => {
-    vi.mocked(responder).mockResolvedValue({ texto: 'Sí, lo tenemos en stock.', articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: 'Sí, lo tenemos en stock.', articulos: [], busquedas: 0 })
     await procesarMensaje(entrada)
     expect(enviarTexto).toHaveBeenCalledWith(expect.objectContaining({ texto: TRASPASO_POR_DATO }))
   })
 
   it('un monto de la información del local pasa', async () => {
-    vi.mocked(responder).mockResolvedValue({ texto: 'El envío sale $3.000.', articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: 'El envío sale $3.000.', articulos: [], busquedas: 0 })
     await procesarMensaje({ ...entrada, instrucciones: 'Envío a CABA: $3.000.' })
     expect(enviarTexto).toHaveBeenCalledWith(expect.objectContaining({ texto: 'El envío sale $3.000.' }))
   })
@@ -127,12 +128,12 @@ describe('procesarMensaje, guarda de datos', () => {
       { rol: 'cliente', texto: '¿Me lo dejás en $10.000?' },
       { rol: 'bot', texto: 'La funda sale $15.000.' },
     ])
-    vi.mocked(responder).mockResolvedValue({ texto: 'Sí, $15.000.', articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: 'Sí, $15.000.', articulos: [], busquedas: 0 })
     await procesarMensaje(entrada)
     expect(enviarTexto).toHaveBeenLastCalledWith(expect.objectContaining({ texto: 'Sí, $15.000.' }))
 
     vi.mocked(historialDe).mockResolvedValueOnce([{ rol: 'cliente', texto: '¿Me lo dejás en $10.000?' }])
-    vi.mocked(responder).mockResolvedValue({ texto: 'Dale, a $10.000.', articulos: [] })
+    vi.mocked(responder).mockResolvedValue({ texto: 'Dale, a $10.000.', articulos: [], busquedas: 0 })
     await procesarMensaje(entrada)
     expect(enviarTexto).toHaveBeenLastCalledWith(expect.objectContaining({ texto: TRASPASO_POR_DATO }))
   })

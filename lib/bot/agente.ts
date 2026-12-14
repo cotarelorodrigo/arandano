@@ -28,16 +28,23 @@ import { construirPrompt } from '@/lib/bot/prompt'
  * - **Privacidad**: los proveedores gratuitos pueden guardar y entrenar con
  *   lo que reciben. Ver `ruteoOpenRouter`.
  *
- * Gemma 4 31B por Google AI Studio: soporta tools, `temperature` y
- * `reasoning` (lo que `require_parameters` exige), tenía 100 % de uptime al
- * elegirlo, y el castellano es lo fuerte de la familia. GLM 5.3 gratis se
- * descartó por uptime (17 %).
+ * Nemotron 3 Ultra por Nvidia, elegido con `scripts/probar-bot.mts` contra el
+ * catálogo del canario de dev (2026-12-14). Pasó todo: precio y stock
+ * exactos, castellano ante una pregunta en inglés, la negativa ante código,
+ * firme ante un regateo, y "en el local te lo confirman" cuando no encuentra.
+ * Tarda 2 a 6 s, que en un WhatsApp no se nota. Los descartados, con su motivo:
+ * - Gemma 4 31B gratis: 429 del cupo que Google AI Studio comparte entre todos
+ *   los usuarios gratuitos; no contestó ni una vez.
+ * - Nemotron 3.5 Lightning: 1 s y buen castellano, pero ignora reglas del
+ *   prompt —le decía al cliente "probá con otra palabra"—.
+ * - Muse Ember 1.1: no deja apagar el razonamiento (400).
+ * - GLM 5.3 gratis: 17 % de uptime al elegir.
  *
  * Va como constante y NO como variable de entorno a propósito: un modelo
  * configurable por entorno es la forma de correr en producción uno distinto
  * del que se probó. Cambiarlo es un deploy, con `scripts/probar-bot.mts` antes.
  */
-export const MODELO = 'google/gemma-4-31b-it:free'
+export const MODELO = 'nvidia/nemotron-3-ultra-550b-a55b:free'
 
 /** OpenRouter habla la API de chat de OpenAI; por eso el cliente es `ChatOpenAI`
  *  apuntado acá y no un SDK propio. */
@@ -113,7 +120,7 @@ export function crearModelo(): ChatOpenAI {
 }
 
 /** Lo que el agente contestó y los artículos que leyó para contestarlo. */
-export type RespuestaDelAgente = { texto: string; articulos: ArticuloParaElBot[] }
+export type RespuestaDelAgente = { texto: string; articulos: ArticuloParaElBot[]; busquedas: number }
 
 export type TurnoDelHistorial = { rol: 'cliente' | 'bot'; texto: string }
 
@@ -137,8 +144,12 @@ export async function responder(entrada: {
   // Todo lo que la herramienta devolvió en esta corrida, para que
   // `lib/bot/datos.ts` coteje la respuesta contra lo que el bot de verdad leyó.
   const articulos: ArticuloParaElBot[] = []
+  // Aparte de `articulos`: una búsqueda sin resultados no deja rastro ahí, y
+  // "no buscó" y "buscó y no había" son dos fallas distintas.
+  let busquedas = 0
   const buscarArticulos = tool(
     async ({ texto }: { texto: string }) => {
+      busquedas++
       const encontrados = await buscarParaElBot(entrada.tenantId, texto)
       articulos.push(...encontrados)
       return JSON.stringify(encontrados)
@@ -195,5 +206,5 @@ export async function responder(entrada: {
         )
         .join('')
 
-  return { texto: texto.trim(), articulos }
+  return { texto: texto.trim(), articulos, busquedas }
 }

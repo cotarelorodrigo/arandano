@@ -122,7 +122,7 @@ for (const turno of historial) {
 console.log(`cliente: ${mensaje}`)
 
 const arranque = Date.now()
-const { texto: respuesta, articulos } = await responder({
+const { texto: respuesta, articulos, busquedas } = await responder({
   tenantId: tenant.id,
   nombreLocal: tenant.nombre,
   aQueSeDedica,
@@ -133,7 +133,9 @@ const { texto: respuesta, articulos } = await responder({
 const tardo = ((Date.now() - arranque) / 1000).toFixed(1)
 
 console.log(`bot    : ${respuesta || '(no dijo nada)'}`)
-console.log(`leyó   : ${articulos.length ? articulos.map((a) => `${a.nombre} ${a.precio} ${a.disponibilidad ?? 'servicio'}`).join(' | ') : '(no buscó)'}`)
+console.log(
+  `leyó   : ${busquedas === 0 ? '(no buscó)' : articulos.length ? articulos.map((a) => `${a.nombre} ${a.precio} ${a.disponibilidad ?? 'servicio'}`).join(' | ') : `(${busquedas} búsqueda${busquedas > 1 ? 's' : ''}, sin resultados)`}`,
+)
 
 // Las mismas guardas, en el mismo orden, que lib/bot/procesar.ts: lo que el
 // cliente recibiría de verdad.

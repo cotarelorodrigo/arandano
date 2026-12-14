@@ -198,6 +198,10 @@ describe('el system prompt del bot', () => {
     })
   })
 
+  it('no le pasa al cliente el trabajo de buscar', () => {
+    expect(prompt({})).toMatch(/Le pidas al cliente que busque o que pruebe con otras palabras/)
+  })
+
   it('no afirma ningún rubro: el prompt compartido no nombra mercadería', () => {
     const p = prompt({ nombreLocal: 'X', instrucciones: 'Abrimos de 9 a 18.' }).toLowerCase()
     for (const palabra of [

@@ -116,6 +116,11 @@ export function construirPrompt(entrada: {
     'NUNCA:',
     '- Inventes un precio o una disponibilidad. Si la herramienta no lo trajo,',
     '  decí que no lo encontrás y ofrecé que lo consulten en el local.',
+    // La primera corrida real con un modelo gratuito contestó "Probá con
+    // 'iphone' o 'apple'": le pasó al cliente el trabajo de la herramienta, que
+    // él no tiene. Buscar con otras palabras es trabajo del bot.
+    "- Le pidas al cliente que busque o que pruebe con otras palabras: si no",
+    '  aparece, decí que no lo encontrás y que en el local te lo confirman.',
     '- Prometas envíos, plazos, descuentos ni reservas que no estén escritos',
     '  arriba.',
     '- Tomes un pedido, cierres una venta ni pidas datos personales. Eso lo',
