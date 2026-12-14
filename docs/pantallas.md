@@ -3573,6 +3573,40 @@ segmentado y los chips de `/usuarios`.
   contesta que no emite Factura A común no puede guardar.
 - **Un CUIT, un local.** Si otro local ya lo tiene cargado, se rechaza sin
   decir de quién es.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_l6V8GvPI2Ne1P3_buW6ly9gQ`, con la landing y el dashboard como
+  referencia). Es sólo presentación: ni un campo, una validación, una action,
+  un estado fiscal ni una condición de cuándo se dibuja cada card cambió.
+  Juice propuso la misma estructura —dos cards apiladas, el chip de estado en
+  el título, los cinco pasos, el CUIT para copiar—, así que se tomó ritmo y
+  jerarquía:
+  - **Los botones en un pie**: en escritorio, una banda tenue (`bg-muted/50`)
+    con borde arriba y los botones a la derecha, separada del formulario; en
+    el teléfono siguen a todo el ancho debajo de lo último.
+  - **Cada paso con su número en un cuadro de acento** (`bg-accent`,
+    `text-primary`, Archivo): se lee como un trámite. Sigue siendo un `<ol>`;
+    el número dibujado es `aria-hidden`.
+  - **El CUIT de Arándano es lo más grande de la card** (Archivo 20 px, rol
+    propio `.cuit` en `tipografia.module.css`), sin `--marca`: es un dato
+    para tipear en ARCA, no una cifra que se diga en voz alta.
+  - **La aclaración del punto de venta como banda tenue con ícono**: es una
+    condición del trámite, no una nota al pie.
+  - Un poco más de aire entre bloques en escritorio (18 px).
+
+  Lo que **no** se tomó: CUIT y punto de venta en una misma fila con la
+  condición fiscal debajo (cambia el orden del formulario y con él el del
+  tabulador); una condición fiscal preseleccionada en la maqueta (se pregunta,
+  no se infiere); el chip con un punto de color (los chips de la app no lo
+  llevan); la opción elegida del control segmentado en violeta (sigue el
+  control de `/usuarios`); la banda verde con ícono cuando está verificada (el
+  chip ya lo dice en verde; dos verdes para un estado es ruido); los mensajes
+  del guardado como texto en el pie (siguen siendo `Alert`, el mismo de toda
+  la app); el ancho de 704 px (queda en 640). Como features inventadas: un
+  botón "Copiar" al lado del CUIT (el número ya se selecciona entero con
+  `select-all`), un toast, y el marco (barra lateral con "Reportes" y el plan
+  del local). Lo fija `cuerpo.test.tsx` (*la composición de Juice*).
 
 **Lo que la verificación no prueba**: que el punto de venta exista. Medido
 contra homologación el 2026-11-30, ARCA contesta "último comprobante: 0" tanto
