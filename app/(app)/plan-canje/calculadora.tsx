@@ -114,7 +114,7 @@ export function BandaDeDiferencia({ resultado }: { resultado: ResultadoDeCanje |
 
 function Linea({ rotulo, valor, detalle }: { rotulo: string; valor: string; detalle?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
+    <div className="flex items-baseline justify-between gap-3 lg:py-3 lg:first:pt-0 lg:last:pb-0">
       <div className="flex min-w-0 flex-col">
         <span className="text-[13px] text-foreground-soft">{rotulo}</span>
         {detalle && <span className="text-[11px] text-muted-foreground">{detalle}</span>}
@@ -175,7 +175,10 @@ export function PanelDeResultado({
     <div className="flex flex-col gap-4 rounded-2xl border bg-card p-[18px]">
       <h2 className={`${estilos.tituloDeCard} text-foreground`}>Cuánto paga el cliente</h2>
 
-      <div className="flex flex-col gap-3">
+      {/* En escritorio las líneas van separadas por un filete, como un
+          ticket que se lee de arriba abajo (Juice, 2026-12-14,
+          `gen_iNoHIL4zH3qAy6wbe6Tpx-6y`); en el teléfono, como estaban. */}
+      <div className="flex flex-col gap-3 lg:gap-0 lg:divide-y">
         <Linea
           rotulo="Precio del equipo"
           detalle={equipo?.nombre}
@@ -196,7 +199,10 @@ export function PanelDeResultado({
       </div>
 
       {pideDolar && (
-        <div className="flex flex-col gap-[5px]">
+        // En escritorio, separado de las líneas por un filete y con el campo
+        // a la derecha del rótulo (Juice): es un dato de la cuenta, no una
+        // pregunta más de la operación.
+        <div className="flex flex-col gap-[5px] lg:grid lg:grid-cols-[1fr_148px] lg:items-center lg:gap-x-3 lg:gap-y-[5px] lg:border-t lg:pt-4">
           <Label htmlFor="dolar" className={ROTULO}>
             Cotización del dólar
           </Label>
@@ -215,7 +221,7 @@ export function PanelDeResultado({
             aria-invalid={resultado?.tipo === 'FALTA_DOLAR' && resultado.motivo === 'ILEGIBLE'}
             className="h-10 rounded-[9px] tabular-nums"
           />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground lg:col-span-2">
             El equipo está en {resultado?.precio.moneda === 'USD' ? 'dólares' : 'pesos'} y la tabla en{' '}
             {tabla.moneda === 'USD' ? 'dólares' : 'pesos'}: la diferencia sale en la moneda del equipo.
             {/* De dónde salió el número, mientras siga siendo ése: el vendedor
@@ -274,7 +280,9 @@ function BuscadorDeEquipo({
 
   if (elegido) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-[9px] border px-3 py-2">
+      // En escritorio, el equipo elegido en un paño tenue (Juice): se lee
+      // como una respuesta ya dada, no como un campo más.
+      <div className="flex items-center justify-between gap-3 rounded-[9px] border px-3 py-2 lg:bg-muted lg:py-2.5">
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-medium text-foreground">{elegido.nombre}</span>
           <span className="text-xs text-muted-foreground tabular-nums">
@@ -285,7 +293,7 @@ function BuscadorDeEquipo({
         <button
           type="button"
           aria-label="Elegir otro equipo"
-          className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+          className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted lg:hover:bg-card"
           onClick={() => alElegir(null)}
         >
           <X aria-hidden="true" className="size-4" />
@@ -374,9 +382,15 @@ export function Calculadora({
 
   return (
     // Se apila en el teléfono; en `lg:` las preguntas a la izquierda y la
-    // cuenta a la derecha, a la vista mientras se completa.
-    <div className="flex flex-col gap-3 p-[14px] lg:flex-row lg:items-start lg:gap-4 lg:p-6">
-      <div className="flex min-w-0 flex-1 flex-col gap-4 rounded-2xl border bg-card p-[18px]">
+    // cuenta a la derecha, a la vista mientras se completa. Las dos columnas
+    // casi iguales (1,05 a 0,95) y no la cuenta en 380 px fijos: la
+    // composición de Juice (2026-12-14, `gen_iNoHIL4zH3qAy6wbe6Tpx-6y`) le da
+    // a la cuenta el mismo peso que a las preguntas, porque es lo que se lee
+    // en voz alta del otro lado del mostrador.
+    <div className="flex flex-col gap-3 p-[14px] lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-4 lg:p-6">
+      {/* Más aire entre las tres preguntas en escritorio (Juice): son tres
+          pasos, y se leen como tres. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-4 rounded-2xl border bg-card p-[18px] lg:gap-6">
         <h2 className={`${estilos.tituloDeCard} text-foreground`}>La operación</h2>
 
         <div className="flex flex-col gap-[5px]">
@@ -433,7 +447,7 @@ export function Calculadora({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 lg:w-[380px] lg:gap-4">
+      <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
         <PanelDeResultado
           tabla={tabla}
           equipo={equipo}

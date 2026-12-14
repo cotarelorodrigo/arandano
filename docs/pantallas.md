@@ -2896,6 +2896,35 @@ donde cada vendedor le preguntaba al dueño cuánto se paga por cada equipo.
   cuenta corre en el cliente.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 39 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_iNoHIL4zH3qAy6wbe6Tpx-6y`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —las preguntas a la
+  izquierda, la cuenta a la derecha, la banda al pie—, y de ahí se tomó, todo
+  con `lg:` (el teléfono no cambia):
+  - **Dos columnas casi iguales** (1,05 a 0,95) en vez de la cuenta en 380 px
+    fijos: la cuenta pesa lo mismo que las preguntas.
+  - **Más aire entre las tres preguntas** (24 px): son tres pasos.
+  - **Las líneas de la cuenta separadas por un filete**, como un ticket.
+  - **La cotización del dólar separada de las líneas** por un filete, con el
+    campo a la derecha del rótulo y la ayuda abajo.
+  - **El equipo elegido en un paño tenue** (`bg-muted`).
+
+  Lo que **no** se tomó: **la banda pegada al pie de la card, a todo el ancho
+  y en columna** (rótulo, línea y número apilados) — choca con la decisión de
+  arriba de que la banda tiene el mismo markup que la del total de `/vender`;
+  **el aviso de sin cotización en rojo** con ícono de alerta y `role="alert"`
+  — "sin cotización es una respuesta, no un error"; los importes de las líneas
+  y el campo de batería en Archivo (las líneas no son el rol Importe); las
+  preguntas en 14 px y en el color del texto (siguen con el rol de rótulo de
+  los formularios); el sufijo "%" dibujado dentro del campo de batería (se
+  puede tipear "88 %"); el resultado de la búsqueda como desplegable flotante
+  con sombra; el valor del usado en verde; el ancho máximo de 1120 px
+  centrado. Como features inventadas: un modal "Editar valores" con la tabla
+  adentro (el enlace sigue yendo a `/plan-canje/valores`), un toast propio,
+  stock y meta por resultado de búsqueda distintos de los reales, y el marco.
+  Lo fija `calculadora.test.tsx` (*la composición de Juice*).
 
 ## `/plan-canje/valores`
 
@@ -2950,6 +2979,35 @@ el rango de batería, y en qué moneda.
   los avisos son del cliente.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 39 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, mismo método; generación
+  `gen_QRQ2e2pC49pxfR7fYEt7Ju3C`, pedida aparte porque la calculadora no tiene
+  tabla). Juice propuso la misma estructura —tabla ancha y una columna de
+  336 px con rangos, moneda y ayuda—, y de ahí se tomó:
+  - **Las cuatro cards con el mismo encabezado** (filete abajo, rol *Título
+    de card*): "Moneda de la tabla" y "Cómo se usa esto" lo ganan, en los dos
+    anchos —en el teléfono también, porque son cards apiladas iguales a las
+    otras—; la segunda deja de ser un rótulo en negrita adentro del padding,
+    igual que la card homónima de `/formas-de-pago`. Las ayudas, con más aire
+    entre sí (12 px).
+  - **El alta de rango en escritorio**: Desde y Hasta a media card cada uno y
+    "Agregar rango" abajo, a todo el ancho; en 340 px, los tres en una línea
+    dejaban el botón colgando. La edición de un rango en su fila no cambia.
+  - **Más aire por fila** en la tabla (13 px, antes 11).
+  - **El vacío "Primero, los rangos de batería"** con el ícono en un cuadro de
+    acento y el título con el rol *Título de card*, como en `/clientes`,
+    `/caja` y `/formas-de-pago`.
+
+  Lo que **no** se tomó: "Borrar" en gris y rojo sólo al pasar el puntero
+  (borra con sus valores y no hay papelera: es destructivo y se dice); los
+  valores de las celdas en Archivo; una pastilla "US$" al lado del título de
+  la moneda (repite lo que el texto ya dice); viñetas en vez del ícono de
+  información; el ancho máximo de 1360 px centrado; los `type="number"` (la
+  pantalla acepta "85 %" y la coma decimal). Como copy inventado: la bajada
+  "Toma de equipos por modelo y condición de batería" de la card de la tabla
+  y la ayuda "Dejá una celda vacía si el local no toma ese equipo." al pie
+  (ya lo dice "Cómo se usa esto"); y un toast propio y el marco. Lo fija
+  `valores/formularios.test.tsx` (*la composición de Juice*).
 
 ## `/usuarios`
 
