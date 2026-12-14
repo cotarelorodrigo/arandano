@@ -10,6 +10,7 @@ import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
 } from '@/components/ui/sheet'
 import { formatearPrecio, formatearHora, formatearCantidad } from '@/lib/formato/mostrar'
+import { facturasVivasDeVentas, type FacturaDeFila } from '@/lib/ventas/buscar'
 import { componerPorMedio } from '@/lib/ventas/composicion'
 import { redondearDinero } from '@/lib/ventas/totales'
 import {
@@ -426,6 +427,8 @@ export type FilaDeVenta = {
    *  reciba ningún `Decimal` de Prisma. */
   totalLineas: LineaDeImporte[]
   anulada: boolean
+  /** La factura viva de la venta, o `null`. La fila todavía no la dibuja. */
+  factura?: FacturaDeFila | null
 }
 
 /**
@@ -911,6 +914,7 @@ export default async function Ventas({
     pagosDelPeriodo(prisma, donde, true),
   ])
 
+  const facturas = await facturasVivasDeVentas(sesion.tenant.id, ventas.map((v) => v.id))
   const composicion = componerPorMedio(pagos)
   const horarios = agregarPorTiempo(ventasDelPeriodo.map((v) => v.creadoEn), vista)
   // Las dos magnitudes del período. "Vendido" sale de `Venta` (la mercadería a
@@ -1138,6 +1142,7 @@ export default async function Ventas({
             // responder ("Las anuladas se MUESTRAN", más abajo).
             totalLineas: lineasDeImporte(vendidoDeVenta(v), cobradoDePagos(v.pagos), v.recargo),
             anulada: v.anuladaEn !== null,
+            factura: facturas.get(v.id) ?? null,
           }))}
           total={total}
           pagina={pagina}

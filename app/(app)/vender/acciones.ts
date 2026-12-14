@@ -18,11 +18,12 @@ import { formatearCotizacion } from '@/lib/formato/mostrar'
 import { ErrorDeCliente } from '@/lib/clientes/errores'
 import type { MedioPago, Moneda } from '@/generated/prisma/client'
 import { puertoArca } from '@/lib/facturacion/arca'
-import { facturarVenta, type ReceptorPedido } from '@/lib/facturacion/comprobantes'
+import { facturarVenta } from '@/lib/facturacion/comprobantes'
 import { facturacionDisponible } from '@/lib/facturacion/disponible'
 import { ErrorFiscal } from '@/lib/facturacion/errores'
 import { textoDelComprobante, type ResumenComprobante } from '@/lib/facturacion/formato'
-import { ErrorDeInputFiscal, type CondicionDelReceptor } from '@/lib/facturacion/puerto'
+import { ErrorDeInputFiscal } from '@/lib/facturacion/puerto'
+import { receptorDelFormulario } from '@/lib/facturacion/receptor'
 import { log } from '@/lib/observabilidad/log'
 
 export type EstadoCobro = {
@@ -125,34 +126,7 @@ function clienteDelCobro(datos: FormData): {
   return salida
 }
 
-const CONDICIONES_DEL_RECEPTOR: readonly CondicionDelReceptor[] = [
-  'CONSUMIDOR_FINAL',
-  'MONOTRIBUTO',
-  'RESPONSABLE_INSCRIPTO',
-  'EXENTO',
-  'NO_ALCANZADO',
-]
-
 const AVISO_NO_FACTURADA = 'La venta se cobró, pero no pudimos facturarla. Probá desde el detalle.'
-
-/**
- * El receptor que armó el formulario. 11 dígitos es un CUIT, 7 u 8 un DNI y
- * vacío ninguno de los dos (consumidor final anónimo). Los separadores que
- * tipea el cajero (guiones, puntos, espacios) se ignoran. Cualquier otra
- * cantidad devuelve el aviso: no se adivina qué quiso decir.
- */
-function receptorDelCobro(datos: FormData): ReceptorPedido | { aviso: string } {
-  const crudaCondicion = String(datos.get('receptor_condicion') ?? '') || 'CONSUMIDOR_FINAL'
-  if (!CONDICIONES_DEL_RECEPTOR.includes(crudaCondicion as CondicionDelReceptor)) {
-    return { aviso: 'No se entendió la condición del cliente frente al IVA.' }
-  }
-  const condicion = crudaCondicion as CondicionDelReceptor
-  const documento = String(datos.get('receptor_documento') ?? '').replace(/[\s.\-]/g, '')
-  if (documento === '') return { condicion }
-  if (/^\d{11}$/.test(documento)) return { condicion, cuit: documento }
-  if (/^\d{7,8}$/.test(documento)) return { condicion, dni: documento }
-  return { aviso: 'El documento tiene que ser un CUIT (11 números) o un DNI (7 u 8 números).' }
-}
 
 /**
  * Factura la venta que `cobrar` acaba de crear. NUNCA tira: la venta ya está
@@ -171,7 +145,7 @@ async function facturarAlCobrar(
     if (!arca || !(await facturacionDisponible(sesion)).disponible) {
       return { factura: null, avisoFactura: 'La facturación no está disponible para este local.' }
     }
-    const receptor = receptorDelCobro(datos)
+    const receptor = receptorDelFormulario(datos)
     if ('aviso' in receptor) return { factura: null, avisoFactura: receptor.aviso }
 
     const factura = await facturarVenta({

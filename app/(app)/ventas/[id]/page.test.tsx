@@ -247,7 +247,7 @@ describe('filasDeResumen', () => {
       creadoEn: new Date('2026-08-21T20:28:00Z'),
       usuario: { nombre: 'Florencia Díaz' },
       cliente: null,
-    })
+    }, null)
     expect(filas.vendio).toBe('Florencia Díaz')
     expect(filas.cliente).toBe(CONSUMIDOR_FINAL)
     expect(filas.comprobante).toBe('Sin factura ARCA')
@@ -259,8 +259,30 @@ describe('filasDeResumen', () => {
       creadoEn: new Date(),
       usuario: { nombre: 'Alguien' },
       cliente: { nombre: 'Martín Sosa' },
-    })
+    }, null)
     expect(filas.cliente).toBe('Martín Sosa')
+  })
+
+  it('con una factura autorizada, el comprobante dice cuál es', () => {
+    const filas = filasDeResumen(
+      { creadoEn: new Date(), usuario: { nombre: 'Alguien' }, cliente: null },
+      {
+        id: 'c1', estado: 'AUTORIZADO', clase: 'C', puntoDeVenta: 1, numero: 12,
+        cae: '75123456789012', caeVencimiento: '2026-12-24', qrUrl: null, detalleError: null,
+      },
+    )
+    expect(filas.comprobante).toBe('Factura C 00001-00000012 · CAE 7512… · vence 24/12/2026')
+  })
+
+  it('con una factura pendiente, el comprobante dice que hay que reintentarla', () => {
+    const filas = filasDeResumen(
+      { creadoEn: new Date(), usuario: { nombre: 'Alguien' }, cliente: null },
+      {
+        id: 'c1', estado: 'PENDIENTE', clase: 'C', puntoDeVenta: 1, numero: null,
+        cae: null, caeVencimiento: null, qrUrl: null, detalleError: null,
+      },
+    )
+    expect(filas.comprobante).toMatch(/^Factura pendiente/)
   })
 })
 

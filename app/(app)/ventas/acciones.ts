@@ -13,6 +13,14 @@ import { ErrorDeVenta } from '@/lib/ventas/errores'
 import { esUuid } from '@/lib/uuid'
 import { cambiarClienteDeVenta } from '@/lib/ventas/cliente'
 import { ErrorDeCliente } from '@/lib/clientes/errores'
+import { puertoArca } from '@/lib/facturacion/arca'
+import { facturarVenta, reintentarComprobante } from '@/lib/facturacion/comprobantes'
+import { facturacionDisponible } from '@/lib/facturacion/disponible'
+import { ErrorFiscal } from '@/lib/facturacion/errores'
+import { ErrorDeInputFiscal } from '@/lib/facturacion/puerto'
+import { receptorDelFormulario } from '@/lib/facturacion/receptor'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
+import { log } from '@/lib/observabilidad/log'
 
 export type EstadoAnulacion = { error: string | null; aviso: string | null }
 
@@ -287,4 +295,97 @@ export async function corregirPagos(entrada: {
   revalidatePath('/ventas')
   revalidatePath(`/ventas/${ventaId}`)
   return { error: null, aviso: 'Listo: se corrigió cómo se pagó esta venta.' }
+}
+
+const AVISO_NO_FACTURADA = 'No pudimos facturar la venta. Probá de nuevo en unos minutos.'
+const AVISO_NO_REINTENTADA = 'No pudimos reintentar la factura. Probá de nuevo en unos minutos.'
+
+/**
+ * Por qué NO se puede emitir un comprobante nuevo, en palabras de quien está
+ * en el mostrador. Mismo texto que la pantalla de Facturación cuando el plan
+ * no incluye `arca`: el dueño lo vio ahí y acá le dice lo mismo.
+ */
+async function motivoDeNoDisponible(sesion: Awaited<ReturnType<typeof exigirSesion>>): Promise<string> {
+  const funciones = await funcionesDelRequest(sesion.tenant)
+  if (!funciones.tiene('arca')) {
+    const plan = funciones.disponibleEn('arca')
+    return plan
+      ? `Facturar con ARCA está disponible en el plan ${plan}.`
+      : 'Facturar con ARCA no está incluido en tu plan.'
+  }
+  return 'La facturación no está disponible para este local.'
+}
+
+/**
+ * Facturar una venta ya cobrada desde su detalle: el camino de cuando no se
+ * facturó al cobrar, o ARCA la rechazó y se corrigió el dato.
+ *
+ * Factura quien puede cobrar (`exigirSesion`, sin permiso aparte: decisión 16
+ * del spec). Y vuelve a preguntar `facturacionDisponible` acá: que la pantalla
+ * ofrezca el botón no prueba nada, una action se invoca sin pasar por ella.
+ * El receptor se lee igual que en el cobro (`receptorDelFormulario`); el
+ * emisor sale de la configuración del local de la sesión, nunca del formulario.
+ */
+export async function facturarDesdeElDetalle(
+  ventaId: string,
+  datos: FormData,
+): Promise<{ error: string | null }> {
+  const sesion = await exigirSesion()
+  try {
+    if (!esUuid(ventaId)) return { error: NO_EXISTE }
+    const arca = puertoArca()
+    if (!arca || !(await facturacionDisponible(sesion)).disponible) {
+      return { error: await motivoDeNoDisponible(sesion) }
+    }
+    const receptor = receptorDelFormulario(datos)
+    if ('aviso' in receptor) return { error: receptor.aviso }
+    await facturarVenta({
+      tenantId: sesion.tenant.id,
+      ventaId,
+      usuarioId: sesion.usuario.id,
+      receptor,
+      arca,
+    })
+    revalidatePath(`/ventas/${ventaId}`)
+    return { error: null }
+  } catch (e) {
+    if (e instanceof ErrorFiscal || e instanceof ErrorDeInputFiscal || e instanceof ErrorDeVenta) {
+      return { error: e.message }
+    }
+    log.error('falló la facturación desde el detalle', { tenant_id: sesion.tenant.id, venta_id: ventaId }, e)
+    return { error: AVISO_NO_FACTURADA }
+  }
+}
+
+/**
+ * Reintentar una factura PENDIENTE o INDETERMINADA: primero se le pregunta a
+ * ARCA qué pasó y sólo si no la tiene se emite, con la misma clave.
+ *
+ * Pide sólo que la facturación esté encendida (`puertoArca() !== null`), no
+ * las tres condiciones de emitir una nueva: terminar una operación ya empezada
+ * no es "emitir una factura" del spec de funciones por plan, y dejarla
+ * colgada porque el local bajó de plan es peor. El tenant sale de la sesión:
+ * un comprobante de otro local no se encuentra (RLS) y vuelve como error, sin
+ * que el puerto se toque.
+ */
+export async function reintentarFactura(comprobanteId: string): Promise<{ error: string | null }> {
+  const sesion = await exigirSesion()
+  try {
+    if (!esUuid(comprobanteId)) return { error: 'No encontramos esa factura.' }
+    const arca = puertoArca()
+    if (!arca) return { error: 'La facturación no está disponible para este local.' }
+    const r = await reintentarComprobante({ tenantId: sesion.tenant.id, comprobanteId, arca })
+    const venta = await prismaParaTenant(sesion.tenant.id).comprobanteFiscal.findFirst({
+      where: { id: r.id },
+      select: { ventaId: true },
+    })
+    if (venta) revalidatePath(`/ventas/${venta.ventaId}`)
+    return { error: null }
+  } catch (e) {
+    if (e instanceof ErrorFiscal || e instanceof ErrorDeInputFiscal || e instanceof ErrorDeVenta) {
+      return { error: e.message }
+    }
+    log.error('falló el reintento de la factura', { tenant_id: sesion.tenant.id, comprobante_id: comprobanteId }, e)
+    return { error: AVISO_NO_REINTENTADA }
+  }
 }

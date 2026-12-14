@@ -22,6 +22,8 @@ import { AnularVenta, ClienteDeLaVenta, DetalleDeLaVenta } from '../formularios'
 import { CorregirPagos, type PagoParaCorregir } from '../corregir-pagos'
 import { planesDelTenant, type PlanVisible } from '@/lib/planes/consultar'
 import { esUuid } from '@/lib/uuid'
+import { facturaDeLaVenta } from '@/lib/facturacion/comprobantes'
+import { textoDelComprobante, type ResumenComprobante } from '@/lib/facturacion/formato'
 import estilos from '../tipografia.module.css'
 
 type Decimal = Prisma.Decimal
@@ -304,18 +306,14 @@ export function filasDeResumen(v: {
   creadoEn: Date
   usuario: { nombre: string }
   cliente: { nombre: string } | null
-}): { fecha: string; vendio: string; cliente: string; comprobante: string } {
+}, factura: ResumenComprobante | null): { fecha: string; vendio: string; cliente: string; comprobante: string } {
   return {
     fecha: `${formatearFechaCorta(v.creadoEn)} · ${formatearHora(v.creadoEn)}`,
     vendio: v.usuario.nombre,
     cliente: v.cliente?.nombre ?? CONSUMIDOR_FINAL,
-    // Fijo y no leído de ningún campo: no existe `model Factura` en el schema
-    // (CLAUDE.md, "Decisiones abiertas del modelo de datos" y "Queda para el
-    // ciclo de ventas: ... Factura"), y hoy NINGUNA venta tiene comprobante
-    // fiscal, así que este texto es exactamente cierto para todas. El día que
-    // ARCA se integre, este campo pasa a leer de un `facturaId` o similar —
-    // no antes, porque hoy no hay ninguna forma de saber qué forma va a tener.
-    comprobante: 'Sin factura ARCA',
+    // Sin factura, el texto de siempre; con una, lo que dice de ella (la
+    // viva si hay, si no la última: `facturaDeLaVenta`).
+    comprobante: factura ? textoDelComprobante(factura) : 'Sin factura ARCA',
   }
 }
 export type ResumenTexto = ReturnType<typeof filasDeResumen>
@@ -1229,7 +1227,11 @@ export async function datosDelDetalle(tenantId: string, ventaId: string): Promis
     (p) => p.desactivadoEn === null || planesDeLaVenta.has(p.id),
   )
 
-  const resumen = filasDeResumen(venta)
+  // La factura de la venta (la viva si hay, si no la última). Se carga acá y no
+  // dentro del `select` de la venta: la regla de cuál es "la" factura es de
+  // `facturaDeLaVenta` y no se reimplementa.
+  const factura = await facturaDeLaVenta(tenantId, ventaId)
+  const resumen = filasDeResumen(venta, factura)
   const anulada = venta.anuladaEn !== null
   // `null` cuando no hace falta desglosar —la regla exacta la fija
   // `hayQueDesglosar` (lib/ventas/cobrado.ts), no "sin recargo": una venta en

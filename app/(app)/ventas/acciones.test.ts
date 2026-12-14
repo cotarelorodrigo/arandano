@@ -10,7 +10,29 @@ import type { Permiso } from '@/lib/permisos/catalogo'
 
 const FUENTE = readFileSync(new URL('./acciones.ts', import.meta.url), 'utf8')
 
-const estado = vi.hoisted(() => ({ tenantId: '', subdominio: '', cookie: '' }))
+const estado = vi.hoisted(() => ({
+  tenantId: '',
+  subdominio: '',
+  cookie: '',
+  // Facturar desde el detalle: el puerto de ARCA (un doble propio, nunca la
+  // librería), lo que `facturacionDisponible` contesta y el plan del local.
+  arca: null as unknown,
+  disponible: { disponible: true, condicionEmisor: 'MONOTRIBUTO' } as
+    | { disponible: false }
+    | { disponible: true; condicionEmisor: string },
+  planConArca: true,
+}))
+
+vi.mock('@/lib/facturacion/arca', () => ({ puertoArca: () => estado.arca }))
+vi.mock('@/lib/facturacion/disponible', () => ({
+  facturacionDisponible: async () => estado.disponible,
+}))
+vi.mock('@/lib/planes/del-request', () => ({
+  funcionesDelRequest: async () => ({
+    tiene: () => estado.planConArca,
+    disponibleEn: () => 'Profesional',
+  }),
+}))
 
 vi.mock('@/lib/tenant/desde-request', () => ({
   tenantDelRequest: async () => ({
@@ -55,6 +77,8 @@ const reemplazarPagosMock = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/ventas/editar', () => ({ reemplazarPagos: reemplazarPagosMock }))
 
 let anular: typeof import('./acciones').anular
+let facturarDesdeElDetalle: typeof import('./acciones').facturarDesdeElDetalle
+let reintentarFactura: typeof import('./acciones').reintentarFactura
 let guardarDetalle: typeof import('./acciones').guardarDetalle
 let corregirPagos: typeof import('./acciones').corregirPagos
 let asignarCliente: typeof import('./acciones').asignarCliente
@@ -90,7 +114,8 @@ beforeAll(async () => {
   process.env.DATABASE_URL = urlApp()
   process.env.DOMINIO_BASE = 'arandano.test'
 
-  ;({ anular, guardarDetalle, corregirPagos, asignarCliente } = await import('./acciones'))
+  ;({ anular, guardarDetalle, corregirPagos, asignarCliente, facturarDesdeElDetalle, reintentarFactura } =
+    await import('./acciones'))
   ;({ authParaTenant } = await import('@/lib/auth/para-tenant'))
   ;({ origenDelRequest } = await import('@/lib/auth/origen'))
   sesionMock = vi.mocked((await import('@/lib/auth/sesion')).exigirSesion)
@@ -477,6 +502,160 @@ describe('asignarCliente', () => {
     estado.cookie = ''
     const ventaId = await unaVentaCobrada()
     await expect(asignarCliente({ ventaId, cliente: null })).rejects.toThrow('REDIRECT')
+  })
+})
+
+describe('facturar y reintentar desde el detalle', () => {
+  type Emitir = import('@/lib/facturacion/puerto').PuertoArca['emitir']
+  type Conciliar = import('@/lib/facturacion/puerto').PuertoArca['conciliar']
+  let emitir: ReturnType<typeof vi.fn<Emitir>>
+  let conciliar: ReturnType<typeof vi.fn<Conciliar>>
+
+  function arcaDoble() {
+    emitir = vi.fn<Emitir>(async () => ({
+      tipo: 'AUTORIZADO' as const,
+      numero: 12,
+      cae: '75123456789012',
+      caeVencimiento: '2026-12-24',
+      qr: 'https://www.afip.gob.ar/fe/qr/?p=xyz',
+    }))
+    conciliar = vi.fn<Conciliar>(async () => {
+      throw new Error('este test no concilia')
+    })
+    estado.arca = {
+      ultimoAutorizado: vi.fn(async () => 0),
+      previsualizar: vi.fn(({ entrada }: { entrada: { fecha: string; totalCentavos: number } }) => ({
+        clase: 'C',
+        tipoComprobante: 11,
+        fecha: entrada.fecha,
+        totalCentavos: entrada.totalCentavos,
+      })),
+      emitir,
+      conciliar,
+    }
+  }
+
+  beforeAll(async () => {
+    await owner.query(
+      `INSERT INTO configuraciones_fiscales
+         (id, tenant_id, cuit, condicion, punto_de_venta, estado, verificada_en, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, '20123456786', 'MONOTRIBUTO', 3, 'VERIFICADA', now(), now(), now())`,
+      [estado.tenantId],
+    )
+  })
+
+  afterAll(async () => {
+    await owner.query(`DELETE FROM comprobantes_fiscales WHERE tenant_id = $1`, [estado.tenantId])
+    await owner.query(`DELETE FROM configuraciones_fiscales WHERE tenant_id = $1`, [estado.tenantId])
+  })
+
+  beforeEach(() => {
+    estado.cookie = cookieEmpleado
+    estado.disponible = { disponible: true, condicionEmisor: 'MONOTRIBUTO' }
+    estado.planConArca = true
+    arcaDoble()
+    vi.mocked(redirect).mockClear()
+  })
+
+  const comprobantesDe = async (ventaId: string) =>
+    (await owner.query(`SELECT id, estado FROM comprobantes_fiscales WHERE venta_id = $1`, [ventaId])).rows
+
+  it('sin sesión redirige como el resto', async () => {
+    estado.cookie = ''
+    const ventaId = await unaVentaCobrada()
+    await expect(facturarDesdeElDetalle(ventaId, new FormData())).rejects.toThrow('REDIRECT')
+    await expect(reintentarFactura(crypto.randomUUID())).rejects.toThrow('REDIRECT')
+    expect(emitir).not.toHaveBeenCalled()
+  })
+
+  it('factura la venta con el receptor del formulario', async () => {
+    const ventaId = await unaVentaCobrada()
+    const d = new FormData()
+    d.set('receptor_condicion', 'RESPONSABLE_INSCRIPTO')
+    d.set('receptor_documento', '30-71234567-1')
+    const r = await facturarDesdeElDetalle(ventaId, d)
+    expect(r).toEqual({ error: null })
+    expect(emitir.mock.calls[0][0].entrada.receptor).toMatchObject({ cuit: '30712345671' })
+    expect(await comprobantesDe(ventaId)).toMatchObject([{ estado: 'AUTORIZADO' }])
+  })
+
+  it('con el plan sin arca devuelve el texto del plan y no emite', async () => {
+    estado.disponible = { disponible: false }
+    estado.planConArca = false
+    const ventaId = await unaVentaCobrada()
+    const r = await facturarDesdeElDetalle(ventaId, new FormData())
+    expect(r.error).toBe('Facturar con ARCA está disponible en el plan Profesional.')
+    expect(emitir).not.toHaveBeenCalled()
+    expect(await comprobantesDe(ventaId)).toEqual([])
+  })
+
+  it('con el plan en regla pero la configuración sin verificar, dice que no está disponible', async () => {
+    estado.disponible = { disponible: false }
+    const r = await facturarDesdeElDetalle(await unaVentaCobrada(), new FormData())
+    expect(r.error).toBe('La facturación no está disponible para este local.')
+    expect(emitir).not.toHaveBeenCalled()
+  })
+
+  it('un documento que no es CUIT ni DNI vuelve como error, sin emitir', async () => {
+    const d = new FormData()
+    d.set('receptor_documento', '123')
+    const r = await facturarDesdeElDetalle(await unaVentaCobrada(), d)
+    expect(r.error).toMatch(/CUIT/)
+    expect(emitir).not.toHaveBeenCalled()
+  })
+
+  it('una venta de otro local es "no existe" y no se factura', async () => {
+    const r = await facturarDesdeElDetalle(ventaAjena, new FormData())
+    expect(r.error).toEqual(expect.any(String))
+    expect(r.error).not.toBe('')
+    expect(emitir).not.toHaveBeenCalled()
+    expect(await comprobantesDe(ventaAjena)).toEqual([])
+  })
+
+  it('un id mal formado vuelve como error, no como 500', async () => {
+    const r = await facturarDesdeElDetalle('no-es-uuid', new FormData())
+    expect(r.error).toEqual(expect.any(String))
+    expect(emitir).not.toHaveBeenCalled()
+  })
+
+  it('reintentar sólo pide el puerto: sin la facturación disponible igual reintenta', async () => {
+    emitir.mockRejectedValueOnce(new Error('ARCA no contesta'))
+    const ventaId = await unaVentaCobrada()
+    await facturarDesdeElDetalle(ventaId, new FormData())
+    const [fila] = await comprobantesDe(ventaId)
+    expect(fila.estado).toBe('PENDIENTE')
+
+    estado.disponible = { disponible: false }
+    estado.planConArca = false
+    conciliar.mockResolvedValueOnce({ tipo: 'INDETERMINADO', consulta: 'VACIO' } as never)
+    const r = await reintentarFactura(fila.id)
+    expect(r).toEqual({ error: null })
+    expect((await comprobantesDe(ventaId))[0].estado).toBe('AUTORIZADO')
+  })
+
+  it('reintentar sin el puerto (facturación apagada) vuelve como error', async () => {
+    estado.arca = null
+    const r = await reintentarFactura(crypto.randomUUID())
+    expect(r.error).toEqual(expect.any(String))
+  })
+
+  it('reintentar el comprobante de otro local vuelve como error y no toca el puerto', async () => {
+    // Una factura PENDIENTE de la venta ajena, por SQL: RLS tiene que
+    // esconderla de la sesión de este local.
+    const otro = await owner.query(`SELECT tenant_id, usuario_id FROM ventas WHERE id = $1`, [ventaAjena])
+    const c = await owner.query(
+      `INSERT INTO comprobantes_fiscales
+         (id, tenant_id, venta_id, tipo, estado, cuit_emisor, punto_de_venta, clase, tipo_comprobante,
+          fecha, importe, receptor_condicion, entrada, pedido_por_id, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, 'FACTURA', 'PENDIENTE', '20123456786', 3, 'C', 11,
+               '2026-12-14', 1000, 'CONSUMIDOR_FINAL', '{}'::jsonb, $3, now(), now())
+       RETURNING id`,
+      [otro.rows[0].tenant_id, ventaAjena, otro.rows[0].usuario_id],
+    )
+    const r = await reintentarFactura(c.rows[0].id)
+    expect(r.error).toBe('No encontramos esa factura.')
+    expect(conciliar).not.toHaveBeenCalled()
+    expect(emitir).not.toHaveBeenCalled()
   })
 })
 

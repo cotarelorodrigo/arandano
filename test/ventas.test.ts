@@ -30,6 +30,7 @@ let ingresarStock: typeof import('@/lib/inventario/stock').ingresarStock
 // la venta de un producto que entró sin costo.
 let cargarCosto: typeof import('@/lib/inventario/stock').cargarCosto
 let buscarArticulosVendibles: typeof import('@/lib/ventas/buscar').buscarArticulosVendibles
+let facturasVivasDeVentas: typeof import('@/lib/ventas/buscar').facturasVivasDeVentas
 let prismaParaTenant: typeof import('@/lib/tenant/prisma').prismaParaTenant
 // Sólo para el test de `buscarArticulosVendibles` que necesita un artículo en
 // dólares: el resto del archivo sigue dando de alta artículos con SQL crudo
@@ -160,7 +161,7 @@ beforeAll(async () => {
   ;({ crearVenta } = await import('@/lib/ventas/crear'))
   ;({ anularVenta } = await import('@/lib/ventas/anular'))
   ;({ ajustarStock, darDeBajaUnidad, ingresarStock, cargarCosto } = await import('@/lib/inventario/stock'))
-  ;({ buscarArticulosVendibles } = await import('@/lib/ventas/buscar'))
+  ;({ buscarArticulosVendibles, facturasVivasDeVentas } = await import('@/lib/ventas/buscar'))
   ;({ prismaParaTenant } = await import('@/lib/tenant/prisma'))
   ;({ crearArticulo } = await import('@/lib/inventario/articulos'))
   ;({ unidadesLibres, crearUnidadesEnTx, prenderSerie } = await import('@/lib/inventario/unidades'))
@@ -2782,6 +2783,65 @@ describe('buscarArticulosVendibles', () => {
     })
     const [r] = await buscarArticulosVendibles(tenantId, 'iPhone')
     expect(r.moneda).toBe('USD')
+  })
+})
+
+describe('facturasVivasDeVentas (la factura de cada fila del listado)', () => {
+  async function ventaCobrada(): Promise<string> {
+    const { id } = await crearVenta({
+      tenantId,
+      usuarioId,
+      items: [{ articuloId: remera, cantidad: d('1') }],
+      pagos: [{ medio: 'EFECTIVO', moneda: 'ARS', base: d('1000'), cotizacion: d('1') }],
+    })
+    return id
+  }
+
+  async function comprobante(ventaId: string, estado: string, numero: number | null): Promise<void> {
+    const autorizado = estado === 'AUTORIZADO'
+    await owner.query(
+      `INSERT INTO comprobantes_fiscales
+         (id, tenant_id, venta_id, tipo, estado, cuit_emisor, punto_de_venta, clase, tipo_comprobante,
+          fecha, importe, receptor_condicion, entrada, pedido_por_id, numero, cae, cae_vencimiento,
+          creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, 'FACTURA', $3, '20123456786', 1, 'C', 11,
+               '2026-12-14', 1000, 'CONSUMIDOR_FINAL', '{}'::jsonb, $4, $5, $6, $7, now(), now())`,
+      [
+        tenantId, ventaId, estado, usuarioId, numero,
+        autorizado ? '75123456789012' : null,
+        autorizado ? '2026-12-24' : null,
+      ],
+    )
+  }
+
+  it('trae clase, punto de venta, número y estado de la factura viva, y null si no hay', async () => {
+    const autorizada = await ventaCobrada()
+    const rechazada = await ventaCobrada()
+    const sinFactura = await ventaCobrada()
+    await comprobante(autorizada, 'AUTORIZADO', 12)
+    await comprobante(rechazada, 'RECHAZADO', null)
+
+    const mapa = await facturasVivasDeVentas(tenantId, [autorizada, rechazada, sinFactura])
+    expect(mapa.get(autorizada)).toEqual({ clase: 'C', puntoDeVenta: 1, numero: 12, estado: 'AUTORIZADO' })
+    // Una factura rechazada libera la venta: en el listado es como si nunca
+    // se hubiera facturado.
+    expect(mapa.get(rechazada) ?? null).toBeNull()
+    expect(mapa.get(sinFactura) ?? null).toBeNull()
+  })
+
+  it('una venta con una rechazada y una autorizada muestra la autorizada', async () => {
+    const v = await ventaCobrada()
+    await comprobante(v, 'RECHAZADO', null)
+    await comprobante(v, 'AUTORIZADO', 13)
+    const mapa = await facturasVivasDeVentas(tenantId, [v])
+    expect(mapa.get(v)).toMatchObject({ estado: 'AUTORIZADO', numero: 13 })
+  })
+
+  it('no cruza tenants y sin ids no consulta', async () => {
+    const v = await ventaCobrada()
+    await comprobante(v, 'AUTORIZADO', 14)
+    expect((await facturasVivasDeVentas(otroTenantId, [v])).size).toBe(0)
+    expect((await facturasVivasDeVentas(tenantId, [])).size).toBe(0)
   })
 })
 
