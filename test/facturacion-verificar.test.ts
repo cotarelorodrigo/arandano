@@ -26,15 +26,15 @@ function arcaQue(responde: number | FallaDeArca): PuertoArca & { pedidos: Pedido
   const pedidos: Pedido[] = []
   return {
     pedidos,
-  previsualizar: () => {
-    throw new Error('este test no previsualiza')
-  },
-  emitir: async () => {
-    throw new Error('este test no emite')
-  },
-  conciliar: async () => {
-    throw new Error('este test no concilia')
-  },
+    previsualizar: () => {
+      throw new Error('este test no previsualiza')
+    },
+    emitir: async () => {
+      throw new Error('este test no emite')
+    },
+    conciliar: async () => {
+      throw new Error('este test no concilia')
+    },
     async ultimoAutorizado(e) {
       pedidos.push(e)
       if (typeof responde === 'number') return responde

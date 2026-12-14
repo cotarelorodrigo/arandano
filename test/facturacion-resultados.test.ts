@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { ArcaInputError, createArcaClient, createMemoryStore } from 'facturas'
 import type { IssueOutcome } from 'facturas'
 import { urlApp } from './postgres-efimero'
-import type { EntradaFiscal } from '@/lib/facturacion/puerto'
+import { ErrorDeInputFiscal, type EntradaFiscal } from '@/lib/facturacion/puerto'
 
 /**
  * Cómo se traduce lo que sale y lo que vuelve de `facturas`. Vive en test/ por
@@ -57,6 +57,22 @@ describe('entradaDeFacturas', () => {
       { gross: 11_000_000, vat: 21 },
       { gross: 1_100_000, vat: 10.5 },
     ])
+  })
+
+  it('un ítem de responsable inscripto sin alícuota no se manda como IVA 0', () => {
+    const f = () =>
+      entradaDeFacturas({
+        ...base,
+        condicionEmisor: 'RESPONSABLE_INSCRIPTO',
+        items: [{ centavos: 100, alicuota: null }],
+      })
+    expect(f).toThrow(ErrorDeInputFiscal)
+    expect(f).toThrow(/falta la alícuota/)
+    try {
+      f()
+    } catch (e) {
+      expect((e as ErrorDeInputFiscal).codigo).toBe('OTRO')
+    }
   })
 
   it('servicios llevan período y vencimiento con la fecha del comprobante', () => {
@@ -196,21 +212,32 @@ describe('la vista previa de verdad, sin red', () => {
   // `preview()` no hace I/O. createArcaClient sólo valida la forma de los PEM
   // (el encabezado), no que sean un certificado real: con encabezados de
   // relleno alcanza, y no hay secretos de por medio.
-  it('una Factura C de ARS 1 a consumidor final es la clase C, tipo 11', () => {
-    const arca = createArcaClient({
+  const previa = (e: EntradaFiscal) =>
+    createArcaClient({
       taxId: '20111111112',
       environment: 'test',
       certificatePem: '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----',
       privateKeyPem: '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----',
       store: createMemoryStore(),
-    })
-    const p = arca.preview(
-      entradaDeFacturas({ ...base, items: [{ centavos: 100, alicuota: null }], totalCentavos: 100 }),
-      { representedTaxId: '20222222223' },
-    )
+    }).preview(entradaDeFacturas(e), { representedTaxId: '20222222223' })
+
+  it('una Factura C de ARS 1 a consumidor final es la clase C, tipo 11', () => {
+    const p = previa({ ...base, items: [{ centavos: 100, alicuota: null }], totalCentavos: 100 })
     expect(p.voucherClass).toBe('C')
     expect(p.voucherType).toBe(11)
     expect(p.date).toBe('2026-12-14')
     expect(p.amounts.sentTotal).toBe(100)
+  })
+
+  it('un responsable inscripto a consumidor final es Factura B, tipo 6', () => {
+    const p = previa({
+      ...base,
+      condicionEmisor: 'RESPONSABLE_INSCRIPTO',
+      items: [{ centavos: 12_100, alicuota: '21' }],
+      totalCentavos: 12_100,
+    })
+    expect(p.voucherClass).toBe('B')
+    expect(p.voucherType).toBe(6)
+    expect(p.amounts.sentTotal).toBe(12_100)
   })
 })

@@ -133,7 +133,14 @@ export function entradaDeFacturas(e: EntradaFiscal): IssueInput {
   const emisor = e.condicionEmisor.toLowerCase()
   const items =
     e.condicionEmisor === 'RESPONSABLE_INSCRIPTO'
-      ? e.items.map((i) => ({ gross: i.centavos, vat: Number(i.alicuota) }))
+      ? e.items.map((i) => {
+          // Number(null) es 0: sin este chequeo un ítem sin alícuota saldría
+          // facturado con IVA 0% sin que nadie lo note.
+          if (i.alicuota === null) {
+            throw new ErrorDeInputFiscal('OTRO', 'falta la alícuota de un ítem de responsable inscripto')
+          }
+          return { gross: i.centavos, vat: Number(i.alicuota) }
+        })
       : e.items.map((i) => ({ amount: i.centavos }))
   const entrada = {
     issuer: emisor,
@@ -156,7 +163,10 @@ export function entradaDeFacturas(e: EntradaFiscal): IssueInput {
   return entrada as unknown as IssueInput
 }
 
-const CONSULTA: Record<string, ConsultaAbierta> = {
+// Indexada por los `lookup.kind` de la librería: si una versión nueva suma uno,
+// `tsc` falla acá en vez de caer en silencio en FALLO.
+type KindDeConsulta = Extract<IssueOutcome, { kind: 'indeterminate' }>['lookup']['kind']
+const CONSULTA: Record<KindDeConsulta, ConsultaAbierta> = {
   not_found: 'VACIO',
   failed: 'FALLO',
   aborted: 'FALLO',
@@ -192,7 +202,7 @@ export function resultadoDe(o: IssueOutcome): ResultadoDeEmision {
       return {
         tipo: 'INDETERMINADO',
         numero: o.attempted?.number ?? null,
-        consulta: CONSULTA[o.lookup.kind] ?? 'FALLO',
+        consulta: CONSULTA[o.lookup.kind],
       }
     case 'conflict':
       return { tipo: 'CONFLICTO', numero: o.attempted.number }
@@ -297,6 +307,8 @@ export function puertoArca(): PuertoArca | null {
         // `recover` también puede devolver una exportación (WSFEX). Arándano
         // no emite facturas E: si apareciera una, no hay cómo leerla acá.
         if ('service' in o) throw new Error('la reserva es de una exportación')
+        // El cast es necesario: la firma de `recover` tipa la evidencia con todos
+        // los servicios (incluido wsfex) aunque arriba ya se descartó la exportación.
         return resultadoDe(o as IssueOutcome)
       } catch (e) {
         throw traducida(e)
