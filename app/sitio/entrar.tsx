@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { validarSubdominio } from '@/lib/tenant/subdominio'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { c } from './clases'
+import { Dialogo } from './interacciones'
 
 /**
  * Cómo se direcciona un tenant en ESTE entorno.
@@ -50,17 +50,21 @@ export function destinoDeSubdominio(crudo: string, base: BaseDeTenant): string |
 }
 
 /**
- * La pregunta más frecuente que este dominio va a recibir es de alguien que YA
- * es cliente y no se acuerda de que su sistema no vive acá. Esto la contesta sin
- * consultar la base: si el subdominio no existe, contesta el 404 que ya existe.
+ * El formulario de "Ya tengo cuenta": la dirección del local y a ella.
+ *
+ * Desde el rediseño de Juice vive en un diálogo con las clases del de prueba
+ * (`modal-title`, `modal-input`, `pill pill-coral`) en vez de abrirse en la
+ * barra: Juice dibujó "Ya tengo cuenta" como un link del encabezado, sin
+ * lugar para un campo al lado. El campo se enfoca solo al abrirse (Minor 17
+ * de la review final del cierre).
  */
 export function Entrar({ base }: { base: BaseDeTenant }) {
   const [valor, setValor] = useState('')
   const [error, setError] = useState(false)
+  const id = useId()
 
   return (
     <form
-      className="flex items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault()
         const destino = destinoDeSubdominio(valor, base)
@@ -71,11 +75,18 @@ export function Entrar({ base }: { base: BaseDeTenant }) {
         window.location.href = destino
       }}
     >
-      <label className="sr-only" htmlFor="negocio">
+      {error ? (
+        <p role="alert" className={c('modal-desc')}>
+          Esa no es una dirección válida: es lo que va antes de .{base.dominio}
+        </p>
+      ) : null}
+      <label htmlFor={id} style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
         Nombre de tu negocio
       </label>
-      <Input
-        id="negocio"
+      <input
+        id={id}
+        type="text"
+        className={c('modal-input')}
         value={valor}
         onChange={(e) => {
           setValor(e.target.value)
@@ -83,46 +94,27 @@ export function Entrar({ base }: { base: BaseDeTenant }) {
         }}
         placeholder="tunegocio"
         aria-invalid={error}
-        className="w-40"
-        // El click que revela este campo (EntradaDeSubdominio, más abajo) es la
-        // única interacción del visitante hasta acá: enfocarlo de entrada evita
-        // un segundo click que no aporta nada — mismo criterio que "Cambiar
-        // clave" en /usuarios, que ya usa autoFocus (Minor 17 de la review
-        // final: éste no lo tenía).
+        autoComplete="off"
         autoFocus
       />
-      <Button type="submit" variant="secondary">
+      <button type="submit" className={c('pill pill-coral modal-submit')}>
         Entrar
-      </Button>
+      </button>
     </form>
   )
 }
 
-/**
- * El trigger del Nav: design/arandano.pen (nodo `BEen9`, frame `Sitio /
- * Landing`) dibuja "Entrar a mi local" como texto plano, en reposo — la
- * maqueta no puede dibujar un click, así que ese silencio no es instrucción
- * de mostrar el campo siempre. Un click revela el `<Entrar>` de arriba tal
- * cual, sin tocar su lógica: mismo patrón que ya usan "Cambiar clave" en
- * /usuarios y los mini-forms de `app/(app)/vender/caja.tsx` para interacción
- * que la maqueta no dibuja.
- *
- * Separado de `Entrar` (y no un `if` adentro de ese mismo componente) para
- * que el texto en reposo pueda vivir en Nav sin arrastrar el estado del
- * formulario completo hasta que alguien lo pida.
- */
-export function EntradaDeSubdominio({ base }: { base: BaseDeTenant }) {
-  const [abierto, setAbierto] = useState(false)
-
-  if (abierto) return <Entrar base={base} />
-
+export function DialogoDeCuenta({ base }: { base: BaseDeTenant }) {
+  const idTitulo = useId()
   return (
-    <button
-      type="button"
-      onClick={() => setAbierto(true)}
-      className="text-[13px] font-semibold text-foreground-soft"
-    >
-      Entrar a mi local
-    </button>
+    <Dialogo cual="cuenta" idTitulo={idTitulo}>
+      <h3 className={c('modal-title')} id={idTitulo}>
+        Entrá a tu local
+      </h3>
+      <p className={c('modal-desc')}>
+        Escribí la dirección de tu local: lo que va antes de .{base.dominio}
+      </p>
+      <Entrar base={base} />
+    </Dialogo>
   )
 }

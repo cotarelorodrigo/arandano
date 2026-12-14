@@ -37,6 +37,10 @@ export default defineConfig({
     env: { BETTER_AUTH_SECRET: 'secreto-solo-para-tests-sin-valor-real' },
   },
   resolve: {
-    alias: { '@': path.resolve(import.meta.dirname, '.') },
+    alias: {
+      '@': path.resolve(import.meta.dirname, '.'),
+      // Ver test/stubs/next-font-local.ts: la función sólo existe en el build.
+      'next/font/local': path.resolve(import.meta.dirname, 'test/stubs/next-font-local.ts'),
+    },
   },
 })
