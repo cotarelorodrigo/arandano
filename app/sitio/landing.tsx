@@ -10,7 +10,6 @@ import {
 } from './datos'
 import { DialogoDeCuenta, type BaseDeTenant } from './entrar'
 import { DialogoDePrueba } from './formulario'
-import { dmSans } from './fuente'
 import { AbrirCuenta, AbrirPrueba, Efectos, PanelDeVentas, ProveedorDeDialogos } from './interacciones'
 import { CAJA_DEL_DIA, PRODUCTOS_EN_STOCK, STOCK_DE_REPUESTOS } from './muestra'
 
@@ -49,7 +48,7 @@ export function Landing({
 }) {
   return (
     <ProveedorDeDialogos>
-      <div className={`${c('sitio')} ${dmSans.variable}`} data-sitio>
+      <div className={c('sitio')} data-sitio>
         <Hero />
         <Rubros />
         <Introduccion />

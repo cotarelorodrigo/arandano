@@ -4553,6 +4553,15 @@ Y del producto:
   Gastronomía es un sillón de barbería con una cafetería al fondo, que mezcla
   dos rubros — si molesta, pedirle a Juice otra con `reference_ids`; (3) seis
   de los doce rubros tienen tarjeta con foto (los que eligió Juice).
+- ~~**Una sola marca: la landing con el violeta de la app.**~~ **Hecho
+  (2026-12-14)**. Con la landing en coral y crema y la app en violeta, el
+  dueño eligió repintar la landing ("repintá la landing con el violeta de la
+  app"). Juice la repintó sobre su propia generación
+  (`gen_AODtyD_xCHzX4aRoEZPC7F-P`): mismas clases y tamaños, paleta y caras
+  de la aplicación. El CSS se regeneró con el mismo paso mecánico del port
+  original (validado: aplicado a la generación vieja reproduce el archivo que
+  había). DM Sans salió del repo. **Pendiente**: verla a ojo en dev, sobre
+  todo los paneles oscuros sobre las fotos, que ahora son violeta oscuro.
 - ~~**Rediseñar la aplicación con Juice como dirección.**~~ **Hecho
   (2026-12-14)**, rama `worktree-dashboard-juice`. Decisión del dueño de ese
   mismo día: Juice da composición, jerarquía y ritmo, y los tokens mandan en

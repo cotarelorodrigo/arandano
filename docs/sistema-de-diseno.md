@@ -415,18 +415,36 @@ pantalla, o que aparezca una impresora a color. Ninguna de las dos está previst
 
 ### La landing sale de Juice
 
-Desde el 2026-12-14 la landing del ápex (`app/sitio/`) **no usa este sistema**:
-ni los tokens de color, ni Archivo, ni la escala, ni el radio. Tiene el suyo
-—DM Sans, crema `#f8f4ec`, coral `#e45d4a`, paneles oscuros sobre fotos— y
-vive entero en `app/sitio/landing.module.css`, que es el `<style>` de la
-página que diseñó Juice con un solo cambio mecánico: el alcance (todo cuelga
-de la raíz `.sitio`, así que nada se filtra a la aplicación).
+Desde el 2026-12-14 la landing del ápex (`app/sitio/`) es la página que
+diseñó Juice, portada 1:1: vive entera en `app/sitio/landing.module.css`, que
+es su `<style>` con un solo cambio mecánico, el alcance (todo cuelga de la
+raíz `.sitio`, así que nada se filtra a la aplicación). **Usa la paleta y la
+cara de este sistema** —violeta primario, violeta de marca, lila, Archivo
+para títulos y la pila del sistema para el cuerpo—, pero no sus tokens ni su
+escala: los colores van en hex en las variables de `.sitio`, tal como los
+escribió Juice, y los tamaños son los de la página.
 
-**Por qué**: el dueño del producto decidió que todo diseño visual salga primero
-de Juice y se construya desde ahí sin restilar. Para la landing no hay choque
-con este documento, porque es material de marketing que se mira una vez y
-no una pantalla que se opera ocho horas — la razón de casi todas las reglas de
-arriba no aplica.
+**Repintada el mismo día.** La primera versión de Juice
+(`gen_GuF9ImNzSSKsLZdTtD0CRjqf`) traía su propio sistema —DM Sans, crema
+`#f8f4ec`, coral `#e45d4a`— y quedaban dos marcas: quien pasaba de la landing
+al login de su local cambiaba de coral a violeta, con el logo violeta sobre
+crema. El dueño pidió una sola marca ("repintá la landing con el violeta de
+la app"), y Juice repintó la misma página con la paleta de la aplicación
+(`gen_AODtyD_xCHzX4aRoEZPC7F-P`): mismas 146 clases, mismos tamaños y
+espaciados; cambiaron colores, la fuente (DM Sans → Archivo, que
+`app/layout.tsx` ya carga para todas las rutas) y algunos pesos (500 → 600)
+que van con ella. Se regeneró el CSS con el mismo paso mecánico, sin tocar
+valores. DM Sans salió del repo. `test/tipografia.test.ts` exceptúa el módulo
+de la escala con su razón (`FUERA_DE_LA_ESCALA`), y
+`app/sitio/landing.test.tsx` fija que no vuelvan el coral ni el crema.
+
+**Por qué 1:1 y no bajada a los tokens, como las pantallas**: el dueño del
+producto decidió que todo diseño visual salga primero de Juice y se construya
+desde ahí sin restilar. La landing es material de marketing que se mira una
+vez y no una pantalla que se opera ocho horas — la razón de casi todas las
+reglas de arriba (contraste de operación, densidad, teclado) no aplica, así
+que no hace falta bajarla a la escala. Lo que sí comparte con la aplicación
+es la marca: la paleta y las caras.
 
 **Qué sí sigue mandando ahí**: los hechos. Los precios y lo que incluye cada
 plan salen de la base, el estado de los módulos de `app/sitio/datos.ts`, y la
@@ -435,15 +453,19 @@ corrigió el texto y nada más; cada corrección está escrita al lado del dato 
 `app/sitio/landing.test.tsx` la fija.
 
 **Qué la haría caducar**: un rediseño de la landing que vuelva a salir de este
-sistema, o que se revise la decisión de abajo y Juice pase a mandar también
-sobre los tokens de la aplicación.
+sistema, que la paleta de la aplicación cambie (la landing la tiene copiada en
+hex y habría que pedirle a Juice que la repinte otra vez), o que se revise la
+decisión de abajo y Juice pase a mandar también sobre los tokens de la
+aplicación.
 
 ### En la aplicación, Juice da dirección y este sistema manda
 
 Decidido por el dueño del producto el 2026-12-14, entre tres caminos: éste,
 repintar la aplicación con la paleta de Juice, o repintar la landing con la de
-la aplicación. Quedan **dos sistemas a propósito**: el de Juice para lo que se
-mira (la landing, mails, slides, posteos) y éste para lo que se opera.
+la aplicación. Las pantallas de la aplicación se bajan a este sistema; lo que
+se mira (la landing, mails, slides, posteos) sale de Juice 1:1, **con la
+paleta de la aplicación** desde que la landing se repintó (ver arriba): hay
+una sola marca.
 
 **Cómo se trabaja una pantalla de la aplicación**:
 
@@ -465,14 +487,15 @@ importe con la misma cara en todas partes— y están atadas al código por test
 `test/marca.test.ts`). Una paleta por pantalla rompería esa unidad, y repintar
 la aplicación entera con la de Juice dejaba al logo violeta sin lugar.
 
-**El costo, dicho en voz alta**: la landing (crema y coral) y la aplicación
-(violeta) no se parecen, y quien pasa de una a la otra cambia de color. Lo que
-las une es la marca (el `Personaje`) y el ritmo que comparten por venir de la
-misma dirección de Juice.
+**El costo, como quedó**: hasta el repintado, la landing (crema y coral) y la
+aplicación (violeta) no se parecían. El dueño pidió una sola marca y se tomó
+el camino de repintar la landing con la paleta de la aplicación, el más
+barato: la aplicación no se tocó. Lo que todavía distingue a la landing es su
+escala, no su color.
 
-**Qué la haría caducar**: que el dueño quiera una sola marca visual entre sitio
-y aplicación; ahí se elige entre repintar una de las dos, que son los dos
-caminos que esta decisión descartó.
+**Qué la haría caducar**: que el dueño quiera que la aplicación también salga
+1:1 de Juice —la paleta de Juice sobre los tokens—, que es el camino que esta
+decisión descartó.
 
 ## Tipografía
 
