@@ -403,6 +403,11 @@ el CUIT personal y después pasa a una sociedad, cada local tiene que rehacer
 su delegación. El certificado de producción se genera con ese CUIT y su clave
 fiscal.
 
+**Decidido el 2026-12-14 (dueño):** Arándano opera en producción **con el CUIT
+personal del dueño**, por ahora. Se acepta el costo de arriba: si más adelante
+pasa a una sociedad, cada local rehace su delegación y Arándano vuelve a aceptar
+cada una. Cuantos menos locales facturen antes de ese cambio, más barato sale.
+
 ### 16. Permisos
 
 - Configurar los datos fiscales y verificar: sólo el dueño del local.

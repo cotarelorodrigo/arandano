@@ -4231,7 +4231,9 @@ Y del producto:
   CUIT~~ **hecho el 2026-12-14**, sólo lectura: con la autorización de WSASS
   para un CUIT ajeno, ARCA contestó representándolo (detalle en *Lo primero que
   hay que verificar* del spec); emitir representando queda para el plan 2.
-  Decidir con qué CUIT opera Arándano en producción.
+  ~~Decidir con qué CUIT opera Arándano en producción.~~ *(dueño, 2026-12-14)*
+  Con su CUIT personal, por ahora (spec, decisión 15). El plan 2 está escrito
+  en `docs/superpowers/plans/2026-12-14-facturacion-arca-2-emision.md`.
   Vigilar el vencimiento del certificado. Que el contador revise la regla de
   reparto del importe entre alícuotas antes del plan 2.
 
