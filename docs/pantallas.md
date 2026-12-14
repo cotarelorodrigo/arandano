@@ -3150,6 +3150,41 @@ julio" compara contra el 1–21 de julio, no contra el 21–31 de julio). Ver
   apariciones en las DOS direcciones, mismo criterio que ya fija
   `test/permisos-en-las-dos-copias.test.ts` para el resto de las pantallas
   con un control duplicado.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, primera pantalla de la app con el método de
+  `docs/sistema-de-diseno.md`, *En la aplicación, Juice da dirección y este
+  sistema manda*; generación `gen_kTxAilKanCiQMYSfaQpY9ffC`, pedida con la
+  landing como referencia). Lo que se tomó:
+  - **Fila de rango**: el segmentado a la izquierda; a la derecha el período
+    en negrita y "Comparado con…" en gris, como texto y no como chip.
+  - **Tiles de anchos distintos** en escritorio
+    (`1.35fr 1fr 0.95fr 1fr 1.15fr`; sin `COSTOS`, los tres primeros): el de
+    marca el más ancho, "Ticket promedio" el más angosto.
+  - **Paneles en dos filas cruzadas**: barras (7) con medios (5), categorías
+    (5) con el ranking (7). Antes las barras ocupaban una fila entera y los
+    otros tres se apretaban con anchos fijos de 344 y 400 px.
+  - **"Últimos 14 días" pasa a bajada bajo el título** (`EncabezadoDePanel`
+    acepta `bajada`), y las barras crecen a 210 px con un máximo de 28 px de
+    ancho cada una.
+  - **Medios con anillo y leyenda lado a lado** en escritorio (anillo de 168
+    px), porque el panel dejó de ser una columna angosta.
+  - **Categorías pasa de anillo a lista de barras** (importe, porcentaje y
+    una barra del porcentaje sobre el total): eran dos anillos en la misma
+    pantalla y los nombres de rama largos se truncaban en la leyenda.
+  - **El ranking pasa a tabla** (Artículo / Cant. / Total) con el puesto en
+    un recuadro.
+
+  Lo que **no** se tomó, a propósito: el tile de marca blanco con borde de
+  Juice (se queda en `--marca`, el ancla del sistema); el copy que Juice
+  agregó y la pantalla no respalda ("136 en el período anterior", "Por venta
+  cobrada", un delta en puntos del margen, "de ganancia", "Participación
+  sobre lo cobrado" —las categorías suman lo vendido—, un promedio por día);
+  y su barra lateral y encabezado, que son el marco de todas las pantallas y
+  van en su propio ciclo. La barra del ranking proporcional al primero **se
+  quedó**, debajo del nombre, aunque Juice no la dibujaba. Los frames
+  `App / Dashboard` y `Móvil / Dashboard` de `design/arandano.pen` quedan
+  desactualizados respecto de esto. `paneles.test.tsx` y `page.test.tsx` fijan
+  la composición.
 
 ## `/caja`
 

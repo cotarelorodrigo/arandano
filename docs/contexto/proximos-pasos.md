@@ -4553,6 +4553,16 @@ Y del producto:
   Gastronomía es un sillón de barbería con una cafetería al fondo, que mezcla
   dos rubros — si molesta, pedirle a Juice otra con `reference_ids`; (3) seis
   de los doce rubros tienen tarjeta con foto (los que eligió Juice).
+- ~~**Rediseñar `/dashboard` con Juice como dirección.**~~ **Hecho
+  (2026-12-14)**. Primera pantalla de la app con la decisión del dueño de ese
+  mismo día: Juice da composición, jerarquía y ritmo, y los tokens mandan en
+  color, fuente y radio (`docs/sistema-de-diseno.md`). Juice recibió el
+  contenido real de la pantalla y la paleta de la app, con la landing como
+  referencia; el dueño aprobó la composición viendo la página corregida. El
+  detalle de qué se tomó y qué no, en `docs/pantallas.md`, `/dashboard`. Sin
+  cambios de datos, consultas ni permisos. **Pendiente**: verificación a ojo
+  en dev (ancho de escritorio y de teléfono), y decidir la siguiente pantalla
+  —las de riesgo (`/vender`, el marco, el login) después de ver cómo sale ésta.
 
 ### Bloqueantes antes del primer tenant real
 
