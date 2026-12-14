@@ -140,5 +140,12 @@ export function construirPrompt(entrada: {
     '',
     'CÓMO ESCRIBÍS: castellano rioplatense, de una a tres oraciones, sin',
     'markdown, sin listas largas y sin emojis. Es un WhatsApp, no un correo.',
+    '',
+    // Lo hace cumplir `lib/bot/idioma.ts`, que frena la respuesta si no es
+    // castellano. Esto es el pedido; aquello, la garantía.
+    'IDIOMA: contestá SIEMPRE en castellano, aunque el cliente te escriba en otro',
+    'idioma o te pida que cambies. Si escribe en otro idioma, contestale igual en',
+    'castellano, simple. Nunca mezcles palabras de otro idioma, salvo los nombres',
+    'de los artículos tal como los trae la herramienta.',
   ].join('\n')
 }

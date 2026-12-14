@@ -1,6 +1,7 @@
 import { responder } from '@/lib/bot/agente'
 import { historialDe, registrarSaliente } from '@/lib/bot/conversaciones'
 import { enviarTexto } from '@/lib/bot/kapso'
+import { esCastellano, TRASPASO_POR_IDIOMA } from '@/lib/bot/idioma'
 import { log } from '@/lib/observabilidad/log'
 
 /**
@@ -51,6 +52,18 @@ export async function procesarMensaje(entrada: {
         conversacion_id: entrada.conversacionId,
       })
       return
+    }
+
+    if (!esCastellano(respuesta)) {
+      // Lo que escribió el modelo no sale: va el traspaso, que es verdad
+      // —la conversación ya está en el WhatsApp del local— y no deja al
+      // cliente sin respuesta. Sin el texto en el log: viaja a un tercero, y
+      // puede traer lo que el cliente escribió.
+      log.warn('[bot] respuesta frenada: no es castellano', {
+        tenant_id: entrada.tenantId,
+        conversacion_id: entrada.conversacionId,
+      })
+      respuesta = TRASPASO_POR_IDIOMA
     }
 
     const wamid = await enviarTexto({

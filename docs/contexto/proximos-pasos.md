@@ -4615,6 +4615,16 @@ Y del producto:
     razonamiento largo la respuesta llega vacía.
   - **El modelo sigue siendo una constante y no una variable de entorno**, por
     el mismo motivo que antes: lo que corre en producción es lo que se probó.
+  - **Guarda de idioma: sólo castellano** (`lib/bot/idioma.ts`, pedida por el
+    dueño el mismo día). El prompt lo pide y además `procesarMensaje` revisa
+    la respuesta antes de mandarla: una letra de otro alfabeto —el desvío
+    conocido de DeepSeek es colar chino— o dos o más palabras funcionales de
+    inglés o portugués que superen a las castellanas la frenan, y en su lugar
+    sale un traspaso fijo ("Sigue una persona del local para ayudarte"). Es la
+    primera validación de SALIDA del bot: antes todo dependía del prompt. Va
+    al log sin el texto. Tolerante a propósito con los nombres de artículo en
+    inglés, que en un local de celulares son la mayoría; los ejemplos que la
+    definen están en `idioma.test.ts`.
   - **`@langchain/openai` fijado en `~1.5.11`**: desde la 1.6 pide un
     `@langchain/core` más nuevo que el 1.2.9 del repo. Subir LangChain entero
     es otro cambio.

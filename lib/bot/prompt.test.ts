@@ -176,6 +176,12 @@ describe('el system prompt del bot', () => {
    * rubro—, así que la regla es que no haya ninguna: qué vende el local lo dice
    * el local, en `aQueSeDedica`.
    */
+  it('le exige castellano aunque el cliente escriba o pida otro idioma', () => {
+    const p = prompt({})
+    expect(p).toMatch(/SIEMPRE en castellano/)
+    expect(p).toMatch(/aunque el cliente te escriba en otro\s+idioma o te pida que cambies/)
+  })
+
   it('no afirma ningún rubro: el prompt compartido no nombra mercadería', () => {
     const p = prompt({ nombreLocal: 'X', instrucciones: 'Abrimos de 9 a 18.' }).toLowerCase()
     for (const palabra of [
