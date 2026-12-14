@@ -4273,6 +4273,30 @@ Y del producto:
   artículo sólo se ofrece a locales Responsables Inscriptos, y al editar un
   artículo de un local que no lo es se conserva el valor que ya tenía.
 
+  **La ola de arreglos de la review final** (2026-12-14). /vender pregunta
+  con `facturacionDisponibleParaLaPantalla`, que no tira: un `.env` mal armado
+  no deja el local sin poder cobrar. "Esta venta tiene factura" es una sola
+  regla (`ESTADOS_QUE_RETIENEN_LA_VENTA`), y `facturasVivasDeVentas` se mudó a
+  `lib/facturacion/comprobantes.ts`. La factura existente se devuelve antes de
+  validar la configuración. *(de la ejecución)* La previa compara
+  `computedTotal` (lo que la librería suma de los renglones), no `sentTotal`,
+  que es el `total` que le pasamos: medido sin red, con responsable inscripto
+  la librería tolera un centavo por alícuota entre los dos y sólo
+  `computedTotal` lo ve. *(spec, decisión 6)* El período de un servicio es el
+  día de la venta (`EntradaFiscal.fechaDeLaVenta`, opcional para que una
+  entrada congelada antes se reintente igual) y el vencimiento, el del
+  comprobante. *(llamada propia)* `bloqueadoPor` del resumen (el id de la
+  factura que ocupa la secuencia, para que 7b enlace) se guarda al final de
+  `detalle_error` como `(comprobante <uuid>)`, sin columna nueva: sólo vale
+  mientras la fila está INDETERMINADA y cualquier resultado posterior lo pisa.
+  El reintento con NO_AUTORIZADO baja la configuración igual que la emisión.
+  El `OTRO` de la librería llega a la pantalla como texto fijo. El runbook
+  tiene el procedimiento a mano completo para un comprobante trabado, y
+  `riesgos-y-decisiones-abiertas.md` suma dos: el `ON DELETE CASCADE` de
+  `comprobantes_fiscales.tenant_id` frente a una futura baja de local, y la
+  fila `PENDIENTE` para siempre (deuda: un script de conciliación antes de
+  encender producción).
+
   **Lo que quedó pendiente.** **6b y 7b**, a la espera de Juice (con
   `reference_ids: ["gen_GuF9ImNzSSKsLZdTtD0CRjqf"]`, y de su página sólo
   composición, jerarquía, ritmo y densidad; colores, fuentes y radios salen de

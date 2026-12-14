@@ -810,20 +810,61 @@ Facturación Electrónica. Después el local toca "Verificar".
 contestó a medias) y en `EN_CONFLICTO` cuando lo que ARCA tiene no coincide con
 lo que mandamos. En los dos casos **no se emite otro comprobante para esa venta
 hasta saber qué pasó con el primero**: el número pudo haberse consumido, y
-emitir de nuevo es el camino a facturar dos veces la misma venta. Lo habitual es
-que "Reintentar" lo resuelva solo. Si queda trabado —sobre todo un
-`INDETERMINADO` con consulta `INCOMPLETO`—, se consulta a mano en ARCA el
-comprobante por **punto de venta y número**, con el CUIT del local (no el de
-Arándano): si existe, se carga lo que ARCA tiene; si no existe, recién ahí el
-local puede volver a facturar. Sin `ARCA_*` no hay cómo consultar, y por eso el
-reintento exige sólo que el puerto exista, no que el plan tenga `arca`.
+emitir de nuevo es el camino a facturar dos veces la misma venta. Sin `ARCA_*`
+no hay cómo consultar, y por eso el reintento exige sólo que el puerto exista,
+no que el plan tenga `arca`. El procedimiento, en orden y sin saltear pasos:
+
+1. **"Reintentar" desde el detalle de la venta.** Concilia con la MISMA clave
+   (el `id` de la fila): le pregunta a la librería y a ARCA con `recover` y
+   sólo emite si ARCA confirma que ese número está vacío. Es seguro repetirlo,
+   y lo habitual es que lo resuelva solo. Un `INDETERMINADO` que dice "Otra
+   factura de este local espera resolverse" está bloqueado por OTRA fila (su
+   id queda al final de `detalle_error`, `(comprobante <uuid>)`): se reintenta
+   esa primero.
+2. **Si sigue `INDETERMINADO` o `EN_CONFLICTO`**, se consulta a mano en ARCA el
+   comprobante por **punto de venta y número** (`punto_de_venta` y `numero` de
+   la fila), con el CUIT del local —`cuit_emisor` de la fila, no el de
+   Arándano—. **No se emite otro** mientras tanto, ni desde la app ni por
+   fuera.
+3. **Sólo con la respuesta de ARCA en la mano, y con la reserva de la librería
+   ya resuelta** —el último "Reintentar", que corre `recover` con la clave =
+   `id` de la fila, ya no contesta "no se sabe" (`failed`, `aborted`,
+   `blocked`) sino algo definitivo—, se corrige ESA fila con un `UPDATE` a
+   mano, contra la base de prod y con el `pg_dump` previo de siempre:
+   - Si ARCA tiene el comprobante y es el de esta venta: `estado =
+     'AUTORIZADO'`, con `numero`, `cae`, `cae_vencimiento` y `qr_url` tal
+     como ARCA los informa (el CHECK `comprobantes_fiscales_autorizado_completo`
+     exige los tres primeros).
+   - Si en ese número no hay nada, o hay un comprobante que no es el de esta
+     venta (el caso típico de `EN_CONFLICTO`): `estado = 'CERRADO_SIN_EMITIR'`.
+     Recién ahí el local puede volver a facturar, y eso crea otra fila con otra
+     clave. El comprobante ajeno, si lo hay, se atribuye aparte.
+   - Siempre un `UPDATE ... WHERE id = '<id>'` de una sola fila. **Nunca un
+     `DELETE`.**
+4. **Nunca se toca `arca_store`.** Ahí vive la reserva de la librería para esa
+   clave: borrarla o editarla puede hacer que un reintento emita un segundo
+   comprobante por la misma venta, o dejar el punto de venta respondiendo
+   `blocked` a toda factura nueva sin nada que lo destrabe.
+5. **Caso conocido: una fila `PENDIENTE` para siempre.** Si al reintentar la
+   librería rechaza la entrada guardada por un error de input permanente —por
+   ejemplo, una versión nueva de `facturas` que endurece una validación—, el
+   reintento no cierra la fila a propósito (puede quedar una reserva abierta en
+   la librería) y queda `PENDIENTE` indefinidamente, con un `log.error` "la
+   librería rechazó el reintento" y su código. Se resuelve con este mismo
+   procedimiento. **Deuda, antes de encender producción:** un script de
+   conciliación que haga los pasos 2 y 3 sin `psql` a mano
+   (`docs/contexto/riesgos-y-decisiones-abiertas.md`).
 
 **`comprobantes_fiscales` es dato fiscal: nunca se borra**, ni a mano ni en un
-saneamiento de datos ni al dar de baja un local. Es el único registro del
-número, el CAE y la clave de idempotencia de lo que ARCA autorizó; borrar una
-fila deja a un comprobante válido ante ARCA sin rastro de nuestro lado, y la
-próxima emisión puede pisar su número. Un error se corrige con una nota de
-crédito (plan 3), no borrando.
+saneamiento de datos. Borrar una fila deja a un comprobante válido ante ARCA
+sin nada de nuestro lado: **se pierde el único rastro del número, el CAE y la
+clave de idempotencia**. Un error se corrige con una nota de crédito (plan 3),
+no borrando. Ojo con dar de baja un local: la FK
+`comprobantes_fiscales.tenant_id` es `ON DELETE CASCADE` (el patrón de todas las
+tablas por tenant), así que borrar la fila del tenant se lleva sus
+comprobantes. Hoy dar de baja un local no existe como camino en la app; el día
+que exista, tiene que exportar y conservar los comprobantes antes de borrar
+nada (`docs/contexto/riesgos-y-decisiones-abiertas.md`).
 
 ## Tenants y subdominios
 

@@ -246,8 +246,11 @@ regla decide cuánto IVA se declara a cada tasa. **El dueño la revisa con su
 contador antes de pasar a producción.**
 
 Los importes van a `facturas` como enteros en centavos. Antes de emitir se
-compara `preview(input).amounts.sentTotal` contra lo cobrado; si difieren, no
-se emite y se informa el error.
+compara `preview(input).amounts.computedTotal` contra lo cobrado; si difieren,
+no se emite y se informa el error. *(Corregido en la review final del plan 2,
+2026-12-14: decía `sentTotal`, que es el `total` que se le pasa a la librería y
+por lo tanto siempre coincide. `computedTotal` es la suma que ella hace de los
+renglones.)*
 
 **Productos o servicios.** El concepto del comprobante se deriva de los ítems:
 sólo artículos `PRODUCTO` → productos; sólo `SERVICIO` → servicios; mezcla →
