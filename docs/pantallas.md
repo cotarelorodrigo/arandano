@@ -3084,6 +3084,41 @@ Usuarios`).
   "Agregar a alguien", en Archivo 15px/600), el título de la card de Reglas usa
   la pila del sistema a 13px/700 — el relevamiento escrito los agrupaba a los
   tres. En el teléfono la maqueta invierte esa excepción: ver más abajo.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_XQtb-Dg4_CVwIvI992RxYf2Y`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —tabla del equipo ancha, una
+  columna de 352 px con el alta y las reglas—, así que se tomó ritmo y
+  detalle, sin tocar quién puede qué ni el reparto de switches:
+  - **Más aire por fila** en la tabla (14 px, antes 11), sólo en escritorio.
+  - **El nombre de un desactivado en `text-muted-foreground`**, en los dos
+    anchos: el chip lo dice, el nombre lo acompaña.
+  - **Cada regla con su escudo en un cuadro de acento** de 24 px en escritorio,
+    como los vacíos de `/clientes` y `/caja`; en el teléfono sigue el escudo
+    suelto en `--ok` del frame `NIyHG`. Las dos, con más aire entre sí.
+  - **El aviso del límite del plan** con el texto a la izquierda y "Disponible
+    en …" a la derecha, en escritorio.
+
+  Lo que **no** se tomó: **el aviso de la clave adentro de la card del
+  equipo**, al pie de la tabla (en el teléfono va primero, arriba de todo, y
+  eso necesita que sea una pieza aparte); **el título de "Dos reglas" igual
+  que los otros dos** (en escritorio sigue en la pila del sistema a 13/700,
+  la decisión de arriba atada al `.pen` y a sus tests — `/formas-de-pago` sí
+  unificó su caso homólogo: queda para que el dueño decida si esta pantalla
+  lo sigue); "Baja" en rojo y "Reactivar" en verde (la baja se deshace con
+  "Reactivar": no es destructiva); el chip de dueño en `--marca` sobre lila;
+  el botón de permisos con borde; los chips en pastilla de radio completo y
+  12 px; el aviso del límite en lila; el ancho máximo de 1280 px centrado.
+  Como copy y features inventadas: la marca "Vos" en la fila propia, "Acceso
+  total" en la celda de Permisos de un dueño (la celda va vacía a propósito,
+  ver arriba), las bajadas de las cards ("Administrá accesos, claves y
+  permisos de cada persona.", "Creá el acceso para un nuevo integrante."), un
+  enlace "Generar" contraseña, "Copiala y pasásela por un canal seguro", un
+  botón para cerrar el aviso de la clave, la segunda oración de la primera
+  regla ("Si sos el único dueño, no podés darte de baja hasta nombrar a
+  otro."), el botón "Ver plan Profesional" y el marco. Lo fijan
+  `formularios.test.tsx` y `page.test.tsx` (*la composición de Juice*).
 
 **En el teléfono**
 
