@@ -979,6 +979,7 @@ export default async function Ventas({
   // en este período.
   const monedaMostrada = monedaEfectiva(composicion, moneda)
   const composicionElegida = monedaMostrada === 'usd' ? composicion.usd : composicion.ars
+  const hayPanelDeMedios = composicion.ars.barras.length > 0 || composicion.usd.barras.length > 0
 
   return (
     <>
@@ -1066,101 +1067,112 @@ export default async function Ventas({
           </Sheet>
         </div>
 
-        {/* Fila: las dos columnas — el listado a la izquierda, la composición
-            de medios a la derecha (design/arandano.pen, nodo `dP70c`). En el
-            teléfono (`nwW2V`) no hay columnas: todo el Cuerpo es una sola
-            pila vertical. */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
-          <div className="flex flex-1 flex-col gap-3 lg:gap-4">
-            {/* Sobre `total`, que es el período, y NO sobre `ventas.length`, que es la
-                página: los tres números que muestran estos tiles —total, suma y
-                anuladas— salen de agregados sin paginar. Colgados de la página, un
-                `/ventas?p=5` sobre un período de una sola página los hacía
-                desaparecer, cuando lo que resumen sigue estando ahí. */}
-            {total > 0 && (
-              <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">
-                <Tile
-                  marca
-                  rotulo="Total del período"
-                  lineas={lineasDeImporte(vendidoPeriodo, cobradoPeriodo, recargoPeriodo)}
-                  pie="sin contar las anuladas"
-                />
-                {/* "Ventas cobradas" y "Anuladas": su propia fila en el
-                    teléfono (`Xrvxn`, fill_container + gap 12), disuelta en
-                    escritorio para volver a ser dos tiles más de la MISMA
-                    fila de tres que hoy —`flex gap-4` sigue viendo tres hijos
-                    directos, byte a byte igual que antes. */}
-                <div className="flex gap-3 lg:contents">
-                  <Tile
-                    rotulo="Ventas cobradas"
-                    lineas={[{ valor: formatearCantidad(String(cobradas)) }]}
-                    pie={pieDeCobradas(cobradoPeriodo.ars.toString(), cobradas, !cobradoPeriodo.usd.isZero())}
-                  />
-                  <Tile
-                    rotulo="Anuladas"
-                    lineas={[{ valor: formatearCantidad(String(anuladas)) }]}
-                    pie={pieDeAnuladas(devueltoPeriodo.ars.toString(), !devueltoPeriodo.usd.isZero())}
-                  />
-                </div>
-              </div>
-            )}
+        {/* Composición de Juice (2026-12-14, `gen_WUf_vSI0allm8ovIpsbC3GvV`):
+            tres bandas a todo el ancho, de arriba abajo — los tiles, el
+            listado, y los dos paneles de análisis lado a lado. Antes el
+            listado compartía fila con "Cómo entró la plata" (un panel fijo de
+            344px a la derecha) y "Cuándo vende el local" iba solo abajo: el
+            listado, que es lo que se viene a buscar a esta pantalla, quedaba
+            angosto, y el panel de horarios estiraba doce barras sobre todo el
+            ancho. En el teléfono no cambia nada: todo sigue siendo una sola
+            pila vertical, en el mismo orden. */}
 
-            {/* El listado, dentro de su propia card (design/arandano.pen, nodo
-                `niIY5`/`wiMKE`) — antes era una <table> suelta en la
-                pantalla, ahora es el patrón grid + `display:contents` de la
-                Task 4 (ver el comentario de `Listado`). */}
-            <Listado
-              filas={ventas.map((v) => ({
-                id: v.id,
-                numero: v.numero,
-                horaFormateada: formatearHora(v.creadoEn),
-                clienteNombre: v.cliente?.nombre ?? CONSUMIDOR_FINAL,
-                itemsLabel: v._count.items === 1 ? '1 artículo' : `${v._count.items} artículos`,
-                mediosLabel: rotuloDeMedios(v.pagos),
-                // Las dos magnitudes de la venta: la mercadería a precio de
-                // lista (`vendidoDeVenta`) y la plata que entró, apilada por
-                // la moneda en que se entregó (`cobradoDePagos`). Un renglón
-                // cuando coinciden —toda venta en pesos sin plan—, dos
-                // rotulados cuando no. Nada se convierte.
-                //
-                // Una venta ANULADA con plan sigue desglosando acá —"Vendido
-                // $ 50.000 / Cobrado $ 70.000" al lado del chip "Anulada"—, y
-                // se deja así a propósito, no es un efecto colateral: el chip
-                // ya desambigua, y ese número es lo que se cobró ANTES de
-                // anular, que es justo lo que este historial tiene que poder
-                // responder ("Las anuladas se MUESTRAN", más abajo).
-                totalLineas: lineasDeImporte(vendidoDeVenta(v), cobradoDePagos(v.pagos), v.recargo),
-                anulada: v.anuladaEn !== null,
-              }))}
-              total={total}
-              pagina={pagina}
-              paginas={paginas}
-              porPagina={POR_PAGINA}
-              conPagina={conPagina}
+        {/* Sobre `total`, que es el período, y NO sobre `ventas.length`, que es la
+            página: los tres números que muestran estos tiles —total, suma y
+            anuladas— salen de agregados sin paginar. Colgados de la página, un
+            `/ventas?p=5` sobre un período de una sola página los hacía
+            desaparecer, cuando lo que resumen sigue estando ahí.
+
+            Los anchos de la fila salen de Juice: no son iguales — el de
+            marca, que lleva el importe y a veces dos líneas (Vendido /
+            Cobrado), pesa más que los dos conteos de al lado. */}
+        {total > 0 && (
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[1.45fr_1fr_1fr] lg:gap-4">
+            <Tile
+              marca
+              rotulo="Total del período"
+              lineas={lineasDeImporte(vendidoPeriodo, cobradoPeriodo, recargoPeriodo)}
+              pie="sin contar las anuladas"
             />
+            {/* "Ventas cobradas" y "Anuladas": su propia fila en el
+                teléfono (`Xrvxn`, fill_container + gap 12), disuelta en
+                escritorio para volver a ser dos celdas más de la MISMA
+                grilla de tres. */}
+            <div className="flex gap-3 lg:contents">
+              <Tile
+                rotulo="Ventas cobradas"
+                lineas={[{ valor: formatearCantidad(String(cobradas)) }]}
+                pie={pieDeCobradas(cobradoPeriodo.ars.toString(), cobradas, !cobradoPeriodo.usd.isZero())}
+              />
+              <Tile
+                rotulo="Anuladas"
+                lineas={[{ valor: formatearCantidad(String(anuladas)) }]}
+                pie={pieDeAnuladas(devueltoPeriodo.ars.toString(), !devueltoPeriodo.usd.isZero())}
+              />
+            </div>
           </div>
+        )}
 
-          {/* Colgado de que HAYA barras en ALGUNA de las dos pilas y no de
-              `total > 0`, que es lo que gobierna los tiles: un período puede
-              tener ventas y ningún pago —todas anuladas— y ahí este panel no
-              tiene nada que decir. Dibujarlo vacío sería peor que no
-              dibujarlo: un panel en blanco se lee como que algo se rompió. */}
-          {(composicion.ars.barras.length > 0 || composicion.usd.barras.length > 0) && (
-            <GraficoDeMedios
-              composicion={composicionElegida}
-              hayDolares={composicion.hayDolares}
-              moneda={monedaMostrada}
-              hrefDeMoneda={hrefDeMoneda}
-            />
-          )}
-        </div>
+        {/* El listado, dentro de su propia card (design/arandano.pen, nodo
+            `niIY5`/`wiMKE`), a todo el ancho — ver el comentario de
+            `Listado` para el patrón grid + `display:contents`. */}
+        <Listado
+          filas={ventas.map((v) => ({
+            id: v.id,
+            numero: v.numero,
+            horaFormateada: formatearHora(v.creadoEn),
+            clienteNombre: v.cliente?.nombre ?? CONSUMIDOR_FINAL,
+            itemsLabel: v._count.items === 1 ? '1 artículo' : `${v._count.items} artículos`,
+            mediosLabel: rotuloDeMedios(v.pagos),
+            // Las dos magnitudes de la venta: la mercadería a precio de
+            // lista (`vendidoDeVenta`) y la plata que entró, apilada por
+            // la moneda en que se entregó (`cobradoDePagos`). Un renglón
+            // cuando coinciden —toda venta en pesos sin plan—, dos
+            // rotulados cuando no. Nada se convierte.
+            //
+            // Una venta ANULADA con plan sigue desglosando acá —"Vendido
+            // $ 50.000 / Cobrado $ 70.000" al lado del chip "Anulada"—, y
+            // se deja así a propósito, no es un efecto colateral: el chip
+            // ya desambigua, y ese número es lo que se cobró ANTES de
+            // anular, que es justo lo que este historial tiene que poder
+            // responder ("Las anuladas se MUESTRAN", más abajo).
+            totalLineas: lineasDeImporte(vendidoDeVenta(v), cobradoDePagos(v.pagos), v.recargo),
+            anulada: v.anuladaEn !== null,
+          }))}
+          total={total}
+          pagina={pagina}
+          paginas={paginas}
+          porPagina={POR_PAGINA}
+          conPagina={conPagina}
+        />
 
-        {/* Cuándo vende el local (design/arandano.pen, nodo `t93if9`): a todo
-            el ancho, debajo de la fila. Colgado de `total > 0` como los
-            tiles y no de que haya ventas no anuladas: un período con todas
-            las ventas anuladas SÍ dibuja el panel, y su pie dice que no hubo
-            ninguna — que es información, no un panel roto. */}
-        {total > 0 && <GraficoDeHorarios horarios={horarios} vista={vista} href={hrefDeVista} />}
+        {/* Los dos paneles de análisis, lado a lado en escritorio (Juice:
+            mitad y mitad) y apilados en el teléfono. Cada uno conserva su
+            propia condición: "Cómo entró la plata" cuelga de que HAYA barras
+            en ALGUNA de las dos pilas y no de `total > 0` —un período puede
+            tener ventas y ningún pago, todas anuladas, y un panel en blanco
+            se lee como que algo se rompió—; "Cuándo vende el local" cuelga
+            de `total > 0` como los tiles —con todas anuladas SÍ se dibuja, y
+            su pie dice que no hubo ninguna—. Cuando sólo queda uno, ocupa
+            el ancho entero en vez de dejar media fila vacía. */}
+        {(hayPanelDeMedios || total > 0) && (
+          <div
+            className={
+              'flex flex-col gap-3 lg:grid lg:gap-4 ' +
+              (hayPanelDeMedios && total > 0 ? 'lg:grid-cols-2' : 'lg:grid-cols-1')
+            }
+          >
+            {hayPanelDeMedios && (
+              <GraficoDeMedios
+                composicion={composicionElegida}
+                hayDolares={composicion.hayDolares}
+                moneda={monedaMostrada}
+                hrefDeMoneda={hrefDeMoneda}
+              />
+            )}
+            {total > 0 && <GraficoDeHorarios horarios={horarios} vista={vista} href={hrefDeVista} />}
+          </div>
+        )}
       </div>
     </>
   )

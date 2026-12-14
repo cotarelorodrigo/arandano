@@ -56,7 +56,9 @@ describe('.arandano — 14px/600 en escritorio, sin tracking ni mayúsculas (I4 
  * 1024 el paño es una franja de 300px de alto, arriba vuelve a ser esta
  * columna del 58.33%.
  */
-describe('el paño mide 58.33% en escritorio (840/1440, Minor 2 de la review final)', () => {
+// Volvió a 50% el 2026-12-14: la maqueta de la que salía el 58,33% se retiró,
+// y el rediseño con Juice reparte el cartel y la puerta en mitades iguales.
+describe('el paño mide la mitad en escritorio (Juice, 2026-12-14)', () => {
   const css = readFileSync('app/login/persiana.module.css', 'utf8')
 
   it('el media query de escritorio es 1024px, no 768px (corte del ciclo móvil)', () => {
@@ -64,10 +66,11 @@ describe('el paño mide 58.33% en escritorio (840/1440, Minor 2 de la review fin
     expect(css).toContain('@media (min-width: 1024px)')
   })
 
-  it('el media query de escritorio fija 58.3333%, no 50%', () => {
+  it('el media query de escritorio fija 50%, ya no el 58.3333% de la maqueta', () => {
     const bloque = css.match(/@media \(min-width: 1024px\) \{\s*\.pano \{([^}]*)\}/)?.[1]
     expect(bloque, 'no se encontró el media query de .pano').toBeTruthy()
-    expect(bloque).toContain('58.3333%')
+    expect(bloque).toContain('width: 50%')
+    expect(bloque).not.toContain('58.3333%')
   })
 })
 
@@ -153,10 +156,11 @@ describe('tipografía mobile-first del paño y del formulario (Task 11, ciclo m�
  * aproximación anterior (`color-mix(in srgb, var(--marca-foreground) 30%,
  * var(--primary))`, un color-mix ANIDADO adentro del radial-gradient) daba
  * `#806AC0` contra el `#6B45D9` del `.pen`. Se declaró como token propio
- * (`--marca-halo`, app/globals.css) para que `test/maqueta.test.ts` pueda
- * atarlo —un color enterrado en un color-mix anidado es invisible para ese
- * mecanismo, que sólo mira el bloque de variables—, y para que este archivo
- * pueda confirmar que `.pano` de verdad lo usa.
+ * (`--marca-halo`, app/globals.css) para que `test/maqueta.test.ts` (borrado
+ * con la maqueta el 2026-12-14) pudiera atarlo —un color enterrado en un
+ * color-mix anidado era invisible para ese mecanismo, que sólo miraba el bloque
+ * de variables—, y para que este archivo pueda confirmar que `.pano` de verdad
+ * lo usa. Desde entonces el token lo ata `test/sistema-de-diseno.test.ts`.
  */
 describe('el halo de .pano usa el token --marca-halo, no un color-mix anidado a mano', () => {
   const css = readFileSync('app/login/persiana.module.css', 'utf8')

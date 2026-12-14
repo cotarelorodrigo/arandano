@@ -32,23 +32,31 @@ Rediseñada entera en el ciclo de la landing (2026-09-04). El ciclo anterior
 landing). El motivo son tres problemas nombrados: se veía genérica, no
 convertía, y describía un producto de hace un mes.
 
-Las ocho secciones viven ahora en cinco archivos —`app/sitio/nav.tsx` (el
-marco), `hero.tsx`, `video.tsx` (con el reproductor en `reproductor.tsx`),
-`secciones.tsx` (Módulos, Rubros, Planes, Cierre) y `base.tsx` (lo
-compartido)— y el contenido en `datos.ts`, aparte del marcado.
+**Rediseñada otra vez el 2026-12-14, desde Juice**, por pedido del dueño del
+producto (todo diseño visual sale primero de Juice). Lo de arriba y buena parte
+de lo de abajo describe la landing anterior y queda como historia; la vigente es
+la de este párrafo. El marcado y el CSS son los de la página de Juice
+(`app/sitio/landing.tsx` y `landing.module.css`), sin restilar; las islas de
+cliente en `interacciones.tsx` (diálogos, pestañas del panel de ventas,
+entrada del hero, revelado por scroll, parallax de Precios); los hechos en
+`datos.ts` y los números de ejemplo en `muestra.ts`. Se fueron el punto de
+venta operable del héroe y el video: Juice no los dibuja.
+
+**Repintada el mismo día con la paleta de la aplicación** (generación
+`gen_AODtyD_xCHzX4aRoEZPC7F-P`, pedida sobre la anterior), porque el dueño
+quiso una sola marca entre el sitio y la app: el coral y el crema pasaron a
+violeta y lila, y DM Sans a Archivo. La estructura, los textos y los tamaños
+no cambiaron; el CSS se regeneró con el mismo paso mecánico. Ver
+`docs/sistema-de-diseno.md`, *La landing sale de Juice*.
 
 **Qué se puede hacer**
 
-- En `arandano.app`: leer qué es el producto —ocho secciones: Nav, Hero,
-  Video, Módulos, Rubros, Planes, Cierre, Pie—, **operar el punto de venta del
-  héroe**, **mirar el video de presentación** (36 segundos, sin audio, con
-  cuatro capítulos que saltan adentro del mismo reproductor), y dejar un contacto (WhatsApp o mail, un solo campo). "Entrar a mi
-  local" (Nav) revela un campo de subdominio para quien ya es cliente y se
-  olvidó de su dirección.
-- **Operar el carrito** quiere decir operarlo: subir y bajar cantidades, sacar
-  una línea, verlo avisar cuando la cantidad pedida supera el stock, y reponer
-  la venta para volver al estado inicial. El total se rehace con el mismo
-  formateo de plata que corre en `/vender`.
+- En `arandano.app`: leer qué es el producto —hero, los doce rubros, ventas,
+  stock y caja sobre fotos, módulos, rubros con foto, catálogo/ARCA/bot,
+  precios y cierre—, cambiar de pestaña en el panel "Ventas de hoy", y dejar
+  un contacto (WhatsApp o mail, un solo campo) en el diálogo "Probá Arándano
+  5 días gratis", que abren todos los botones de prueba. "Ya tengo cuenta"
+  abre un diálogo que lleva a la dirección del local.
 - En `flor.arandano.app`: nada — redirige según el rol de la sesión (o a
   `/login` si no hay una): un `DUENO` a `/dashboard`, un `EMPLEADO` a
   `/vender`. `destinoAlEntrar` (`lib/auth/destino.ts`) es la única fuente de
@@ -262,6 +270,29 @@ Entrar a un local. Usuario y contraseña, sin magic link ni OAuth (rediseño de
   ícono `eye`/`eye-off` de mostrar/ocultar — mismo patrón que `ScanBarcode` en
   `punto-de-venta.tsx`: un botón con ícono DENTRO del `Input`, sin sumar
   ningún componente de shadcn nuevo.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, `docs/sistema-de-diseno.md`, *En la aplicación,
+  Juice da dirección y este sistema manda*; generación
+  `gen_3DtpETcozjvKS01FRULk1XNo`, con la landing y el dashboard como
+  referencia). Quedó afuera de la tanda del resto de la app por la persiana, y
+  la persiana no se tocó: ni la animación, ni el acanalado, ni el travesaño,
+  ni el halo, ni el `data-testid` que lee `scripts/smoke.sh`. Lo que se tomó,
+  sólo en escritorio:
+  - **El cartel y la puerta en mitades iguales** (`.pano` a 50%): el 58,33%
+    salía de la maqueta, retirada ese mismo día.
+  - **El formulario adentro de una tarjeta** de 420px (`bg-card`, borde,
+    32px de aire): los campos quedan en los ~356px de antes.
+  - **Un filete separa el pie** (la dirección del local) del cartel, en
+    `--marca-dim`.
+  - **"¿Olvidaste la contraseña?" en su propia línea**, con la respuesta
+    debajo; el texto no cambió.
+
+  Lo que no se tomó: el nombre del local más chico (`clamp(44px, 5vw, 68px)`
+  contra el rol tipográfico de hoy), la dirección como pastilla con un globo,
+  los rótulos de los campos más grandes, y un mensaje de error propio de
+  Juice ("Revisá tu mail y contraseña para entrar.") — los errores siguen
+  siendo los de `entrar`, en el `Alert` de siempre. `persiana.test.ts` y
+  `formulario.test.tsx` fijan la mitad, la tarjeta y la línea de la pregunta.
 
 **En el teléfono**
 
@@ -1024,6 +1055,39 @@ El historial por período.
   paginación vive DENTRO de la rama con resultados — sin este link, ese vacío
   por página fuera de rango no ofrece ningún control para volver. `/inventario`
   y `/servicio-tecnico` usan el mismo criterio.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_WUf_vSI0allm8ovIpsbC3GvV`, con la landing y el dashboard como
+  referencia). Lo que se tomó, sólo en escritorio:
+  - **Tres bandas a todo el ancho**: los tiles, el listado y, debajo, los dos
+    paneles de análisis. Antes "Últimas ventas" compartía fila con "Cómo entró
+    la plata" (344 px fijos a la derecha) y "Cuándo vende el local" iba solo
+    abajo, estirando doce barras sobre todo el ancho. El listado es lo que se
+    viene a buscar a esta pantalla, así que gana el ancho entero.
+  - **Tiles de anchos distintos** (`1.45fr 1fr 1fr`): el de marca, que lleva el
+    importe y a veces dos líneas, pesa más que los dos conteos.
+  - **"Cómo entró la plata" y "Cuándo vende el local" mitad y mitad**; si uno
+    de los dos no se dibuja (cada uno conserva su condición), el otro ocupa la
+    fila entera.
+  - **Bajada bajo el título** de los dos paneles —"por medio de pago", "ventas
+    por hora del día" / "ventas por día de la semana"—, como en `/dashboard`.
+  - **El gráfico de horarios crece** a una fila de 180 px con barras de hasta
+    150 (antes 90/70) y se apoya en el piso de la card, para no dejar un hueco
+    al lado del panel de medios. En el teléfono también crece: es el mismo
+    nodo, y más alto se lee mejor.
+
+  Lo que **no** se tomó: Cobrado más chico que Vendido en el tile (la decisión
+  de este componente es que ninguna magnitud pesa más que la otra); el tile de
+  marca blanco (se queda en `--marca`); el cajón lateral que abría una venta
+  al hacer clic en la fila (feature nueva: el detalle es `/ventas/[id]`); las
+  flechas ‹ › de la paginación; la bajada "Hacé clic en cualquier venta para
+  ver el detalle completo" del listado (instrucción, no descripción); y la
+  barra lateral y el encabezado, que son el marco. El teléfono no cambia
+  salvo el alto del gráfico de horarios. Los frames `App / Ventas` y `Móvil /
+  Ventas` de `design/arandano.pen` quedan desactualizados respecto de esto.
+  Lo fijan `page.test.tsx` (*la composición de Juice*), `grafico.test.tsx` y
+  `horarios.test.tsx`.
 
 **En el teléfono**
 
@@ -1318,6 +1382,29 @@ El detalle de una venta: qué se vendió, cómo se pagó, y un resumen.
   del ciclo entero: un local que no usa esto no ve ninguna diferencia. Probado
   literalmente así, no por inferencia: `test/ventas.test.ts` arma una venta
   común y afirma que el HTML entero no contiene la palabra "IMEI".
+- **La composición de Juice no cambió nada de esta pantalla, y está anotado
+  por qué** (2026-12-14, generación `gen_IFUEKmgFAUjGER6K5Cu-nUvS`, pedida
+  aparte porque el listado no responde cómo se arma un detalle). Juice
+  propuso la misma estructura que ya tiene —dos columnas, "Qué se vendió" y
+  "Cómo se pagó" a la izquierda, Resumen, Detalles y la Zona de riesgo a la
+  derecha, la acción destructiva última—, así que lo que difiere es lo que
+  **no** se tomó: la columna derecha proporcional (`1.65fr / minmax(310px,
+  1fr)`) en vez de los 324 px fijos, porque "Cómo se pagó" tiene cinco
+  columnas fijas que suman 660 px y con la derecha más ancha la columna
+  "Medio" se quedaba sin lugar a 1440 px; "Correcciones" en la columna
+  izquierda, porque su lugar entre Detalles y la Zona de riesgo está escrito
+  arriba; el desglose del total alineado a la derecha sin banda, porque la
+  banda única destacada es el ancla de la pantalla (decisión de *En el
+  teléfono*); las entradas de la bitácora como recuadros, porque su
+  tratamiento es el de la bitácora de una orden de trabajo; y, como copy o
+  features inventadas, el botón "Imprimir" (entrada 14 de
+  `docs/correcciones-pendientes-del-pen.md`), el banner rojo de anulada
+  arriba de todo (la nota de anulación ocupa el lugar de la advertencia), los
+  contadores "3 ítems" / "1 registro" en los títulos y un diálogo modal para
+  confirmar la anulación (acá la confirmación es en dos pasos sobre el mismo
+  botón, ver `formularios.tsx`). Ningún test nuevo: los de
+  `page.test.tsx` que fijan las dos columnas (`lg:w-[324px]`) y el orden
+  siguen siendo los que mandan.
 
 **En el teléfono**
 
@@ -1448,6 +1535,36 @@ El listado de artículos, con buscador, filtro de tipo y chips de estado
   de la rama con artículos — sin este link, ese vacío por página fuera de
   rango no ofrece ningún control para volver. Mismo criterio que ya usaba
   `/ventas`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_mvLe9ZwOAdIVUn75u9I8fX0R`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura que ya tiene —filtros arriba
+  cruzando las dos columnas, el árbol a la izquierda en ~250 px, el listado
+  en una card con las mismas seis columnas y la paginación al pie—, así que
+  lo que se tomó es ritmo y jerarquía:
+  - **Más aire por fila** en escritorio (`lg:py-3`, antes 11 px) y el
+    **nombre en semibold**, que es lo que se busca. El padding horizontal de
+    las celdas se queda en 7 px: la columna de precio mide 140 y tiene que
+    entrar "≈ $ 1.420.000 · 15/10".
+  - **El vacío centrado, con el ícono en un cuadro de acento** (`bg-accent
+    text-primary`, `package`), mismo tratamiento que `/clientes`; también en
+    el teléfono. Los textos y los links de cada caso no cambian.
+  - **La paginación como banda tenue** (`bg-muted/50`) al pie de la card.
+
+  Lo que **no** se tomó: los filtros dentro de su propia card (ni `/ventas`
+  ni `/clientes` la tienen, y la fila de filtros es la misma en las tres); el
+  código en letra monoespaciada (va en Archivo, como el precio); la columna
+  de 256 px (son 248); los rótulos de columna a 11,5 px (la escala del
+  sistema es 10 px); el ancho máximo de 1320 px centrado (ninguna pantalla de
+  la app lo tiene); y las columnas alineadas arriba (el panel se estira con
+  el listado). Como features inventadas: la fila que abría la ficha en un
+  panel lateral con "Cerrar" / "Editar artículo" (la ficha es
+  `/inventario/[id]`), un menú contextual por rama con "Renombrar / Mover
+  categoría / Borrar" y un modal "Nueva categoría" con "Ubicación" (el ABM
+  vive en el panel, con sus propios controles), la ✕ para limpiar el
+  buscador y el marco (barra lateral con "Reportes", el plan del local). Lo
+  fija `page.test.tsx` (*la composición de Juice*).
 
 **En el teléfono**
 
@@ -1621,6 +1738,13 @@ stock inicial (`design/arandano.pen`, frame `App / Artículo nuevo`).
   botón que dispara vive arriba y el HTML exige que sea descendiente del
   `<form>`. `FormularioDeAlta` (`formularios.tsx`) arma la pantalla entera,
   ya no sólo el cuerpo.
+- **Sin generación de Juice propia, y sin cambios** (2026-12-14). Su
+  composición se deduce de las dos de este grupo: las cards son
+  `CardDelFormulario`, la misma de "Datos" y "Unidades" en la ficha, y Juice
+  (`gen_HMXFvH3kEGfHHK94Phmhh6bd`) no le cambió nada a esa card. Lo único que
+  la ficha tomó —tiles a todo el ancho, columnas 1.85 / 1, la franja del
+  costo— no tiene equivalente acá: el alta no tiene tiles, y sus dos
+  columnas (contenido + 420 px de "Stock inicial") ya están razonadas arriba.
 
 **En el teléfono**
 
@@ -1642,8 +1766,9 @@ borde.
 
 ## `/inventario/[id]`
 
-La ficha de un artículo, en dos columnas: a la izquierda las métricas, mover
-stock y el historial; a la derecha los datos editables, "Precios por forma de
+La ficha de un artículo: los tiles de métricas a todo el ancho (desde el
+2026-12-14, ver *Decisiones*) y debajo dos columnas: a la izquierda cargar
+costo, mover stock, las unidades y el historial; a la derecha los datos editables, "Precios por forma de
 pago" y "Cómo se movió" (`design/arandano.pen`, frame `App / Artículo ficha` —
 el panel de precios no está dibujado ahí, ver *Decisiones* más abajo).
 
@@ -1807,8 +1932,9 @@ el panel de precios no está dibujado ahí, ver *Decisiones* más abajo).
   middot que no está en el teclado argentino, y tipear sólo "Apple" creaba un
   rubro raíz nuevo en silencio. `SelectorDeCategoria`
   (`selector-categoria.tsx`) es ahora el único control, en orientación
-  `columna` acá (la card mide 324 px; en fila los dos selects quedan en ~150
-  px cada uno, donde "Vidrios templados" no entra). `editarArticulo` recibe
+  `columna` acá (la card mide 324 px —desde el 2026-12-14, entre 300 y ~400—;
+  en fila los dos selects quedan en ~150 px cada uno, donde "Vidrios
+  templados" no entra). `editarArticulo` recibe
   el id de la rama elegida (`categoriaId`, requerido) y lo resuelve con
   `ramaElegida` adentro de la misma transacción del `UPDATE` — la contraparte
   de `asegurarCategoria` para una rama que ya existe en vez de crearla. `null`
@@ -2014,6 +2140,44 @@ el panel de precios no está dibujado ahí, ver *Decisiones* más abajo).
   catch de `crearArticulo`— no se puede distinguir del choque del SKU, porque
   bajo `arandano_app` Postgres retiene el `DETAIL` del error. Alcanza a las
   tres puertas de una: el alta, el ingreso de mercadería y el switch.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, generación `gen_HMXFvH3kEGfHHK94Phmhh6bd`, pedida
+  aparte porque el listado no responde cómo se arma una ficha con
+  formularios). Lo que se tomó, sólo en escritorio salvo donde se dice:
+  - **Los tiles a todo el ancho**, arriba de las dos columnas y debajo del
+    switch, en vez de encabezar la columna izquierda. Salen por una prop
+    propia (`metricas` de `FichaDeArticulo`); en ~800 px el pie del margen
+    con cotización ("margen 31,2 % · con el dólar a $ 1.450 del 18/10") no
+    entraba en un cuarto de fila. En el teléfono el orden no cambia: los
+    tiles ya eran el primer bloque después del switch.
+  - **Las columnas pesan 1.85 / 1**, con un piso de 300 px a la derecha, en
+    vez de 324 px fijos: en una pantalla ancha crece "Datos" y no sólo el
+    historial. La izquierda sigue alcanzando para la fila de "Unidades" (ver
+    *La card "Unidades" vive en la columna IZQUIERDA*); "Datos" sigue con los
+    selectores apilados, porque en el piso de 300 px no entran en fila.
+  - **"Cargar costo" como franja**: el rótulo a la izquierda, el campo (220
+    px) y el botón a la derecha, en una línea; el aviso del resultado baja a
+    su propia línea con `lg:order-last`, sin cambiar el orden del DOM ni el
+    teléfono.
+  - **El switch con el ícono `smartphone` en un cuadro de acento**, el mismo
+    de la card "Unidades" (sólo escritorio: a 390 px le comería ancho al
+    texto).
+
+  Lo que **no** se tomó: una bajada bajo el título de cada card ("Sumá
+  unidades que entraron al local", "Calculados según tus planes vigentes",
+  "Información básica y clasificación", etc.: texto nuevo que no agrega un
+  dato); los rótulos de botón de Juice ("Guardar costo", "Registrar
+  ingreso", "Ajustar stock", "Cargar IMEI" — los de la pantalla son "Cargar
+  costo"/"Corregir costo", "Ingresar", "Corregir"); su descripción del
+  switch ("Activá esta opción si…"; se queda "Cada unidad se identifica y se
+  vende por separado"); Categoría y Marca lado a lado en "Datos" (ver arriba);
+  el número de unidades encima de cada barra de "Cómo se movió" (dato que
+  hoy no se muestra); el IMEI en monoespaciada; el contador de "Unidades"
+  como chip lila (es meta, 11 px muted, de `CardDelFormulario`); el ancho
+  máximo centrado; las sombras del tile de marca. Como features inventadas:
+  un toast al guardar y opciones de categoría y marca que el local no tiene
+  ("Auriculares", "Xiaomi", "Genérica"). Lo fijan `[id]/page.test.tsx`,
+  `formularios.test.tsx` y `unidades.test.tsx` (*la composición de Juice*).
 
 **En el teléfono**
 
@@ -2092,6 +2256,34 @@ para después mandarles ofertas (spec
   el alta (diálogo) y el CSV no.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 40 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_-uQOvPyAyZmf-NqBYA8oU6zq`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura que ya tiene —filtros en una
+  fila, una card con una fila por cliente, el vacío centrado—, así que lo que
+  se tomó es jerarquía y ritmo, sólo en escritorio salvo el vacío:
+  - **Más aire por fila** (`lg:py-[14px]`, antes 11) y el nombre y las compras
+    en semibold: lo que se busca y lo que se compara.
+  - **El aviso** ("Se ven los primeros 200…", "Nadie coincide…") como banda
+    tenue (`bg-muted/50`) sobre la lista.
+  - **El vacío** con el ícono en un cuadro de acento (`bg-accent
+    text-primary`) y el título con el rol *Título de card*: es lo primero que
+    ve un local nuevo (y lo que abre el smoke del canario).
+  - **El consentimiento en su propio recuadro** (`bg-muted`, borde), en el
+    diálogo de "Cliente nuevo" y en la ficha, que comparten los campos.
+
+  Lo que **no** se tomó: "Buscar" como botón primario (el primario de la
+  pantalla es "Cliente nuevo", en el encabezado); la fila apilada en el
+  teléfono con compras y alta abajo (la de hoy ya entra en 390 px, decisión
+  *Filas y no una tabla*); sacar el chevron de la fila; el ancho máximo de
+  1120 px centrado (ninguna pantalla de la app lo tiene y el encabezado no lo
+  acompaña). Como features inventadas: la fila que abría la ficha en un modal
+  con "Cancelar" y un resumen de compras (la ficha es `/clientes/[id]`), la ✕
+  para limpiar el buscador, el filtrado en vivo sin "Buscar" (rompe *Funciona
+  sin JavaScript*) y un toast al guardar; y el marco (barra lateral con
+  "Reportes", el plan del local). Lo fija `page.test.tsx` (*la composición de
+  Juice*).
 
 ## `/clientes/[id]`
 
@@ -2126,6 +2318,29 @@ técnico.
   distinguirlos.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 40 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, generación `gen_lumtHNEb4BKUGRDfJBf4XNyx`, pedida
+  aparte porque el listado no responde cómo se arma una ficha con un
+  formulario). Lo que se tomó, sólo en escritorio:
+  - **Los datos pesan más que la historia**: dos columnas `1fr / 1.15fr` en
+    vez de la historia flexible y los datos en 360 px fijos. Con 360 px,
+    Teléfono y Email —lado a lado desde `sm:`— quedaban en ~156 px cada uno y
+    un email común no entraba; las filas de compras son cortas y no necesitan
+    el ancho.
+  - **El chip "Anulada" al lado del importe tachado**, en la misma línea, y
+    no debajo: la fila de una anulada no crece.
+  - **El consentimiento en su propio recuadro** (ver `/clientes`).
+
+  Lo que **no** se tomó: los datos a la **izquierda** (el orden historia /
+  datos está escrito en `FichaDelCliente`, "como el detalle de una venta", y
+  en el teléfono los datos siguen yendo primero); los contadores "2" / "1" al
+  lado de los títulos de Compras y Servicio técnico (texto nuevo, mismo
+  criterio que en `/ventas/[id]`; el tope ya lo dice el aviso); las cards sin
+  la banda del título (es el patrón de card de toda la app); "Guardar cambios"
+  alineado a la derecha; el estado de la orden como chip de color (hoy es
+  texto, y colorear estados es una decisión de `/servicio-tecnico`, no de
+  esta ficha); el ancho máximo centrado; y, como features inventadas, un toast
+  al guardar. Lo fija `[id]/page.test.tsx` (*la composición de Juice*).
 
 ## `/servicio-tecnico`
 
@@ -2185,6 +2400,35 @@ Servicio Técnico):
 - **El subtítulo del Topbar** ("N equipos en el local · el más viejo hace N
   días") se completó en este ciclo: el comentario que dejaba pendiente el ciclo
   del shell decía textualmente "para el ciclo del tablero", y éste lo fue.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_YeXsegZnWqQbFO-k6QNTU8S1`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —chips, buscador, una card
+  con la tabla de cinco columnas y el pie con el rango—, así que se tomó ritmo
+  y agrupación, sólo en escritorio:
+  - **El buscador y el selector de mes comparten una fila**: el campo con un
+    tope de 360 px y su nota al lado, el "‹ mes ›" a la derecha. Antes el mes
+    abría una fila propia entre el buscador y el listado.
+  - **El selector de mes es un solo grupo con borde**, con las flechas sin
+    borde propio adentro.
+  - **Más aire por fila** (13 px arriba y abajo, antes 11) y en el encabezado
+    de la card. Los anchos de columna no cambian: con las de plata a 104 px,
+    el padding lateral de Juice partía los montos.
+  - **El pie como banda tenue** (`bg-muted/50`), con el rango en el color del
+    texto: es el dato; la nota de al lado sigue apagada.
+
+  Lo que **no** se tomó: el chip seleccionado en lila con el conteo en una
+  pastilla sólida (el sólido `--primary` sale de la maqueta, y es color); el
+  conteo de cada chip dentro de su propia pastilla; la antigüedad en rojo a
+  partir de 14 días y la ganancia en verde (color, y una regla de "viejo" que
+  el producto no tiene); la nota del encabezado en gris (sigue en
+  `text-primary`); los títulos "Resultados de búsqueda" / "Equipos
+  entregados" y el vacío "Probá con otro número…" (copy inventado: el
+  producto ya tiene sus vacíos y su aviso de búsqueda); la cruz para limpiar
+  el buscador y la fila entera clickeable con un toast (features nuevas); y
+  la barra lateral y el encabezado, que son el marco. El teléfono no cambia.
+  Lo fija `page.test.tsx` (*la composición de Juice*).
 
 **En el teléfono**
 
@@ -2281,6 +2525,15 @@ Servicio Técnico):
   (con el aviso de que la clave no se imprime), Qué le pasa (falla, accesorios,
   daños) y "Qué se imprime" — un panel puramente informativo, sin inputs, con
   los cuatro puntos que ya explicaba el ticket.
+- **La composición de Juice no cambia esta pantalla, y está anotado por qué**
+  (2026-12-14). No se pidió una generación aparte: la de la ficha
+  (`gen_UND0o3Uj338qE3chI7Pampni`) responde cómo se arman sus cards
+  —encabezado en Archivo, campos apilados con su rótulo, botón a la
+  derecha—, y es lo que esta pantalla ya hace en sus cuatro cards. Lo que
+  Juice dibuja distinto en los formularios (rótulos de 13 px en el color del
+  texto, el "$" adentro del campo de monto) es tipografía y adorno, no
+  composición. Sigue con sus dos columnas (`flex-1` / 420 px): la derecha
+  lleva un textarea y una lista de cuatro renglones, y no pierde nada fija.
 
 **En el teléfono**
 
@@ -2401,6 +2654,38 @@ Servicio Técnico):
   firma el evento de apertura de la bitácora (`crearOrden` le asigna el mismo
   `usuarioId` a los dos), así que ese dato ya sale de ahí sin repetir la
   consulta.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, generación `gen_UND0o3Uj338qE3chI7Pampni`, con la
+  landing y el dashboard como referencia). Lo que se tomó, sólo en
+  escritorio:
+  - **El paño "ESTADO ACTUAL" a todo el ancho, arriba de las dos columnas**
+    (junto con el aviso de anulada): es lo primero que se mira y lo que más se
+    toca. `FichaDeOrden` suma la ranura `cabecera`, que va primero en el DOM,
+    así que el teléfono lee el mismo orden que antes.
+  - **Columnas proporcionales, 1.45 / 1**, en vez de la bitácora fija en
+    380 px: con el paño fuera de la izquierda, Cliente y Equipo siguen lado a
+    lado sin apretarse a 1024 px (antes la izquierda quedaba en ~340 px ahí).
+  - **Adentro del paño**: más aire, una línea tenue (el mismo
+    `--marca-foreground` translúcido de los botones fantasma) entre "dónde
+    está" y "a dónde puede ir", y la nota en la misma fila que los botones de
+    transición —que bajan a otra línea si no entran—. Con el paso de cobro
+    abierto, todo sigue apilado como antes.
+
+  Lo que **no** se tomó: **el reparto de las cards entre columnas** —Juice
+  pone Falla y Plata a la izquierda y Cliente, Equipo y la bitácora a la
+  derecha—, porque obligaba a reordenar el DOM (o usar `order-*`) y eso
+  cambia el orden de lectura del teléfono y de un lector de pantalla, el
+  mismo motivo por el que el listado no usa `order-*`; el diagnóstico
+  apilado (en Juice la columna es más angosta; acá el par entra en una
+  fila); la cita del cliente en un paño lila con borde violeta, la ganancia
+  en un paño con el monto en verde, "Append-only" como pastilla y el hover
+  rojo de "Sin reparación" (todo color); el "$" adentro de los campos de
+  monto; y el copy de ejemplo que inventó (el diagnóstico "Pin de carga
+  USB-C con sulfato…", la nota "Aprobó el presupuesto por WhatsApp", la
+  clave "PIN 4829", el placeholder "Anotá qué encontraste…"). Los botones de
+  transición siguen siendo los de `TRANSICIONES`, el primero como
+  principal. Lo fijan `formularios.test.tsx` y `[id]/page.test.tsx` (*la
+  composición de Juice* / *el paño sube a la cabecera*).
 
 **En el teléfono**
 
@@ -2544,7 +2829,10 @@ que abrió el ciclo ("crédito en 1 pago 10 %, crédito en cuotas 40 %").
   Queda anotado en `docs/correcciones-pendientes-del-pen.md`, entrada 22. El
   layout, la card y el título reusan los roles que las otras cinco pantallas de
   tabla ya comparten.
-- **Y es la única pantalla de la aplicación sin su rediseño de teléfono.** En el
+- ~~**Y es la única pantalla de la aplicación sin su rediseño de teléfono.**~~
+  **Ya no es cierto**: el teléfono muestra los planes como tarjetas
+  (`TarjetasDePlanes`, `formularios.tsx`), así que la deuda de abajo quedó
+  saldada en algún ciclo posterior. Se conserva el texto como historia. En el
   teléfono las dos cards se apilan y la tabla scrollea adentro de la suya, en vez
   de volverse tarjetas con el patrón `lg:contents` que las otras cinco tablas
   comparten desde el ciclo del teléfono: es legible y operable, no es el
@@ -2552,6 +2840,35 @@ que abrió el ciclo ("crédito en 1 pago 10 %, crédito en cuotas 40 %").
   tiene un frame `Móvil / …` del que derivarlo. Deuda declarada, no un olvido —
   misma entrada 22, que además cuenta el defecto de colapso que el merge sí tuvo
   que arreglar (la tabla quedaba en cero de ancho abajo de ~424 px).
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_uW6GRT8D061r45-1zu4qUMOg`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —tabla ancha a la izquierda,
+  la ayuda en una columna de 360 px a la derecha, las mismas seis columnas—,
+  así que se tomó ritmo y agrupación:
+  - **"Cómo se usa esto" con el mismo encabezado que "Los planes del local"
+    también en escritorio** (borde abajo, rol *Título de card*), en vez del
+    rótulo en negrita adentro del padding que dibuja `E3iYW`: las dos cards se
+    leen como pares, y el título deja de estar escrito dos veces en el DOM.
+  - **Cada ayuda en su propio paño tenue** (`lg:bg-muted`, `rounded-lg`), sólo
+    en escritorio.
+  - **Más aire por fila** en la tabla (14 px, antes 11); la tabla sólo se
+    monta en escritorio, así que el teléfono no cambia.
+  - **El vacío** con el ícono en un cuadro de acento y el título con el rol
+    *Título de card*, como en `/clientes` y `/caja`.
+
+  Lo que **no** se tomó: el recargo como pastilla de color —verde el
+  descuento, lila el recargo— (un descuento no es un estado "ok", y el
+  porcentaje ya lleva su signo); "Baja" en rojo (la baja es lógica y se
+  deshace con "Reactivar" en la misma celda: no es destructiva); las cuotas
+  centradas; el título de la card en 16 px y 700 (sigue el rol *Título de
+  card*); la tabla sin fondo en el encabezado; el ancho máximo de 1280 px
+  centrado. Como features inventadas: una vista previa en vivo del precio de
+  ejemplo dentro del diálogo, el título "Editar plan" (sigue siendo
+  `Editar "<nombre>"`), un toast propio y el marco (barra lateral con
+  "Reportes" y el plan del local). Lo fija `formularios.test.tsx` (*la
+  composición de Juice*).
 
 ## `/plan-canje`
 
@@ -2612,6 +2929,35 @@ donde cada vendedor le preguntaba al dueño cuánto se paga por cada equipo.
   cuenta corre en el cliente.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 39 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_iNoHIL4zH3qAy6wbe6Tpx-6y`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —las preguntas a la
+  izquierda, la cuenta a la derecha, la banda al pie—, y de ahí se tomó, todo
+  con `lg:` (el teléfono no cambia):
+  - **Dos columnas casi iguales** (1,05 a 0,95) en vez de la cuenta en 380 px
+    fijos: la cuenta pesa lo mismo que las preguntas.
+  - **Más aire entre las tres preguntas** (24 px): son tres pasos.
+  - **Las líneas de la cuenta separadas por un filete**, como un ticket.
+  - **La cotización del dólar separada de las líneas** por un filete, con el
+    campo a la derecha del rótulo y la ayuda abajo.
+  - **El equipo elegido en un paño tenue** (`bg-muted`).
+
+  Lo que **no** se tomó: **la banda pegada al pie de la card, a todo el ancho
+  y en columna** (rótulo, línea y número apilados) — choca con la decisión de
+  arriba de que la banda tiene el mismo markup que la del total de `/vender`;
+  **el aviso de sin cotización en rojo** con ícono de alerta y `role="alert"`
+  — "sin cotización es una respuesta, no un error"; los importes de las líneas
+  y el campo de batería en Archivo (las líneas no son el rol Importe); las
+  preguntas en 14 px y en el color del texto (siguen con el rol de rótulo de
+  los formularios); el sufijo "%" dibujado dentro del campo de batería (se
+  puede tipear "88 %"); el resultado de la búsqueda como desplegable flotante
+  con sombra; el valor del usado en verde; el ancho máximo de 1120 px
+  centrado. Como features inventadas: un modal "Editar valores" con la tabla
+  adentro (el enlace sigue yendo a `/plan-canje/valores`), un toast propio,
+  stock y meta por resultado de búsqueda distintos de los reales, y el marco.
+  Lo fija `calculadora.test.tsx` (*la composición de Juice*).
 
 ## `/plan-canje/valores`
 
@@ -2666,6 +3012,35 @@ el rango de batería, y en qué moneda.
   los avisos son del cliente.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 39 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, mismo método; generación
+  `gen_QRQ2e2pC49pxfR7fYEt7Ju3C`, pedida aparte porque la calculadora no tiene
+  tabla). Juice propuso la misma estructura —tabla ancha y una columna de
+  336 px con rangos, moneda y ayuda—, y de ahí se tomó:
+  - **Las cuatro cards con el mismo encabezado** (filete abajo, rol *Título
+    de card*): "Moneda de la tabla" y "Cómo se usa esto" lo ganan, en los dos
+    anchos —en el teléfono también, porque son cards apiladas iguales a las
+    otras—; la segunda deja de ser un rótulo en negrita adentro del padding,
+    igual que la card homónima de `/formas-de-pago`. Las ayudas, con más aire
+    entre sí (12 px).
+  - **El alta de rango en escritorio**: Desde y Hasta a media card cada uno y
+    "Agregar rango" abajo, a todo el ancho; en 340 px, los tres en una línea
+    dejaban el botón colgando. La edición de un rango en su fila no cambia.
+  - **Más aire por fila** en la tabla (13 px, antes 11).
+  - **El vacío "Primero, los rangos de batería"** con el ícono en un cuadro de
+    acento y el título con el rol *Título de card*, como en `/clientes`,
+    `/caja` y `/formas-de-pago`.
+
+  Lo que **no** se tomó: "Borrar" en gris y rojo sólo al pasar el puntero
+  (borra con sus valores y no hay papelera: es destructivo y se dice); los
+  valores de las celdas en Archivo; una pastilla "US$" al lado del título de
+  la moneda (repite lo que el texto ya dice); viñetas en vez del ícono de
+  información; el ancho máximo de 1360 px centrado; los `type="number"` (la
+  pantalla acepta "85 %" y la coma decimal). Como copy inventado: la bajada
+  "Toma de equipos por modelo y condición de batería" de la card de la tabla
+  y la ayuda "Dejá una celda vacía si el local no toma ese equipo." al pie
+  (ya lo dice "Cómo se usa esto"); y un toast propio y el marco. Lo fija
+  `valores/formularios.test.tsx` (*la composición de Juice*).
 
 ## `/usuarios`
 
@@ -2742,6 +3117,41 @@ Usuarios`).
   "Agregar a alguien", en Archivo 15px/600), el título de la card de Reglas usa
   la pila del sistema a 13px/700 — el relevamiento escrito los agrupaba a los
   tres. En el teléfono la maqueta invierte esa excepción: ver más abajo.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_XQtb-Dg4_CVwIvI992RxYf2Y`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —tabla del equipo ancha, una
+  columna de 352 px con el alta y las reglas—, así que se tomó ritmo y
+  detalle, sin tocar quién puede qué ni el reparto de switches:
+  - **Más aire por fila** en la tabla (14 px, antes 11), sólo en escritorio.
+  - **El nombre de un desactivado en `text-muted-foreground`**, en los dos
+    anchos: el chip lo dice, el nombre lo acompaña.
+  - **Cada regla con su escudo en un cuadro de acento** de 24 px en escritorio,
+    como los vacíos de `/clientes` y `/caja`; en el teléfono sigue el escudo
+    suelto en `--ok` del frame `NIyHG`. Las dos, con más aire entre sí.
+  - **El aviso del límite del plan** con el texto a la izquierda y "Disponible
+    en …" a la derecha, en escritorio.
+
+  Lo que **no** se tomó: **el aviso de la clave adentro de la card del
+  equipo**, al pie de la tabla (en el teléfono va primero, arriba de todo, y
+  eso necesita que sea una pieza aparte); **el título de "Dos reglas" igual
+  que los otros dos** (en escritorio sigue en la pila del sistema a 13/700,
+  la decisión de arriba atada al `.pen` y a sus tests — `/formas-de-pago` sí
+  unificó su caso homólogo: queda para que el dueño decida si esta pantalla
+  lo sigue); "Baja" en rojo y "Reactivar" en verde (la baja se deshace con
+  "Reactivar": no es destructiva); el chip de dueño en `--marca` sobre lila;
+  el botón de permisos con borde; los chips en pastilla de radio completo y
+  12 px; el aviso del límite en lila; el ancho máximo de 1280 px centrado.
+  Como copy y features inventadas: la marca "Vos" en la fila propia, "Acceso
+  total" en la celda de Permisos de un dueño (la celda va vacía a propósito,
+  ver arriba), las bajadas de las cards ("Administrá accesos, claves y
+  permisos de cada persona.", "Creá el acceso para un nuevo integrante."), un
+  enlace "Generar" contraseña, "Copiala y pasásela por un canal seguro", un
+  botón para cerrar el aviso de la clave, la segunda oración de la primera
+  regla ("Si sos el único dueño, no podés darte de baja hasta nombrar a
+  otro."), el botón "Ver plan Profesional" y el marco. Lo fijan
+  `formularios.test.tsx` y `page.test.tsx` (*la composición de Juice*).
 
 **En el teléfono**
 
@@ -2972,6 +3382,45 @@ que es la aplicación de WhatsApp Business en su celular.
 - **`activo` se sigue escribiendo como `modo === 'TODOS'`** aunque la pantalla
   ya no lo lea: la imagen anterior sólo lee esa columna, y así un rollback
   durante una prueba deja al bot callado. Se borra en un deploy posterior.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_eIknMN8K6FuRcpQClnkN84WI`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —cuatro cards a la izquierda,
+  "Este mes" y "Qué contesta" a la derecha—, así que se tomó ritmo y
+  agrupación, sin tocar el modo, las acciones, el gate ni quién ve qué:
+  - **"El número"**: en escritorio, el número con su fecha a la izquierda y
+    "Desconectar" a la derecha, en la misma línea, y la aclaración abajo en un
+    paño tenue (`lg:bg-muted`). En el teléfono, el orden de siempre (los
+    envoltorios son `contents` y el botón va con `order-last`).
+  - **La leyenda del modo en el mismo paño tenue**, en escritorio; armada para
+    «Todos» sigue en semibold sobre ese paño.
+  - **Los números de prueba como lista plana** separada del alta por un
+    filete, sin la caja alrededor, en escritorio.
+  - **"Qué contesta"**: lo que sí hace en el color del texto y lo que no,
+    abajo y aparte, separado por un filete (escritorio).
+  - **La invitación a conectar** con el ícono en un cuadro de acento arriba
+    del título, como los vacíos de `/clientes` y `/caja` (los dos anchos).
+  - Más aire entre el título de cada card y su contenido (16 px, escritorio).
+
+  Lo que **no** se tomó: **un botón "Conectar mi WhatsApp" dentro de la card
+  de invitación** — el disparador vive en el encabezado, en dos copias con la
+  misma guarda (`test/permisos-en-las-dos-copias.test.ts`), y una tercera
+  sería otra puerta que vigilar; la proporción 1,65 a 1 entre columnas (la
+  derecha sigue en 360 px, que a ese ancho es casi lo mismo); el número y el
+  consumo en Archivo, grandes y en `--marca` (la única superficie de marca de
+  una pantalla es su ancla, y ésta no tiene una); la pastilla verde
+  "Conectado" junto al título (lo dice la bajada del encabezado);
+  "Desconectar" en rojo; la leyenda armada en un paño ámbar (el ámbar ya lo
+  lleva la pastilla de «Todos»); «Todos» elegido en lila; los íconos de "Qué
+  contesta" en círculos verdes; el ancho máximo de 1120 px centrado. Como
+  copy inventado: "Escaneás un QR desde WhatsApp Business…" (se conecta con
+  la cuenta de Facebook del negocio, no con un QR), la ayuda "En una frase
+  corta. Le da contexto al bot…" y "Incluí horarios, dirección, envíos y
+  formas de pago." (siguen las de la pantalla), el contador en rojo cerca del
+  tope, un toast propio y el marco. **No hay bandeja en tiempo real en esta
+  pantalla** (ver el primer párrafo): no había socket que cuidar. Lo fija
+  `formularios.test.tsx` (*la composición de Juice*).
 
 ## `/dashboard`
 
@@ -3149,6 +3598,41 @@ julio" compara contra el 1–21 de julio, no contra el 21–31 de julio). Ver
   apariciones en las DOS direcciones, mismo criterio que ya fija
   `test/permisos-en-las-dos-copias.test.ts` para el resto de las pantallas
   con un control duplicado.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, primera pantalla de la app con el método de
+  `docs/sistema-de-diseno.md`, *En la aplicación, Juice da dirección y este
+  sistema manda*; generación `gen_kTxAilKanCiQMYSfaQpY9ffC`, pedida con la
+  landing como referencia). Lo que se tomó:
+  - **Fila de rango**: el segmentado a la izquierda; a la derecha el período
+    en negrita y "Comparado con…" en gris, como texto y no como chip.
+  - **Tiles de anchos distintos** en escritorio
+    (`1.35fr 1fr 0.95fr 1fr 1.15fr`; sin `COSTOS`, los tres primeros): el de
+    marca el más ancho, "Ticket promedio" el más angosto.
+  - **Paneles en dos filas cruzadas**: barras (7) con medios (5), categorías
+    (5) con el ranking (7). Antes las barras ocupaban una fila entera y los
+    otros tres se apretaban con anchos fijos de 344 y 400 px.
+  - **"Últimos 14 días" pasa a bajada bajo el título** (`EncabezadoDePanel`
+    acepta `bajada`), y las barras crecen a 210 px con un máximo de 28 px de
+    ancho cada una.
+  - **Medios con anillo y leyenda lado a lado** en escritorio (anillo de 168
+    px), porque el panel dejó de ser una columna angosta.
+  - **Categorías pasa de anillo a lista de barras** (importe, porcentaje y
+    una barra del porcentaje sobre el total): eran dos anillos en la misma
+    pantalla y los nombres de rama largos se truncaban en la leyenda.
+  - **El ranking pasa a tabla** (Artículo / Cant. / Total) con el puesto en
+    un recuadro.
+
+  Lo que **no** se tomó, a propósito: el tile de marca blanco con borde de
+  Juice (se queda en `--marca`, el ancla del sistema); el copy que Juice
+  agregó y la pantalla no respalda ("136 en el período anterior", "Por venta
+  cobrada", un delta en puntos del margen, "de ganancia", "Participación
+  sobre lo cobrado" —las categorías suman lo vendido—, un promedio por día);
+  y su barra lateral y encabezado, que son el marco de todas las pantallas y
+  van en su propio ciclo. La barra del ranking proporcional al primero **se
+  quedó**, debajo del nombre, aunque Juice no la dibujaba. Los frames
+  `App / Dashboard` y `Móvil / Dashboard` de `design/arandano.pen` quedan
+  desactualizados respecto de esto. `paneles.test.tsx` y `page.test.tsx` fijan
+  la composición.
 
 ## `/caja`
 
@@ -3198,6 +3682,38 @@ Abrir, cerrar y registrar movimientos NO viven acá: viven en el chip de caja de
 - **Sin `--marca`**: ningún número de un historial se dice en voz alta.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 42 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_GLTrt0DcMzbuE-EAkpYj4DB4`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —filtro arriba, una card con
+  una fila por cierre, seis cifras por moneda, el detalle plegado—, así que
+  lo que se tomó es ritmo y agrupación, sólo en escritorio salvo el chevron y
+  el vacío:
+  - **Más aire por fila** (`lg:py-[18px]`, antes 12) y la ventana del turno
+    en semibold, **en la misma línea que "Abrió … · cerró …"**.
+  - **Cada moneda en su propio paño tenue** (`lg:bg-muted`, `rounded-lg`): con
+    dólares, Pesos y Dólares se leen como dos bloques y no como doce cifras
+    seguidas.
+  - **Un chevron en el `<summary>`** que gira al abrir (`group-open:`), en
+    lugar del triángulo del navegador; sigue siendo un `<details>` nativo.
+  - **El aviso del tope** como banda tenue (`bg-muted/50`), como en
+    `/clientes`.
+  - **El vacío** con el ícono en un cuadro de acento y el título con el rol
+    *Título de card*, como en `/clientes`.
+
+  Lo que **no** se tomó: "cuadra" como chip verde (la decisión es resaltar la
+  diferencia sólo si no es cero; con un chip en cada fila el ámbar deja de
+  destacarse); el aviso del tope en ámbar (no es una advertencia, es un
+  límite de la consulta); el tipo de movimiento como chip de color, con
+  Egreso en rojo, y los montos de ingreso en verde (el rojo es de error y un
+  egreso no lo es; los montos siguen con la cara de *Importe* y el signo); el
+  filtro dentro de una card (el de `/ventas`, que es el mismo, va suelto); el
+  contador como pastilla; las cifras en dos columnas en el teléfono (las tres
+  de hoy entran en 390 px); el ancho máximo de 1040 px centrado. Como features
+  inventadas: el primer cierre desplegado de entrada, un toast, y el marco
+  (barra lateral con "Reportes" y el plan del local). Lo fija `page.test.tsx`
+  (*la composición de Juice*).
 
 ## `/facturacion`
 
@@ -3251,6 +3767,40 @@ segmentado y los chips de `/usuarios`.
   contesta que no emite Factura A común no puede guardar.
 - **Un CUIT, un local.** Si otro local ya lo tiene cargado, se rechaza sin
   decir de quién es.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_l6V8GvPI2Ne1P3_buW6ly9gQ`, con la landing y el dashboard como
+  referencia). Es sólo presentación: ni un campo, una validación, una action,
+  un estado fiscal ni una condición de cuándo se dibuja cada card cambió.
+  Juice propuso la misma estructura —dos cards apiladas, el chip de estado en
+  el título, los cinco pasos, el CUIT para copiar—, así que se tomó ritmo y
+  jerarquía:
+  - **Los botones en un pie**: en escritorio, una banda tenue (`bg-muted/50`)
+    con borde arriba y los botones a la derecha, separada del formulario; en
+    el teléfono siguen a todo el ancho debajo de lo último.
+  - **Cada paso con su número en un cuadro de acento** (`bg-accent`,
+    `text-primary`, Archivo): se lee como un trámite. Sigue siendo un `<ol>`;
+    el número dibujado es `aria-hidden`.
+  - **El CUIT de Arándano es lo más grande de la card** (Archivo 20 px, rol
+    propio `.cuit` en `tipografia.module.css`), sin `--marca`: es un dato
+    para tipear en ARCA, no una cifra que se diga en voz alta.
+  - **La aclaración del punto de venta como banda tenue con ícono**: es una
+    condición del trámite, no una nota al pie.
+  - Un poco más de aire entre bloques en escritorio (18 px).
+
+  Lo que **no** se tomó: CUIT y punto de venta en una misma fila con la
+  condición fiscal debajo (cambia el orden del formulario y con él el del
+  tabulador); una condición fiscal preseleccionada en la maqueta (se pregunta,
+  no se infiere); el chip con un punto de color (los chips de la app no lo
+  llevan); la opción elegida del control segmentado en violeta (sigue el
+  control de `/usuarios`); la banda verde con ícono cuando está verificada (el
+  chip ya lo dice en verde; dos verdes para un estado es ruido); los mensajes
+  del guardado como texto en el pie (siguen siendo `Alert`, el mismo de toda
+  la app); el ancho de 704 px (queda en 640). Como features inventadas: un
+  botón "Copiar" al lado del CUIT (el número ya se selecciona entero con
+  `select-all`), un toast, y el marco (barra lateral con "Reportes" y el plan
+  del local). Lo fija `cuerpo.test.tsx` (*la composición de Juice*).
 
 **Lo que la verificación no prueba**: que el punto de venta exista. Medido
 contra homologación el 2026-11-30, ARCA contesta "último comprobante: 0" tanto

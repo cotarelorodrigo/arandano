@@ -113,15 +113,28 @@ function BotonDeBorrar({ alConfirmar, enCurso }: { alConfirmar: () => void; enCu
 /** Los dos bordes de un rango, para el alta y la edición. `type="text"` con
  *  `inputMode="numeric"`: el servidor acepta "85 %" con el signo, y un input
  *  numérico lo rechazaría antes de llegar. */
-function CamposDeRango({ rango, pendiente, sufijo }: { rango?: RangoVisible; pendiente: boolean; sufijo: string }) {
+function CamposDeRango({
+  rango,
+  pendiente,
+  sufijo,
+  ancho = false,
+}: {
+  rango?: RangoVisible
+  pendiente: boolean
+  sufijo: string
+  /** El alta en escritorio: los dos campos a la mitad cada uno, a todo el
+   *  ancho de la card (Juice, 2026-12-14). La edición en la fila no cambia. */
+  ancho?: boolean
+}) {
+  const campo = ancho ? 'h-9 w-[72px] rounded-[9px] tabular-nums lg:w-full' : 'h-9 w-[72px] rounded-[9px] tabular-nums'
   return (
-    <div className="flex items-end gap-2">
+    <div className={ancho ? 'flex items-end gap-2 lg:grid lg:grid-cols-2 lg:gap-2.5' : 'flex items-end gap-2'}>
       <div className="flex flex-col gap-[5px]">
         <Label htmlFor={`minimo-${sufijo}`} className={ROTULO}>Desde (%)</Label>
         <Input
           id={`minimo-${sufijo}`} name="minimo" inputMode="numeric" autoComplete="off" required
           defaultValue={rango?.minimo} placeholder="85" disabled={pendiente}
-          className="h-9 w-[72px] rounded-[9px] tabular-nums"
+          className={campo}
         />
       </div>
       <div className="flex flex-col gap-[5px]">
@@ -129,7 +142,7 @@ function CamposDeRango({ rango, pendiente, sufijo }: { rango?: RangoVisible; pen
         <Input
           id={`maximo-${sufijo}`} name="maximo" inputMode="numeric" autoComplete="off" required
           defaultValue={rango?.maximo} placeholder="89" disabled={pendiente}
-          className="h-9 w-[72px] rounded-[9px] tabular-nums"
+          className={campo}
         />
       </div>
     </div>
@@ -190,17 +203,20 @@ function FilaDeRango({ rango }: { rango: RangoVisible }) {
 function AltaDeRango() {
   const [enCurso, ejecutar] = useEjecutar()
   return (
+    // En escritorio, Desde y Hasta a media card cada uno y el botón abajo a
+    // todo el ancho (Juice, `gen_QRQ2e2pC49pxfR7fYEt7Ju3C`): en 340 px, los
+    // tres en una línea dejaban el botón colgando a la derecha.
     <form
-      className="flex flex-wrap items-end gap-3 border-t px-[18px] py-[13px]"
+      className="flex flex-wrap items-end gap-3 border-t px-[18px] py-[13px] lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-2.5 lg:py-4"
       onSubmit={(e) => {
         e.preventDefault()
         const formulario = e.currentTarget
         ejecutar(altaDeRango, new FormData(formulario), 'rango-alta', () => formulario.reset())
       }}
     >
-      <CamposDeRango pendiente={enCurso} sufijo="alta" />
-      <div className="pb-0.5">
-        <Button type="submit" size="sm" variant="outline" disabled={enCurso}>
+      <CamposDeRango pendiente={enCurso} sufijo="alta" ancho />
+      <div className="pb-0.5 lg:pb-0">
+        <Button type="submit" size="sm" variant="outline" disabled={enCurso} className="lg:w-full">
           <Plus aria-hidden="true" className="size-[14px]" />
           {enCurso ? 'Agregando…' : 'Agregar rango'}
         </Button>
@@ -272,41 +288,47 @@ export function CardDeMoneda({ moneda }: { moneda: MonedaDeCanje }) {
   const ejemplo = `${precioEnSuMoneda('400', moneda)} pasa a ser ${precioEnSuMoneda('400', otra)}`
 
   return (
-    <div className="flex flex-col gap-[9px] rounded-2xl border bg-card p-[18px]">
-      <h2 className={`${estilos.tituloDeCard} text-foreground`}>Moneda de la tabla</h2>
-      <p className="text-xs leading-[1.45] text-foreground-soft">
-        Todos los valores están en <strong>{NOMBRE_MONEDA[moneda]}</strong>. Si el equipo que se vende
-        está en la otra moneda, la calculadora pide la cotización del dólar.
-      </p>
-      <Dialog open={abierto} onOpenChange={setAbierto}>
-        <DialogTrigger asChild>
-          <button type="button" className={`${ENLACE} self-start`}>
-            Pasar la tabla a {NOMBRE_MONEDA[otra]}
-          </button>
-        </DialogTrigger>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>¿Pasar la tabla a {NOMBRE_MONEDA[otra]}?</DialogTitle>
-            <DialogDescription>
-              Los números no se convierten: {ejemplo}. Si los valores cambian, hay que cargarlos de nuevo
-              fila por fila.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              disabled={enCurso}
-              onClick={() => {
-                const datos = new FormData()
-                datos.set('moneda', otra)
-                ejecutar(cambioDeMoneda, datos, 'canje-moneda', () => setAbierto(false))
-              }}
-            >
-              {enCurso ? 'Cambiando…' : `Sí, pasar a ${NOMBRE_MONEDA[otra]}`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+    // El mismo encabezado con filete que "Rangos de batería" y la tabla
+    // (Juice, 2026-12-14): las tres cards de la columna se leen como pares.
+    <div className="flex flex-col overflow-hidden rounded-2xl border bg-card">
+      <div className="border-b px-[18px] py-[13px]">
+        <h2 className={`${estilos.tituloDeCard} text-foreground`}>Moneda de la tabla</h2>
+      </div>
+      <div className="flex flex-col gap-[9px] p-[18px]">
+        <p className="text-xs leading-[1.45] text-foreground-soft">
+          Todos los valores están en <strong>{NOMBRE_MONEDA[moneda]}</strong>. Si el equipo que se vende
+          está en la otra moneda, la calculadora pide la cotización del dólar.
+        </p>
+        <Dialog open={abierto} onOpenChange={setAbierto}>
+          <DialogTrigger asChild>
+            <button type="button" className={`${ENLACE} self-start`}>
+              Pasar la tabla a {NOMBRE_MONEDA[otra]}
+            </button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>¿Pasar la tabla a {NOMBRE_MONEDA[otra]}?</DialogTitle>
+              <DialogDescription>
+                Los números no se convierten: {ejemplo}. Si los valores cambian, hay que cargarlos de nuevo
+                fila por fila.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                disabled={enCurso}
+                onClick={() => {
+                  const datos = new FormData()
+                  datos.set('moneda', otra)
+                  ejecutar(cambioDeMoneda, datos, 'canje-moneda', () => setAbierto(false))
+                }}
+              >
+                {enCurso ? 'Cambiando…' : `Sí, pasar a ${NOMBRE_MONEDA[otra]}`}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </div>
   )
 }
@@ -395,13 +417,13 @@ function FilaDeModelo({
   const [enCurso, ejecutar] = useEjecutar()
   return (
     <TableRow>
-      <TableCell className="py-[11px] pr-[7px] pl-[18px]">
+      <TableCell className="py-[13px] pr-[7px] pl-[18px]">
         <span className="text-sm font-medium text-foreground">{modelo.nombre}</span>
       </TableCell>
       {rangos.map((r) => {
         const valor = modelo.valores[r.id]
         return (
-          <TableCell key={r.id} className="px-[7px] py-[11px] text-right text-[13px] tabular-nums">
+          <TableCell key={r.id} className="px-[7px] py-[13px] text-right text-[13px] tabular-nums">
             {/* Vacía se dice, no se deja en blanco: "—" es "no se toma", y un
                 blanco se lee como "falta cargar". */}
             {valor === undefined ? (
@@ -412,7 +434,7 @@ function FilaDeModelo({
           </TableCell>
         )
       })}
-      <TableCell className="py-[11px] pr-[18px] pl-[7px] text-right">
+      <TableCell className="py-[13px] pr-[18px] pl-[7px] text-right">
         <div className="flex items-center justify-end gap-2">
           <button type="button" className={ENLACE} onClick={alEditar} disabled={enCurso}>
             Editar
@@ -501,8 +523,12 @@ export function TablaDeValores({
 function SinColumnas() {
   return (
     <div className="flex flex-col items-center gap-2 px-[18px] py-12 text-center">
-      <Battery aria-hidden="true" className="size-6 text-muted-foreground" />
-      <p className="text-sm font-medium text-foreground">Primero, los rangos de batería</p>
+      {/* El ícono en un cuadro de acento y el título con el rol de título de
+          card, como los vacíos de /clientes, /caja y /formas-de-pago. */}
+      <div aria-hidden="true" className="mb-1 flex size-11 items-center justify-center rounded-lg bg-accent text-primary">
+        <Battery className="size-[22px]" />
+      </div>
+      <p className={`${estilos.tituloDeCard} text-foreground`}>Primero, los rangos de batería</p>
       <p className="max-w-[420px] text-xs leading-[1.5] text-muted-foreground">
         Cada rango es una columna de la tabla. Cargá los sugeridos o los tuyos y después agregá los
         modelos que toma el local.
@@ -511,21 +537,30 @@ function SinColumnas() {
   )
 }
 
-/** Lo que esta pantalla decide y no se deduce mirando la tabla. */
+/** Lo que esta pantalla decide y no se deduce mirando la tabla.
+ *
+ *  Con el mismo encabezado que las otras dos cards de la columna (Juice,
+ *  2026-12-14, `gen_QRQ2e2pC49pxfR7fYEt7Ju3C`), y no un rótulo en negrita
+ *  adentro del padding: es la misma decisión que /formas-de-pago, cuya card
+ *  homónima ya va así. */
 function CardComoFunciona() {
   return (
-    <div className="flex flex-col gap-[9px] rounded-2xl border bg-card p-[18px]">
-      <p className="text-[13px] font-bold text-foreground">Cómo se usa esto</p>
-      {[
-        'Una celda vacía quiere decir que el local no toma ese equipo con esa batería: la calculadora dice "sin cotización". Un cero sí es un valor.',
-        'Los rangos no se pueden pisar entre sí, pero puede haber huecos: un porcentaje que no cae en ningún rango tampoco se cotiza.',
-        'Los vendedores ven esta tabla a través de la calculadora, sin poder cambiarla.',
-      ].map((texto) => (
-        <div key={texto} className="flex gap-[9px]">
-          <Info aria-hidden="true" className="mt-0.5 size-[14px] shrink-0 text-primary" />
-          <p className="text-xs leading-[1.45] text-foreground-soft">{texto}</p>
-        </div>
-      ))}
+    <div className="flex flex-col overflow-hidden rounded-2xl border bg-card">
+      <div className="border-b px-[18px] py-[13px]">
+        <h2 className={`${estilos.tituloDeCard} text-foreground`}>Cómo se usa esto</h2>
+      </div>
+      <div className="flex flex-col gap-3 p-[18px]">
+        {[
+          'Una celda vacía quiere decir que el local no toma ese equipo con esa batería: la calculadora dice "sin cotización". Un cero sí es un valor.',
+          'Los rangos no se pueden pisar entre sí, pero puede haber huecos: un porcentaje que no cae en ningún rango tampoco se cotiza.',
+          'Los vendedores ven esta tabla a través de la calculadora, sin poder cambiarla.',
+        ].map((texto) => (
+          <div key={texto} className="flex gap-[9px]">
+            <Info aria-hidden="true" className="mt-0.5 size-[14px] shrink-0 text-primary" />
+            <p className="text-xs leading-[1.45] text-foreground-soft">{texto}</p>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

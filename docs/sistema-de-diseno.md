@@ -46,8 +46,8 @@ está claro cuál es el dato. Hay una excepción declarada, no una grieta: el
 avatar del pie del sidebar (`components/shell/sidebar-arandano.tsx`), presente
 en las diez pantallas a la vez porque es chrome del shell —ancla la identidad
 de quién está adentro del sistema— y no el dato de la pantalla actual. El
-porqué no rompe la regla, y por qué el `.pen` es quien lo decide, vive más
-abajo en *Dónde se usa*.
+porqué no rompe la regla, y de dónde salió, vive más abajo en *Dónde se
+usa*.
 
 ### El arándano como superficie
 
@@ -75,10 +75,11 @@ siempre alrededor del dato principal**.
 **El rediseño del shell (2026-08-21) sumó una séptima, y ésta no encaja en el
 mismo molde que las otras seis.** El avatar del pie del sidebar
 (`components/shell/sidebar-arandano.tsx:89`) pinta su fondo con `var(--marca)`.
-Verificado contra `design/arandano.pen` —frame `Shell/Sidebar`— y no a ojo: el
-avatar está pintado con la variable `ar-primary-deep`, que es exactamente
-`--marca` (`#2A1760`, la misma equivalencia que ata `test/maqueta.test.ts`). El
-`.pen` manda, así que lo que se ajusta es esta regla, no el color del avatar.
+Verificado contra la maqueta de Pencil (`design/arandano.pen`, frame
+`Shell/Sidebar`) y no a ojo: el avatar estaba pintado con la variable
+`ar-primary-deep`, que es exactamente `--marca` (`#2A1760`). Se decidió en la
+maqueta, retirada el 2026-12-14; desde entonces lo fija este documento, y lo
+que se ajustó en su momento fue esta regla, no el color del avatar.
 La diferencia con las otras seis es que el avatar no es **por pantalla**: está
 en las diez a la vez, porque es chrome del shell —ancla quién está adentro del
 sistema— y no el dato que cada pantalla en particular existe para mostrar.
@@ -86,14 +87,11 @@ sistema— y no el dato que cada pantalla en particular existe para mostrar.
 | Superficie | Qué ancla |
 |---|---|
 | Paño del login (`app/login/persiana.module.css`) | El nombre del local |
-| Franja de cierre del sitio (`app/sitio/cierre.module.css`) | La conversión |
 | Avatar del pie del sidebar (`components/shell/sidebar-arandano.tsx`) | Quién está adentro — en las diez pantallas, no en una sola |
 | Banda del total en `/vender` | El importe que se dice en voz alta |
 | Tile "Total del período" en `/ventas` | Lo que entró en el período |
 | Bloque de stock en la ficha de un artículo | Cuánto hay |
 | Estado actual en la ficha de una orden | En qué anda el equipo |
-| Banda del total del carrito del héroe, landing (`app/sitio/retrato.tsx`) | El importe que se dice en voz alta, otra vez — es el mismo dato y el mismo rol que en `/vender` |
-| Franja del video, landing (`app/sitio/video.module.css`) | El video de presentación — la sección existe para él, y una imagen en movimiento se mira en una sala oscura |
 | Banda de la diferencia en `/plan-canje` (`app/(app)/plan-canje/calculadora.tsx`) | Lo que el cliente pone encima de su usado — otro importe que se dice en voz alta en el mostrador, con el mismo markup y el mismo rol tipográfico que la banda del total de `/vender` |
 
 **Y eso reescribe "no se usa dos veces en la misma vista", sin aflojarlo.** La
@@ -107,6 +105,12 @@ del total de `/vender` esa pantalla va a mostrar **dos** superficies de
 una regresión de esta regla: una ancla quién sos, la otra ancla qué estás
 mirando. `--marca` **sigue sin ser** un fondo de pantalla y **sigue sin**
 entrar en nada que no sea una identidad o un dato principal — eso no cambió.
+
+> **Historia (2026-12-14).** Lo que sigue sobre la landing describe la que se
+> reemplazó ese día por el diseño de Juice, y ninguna de sus tres superficies
+> de `--marca` existe más: la landing nueva no usa los tokens de la aplicación
+> (ver *La landing sale de Juice*, más abajo). Queda escrito por el
+> razonamiento, que sigue valiendo para las anclas de la aplicación.
 
 **Y la landing del ápex volvió a tener DOS superficies, no tres (rediseño de
 la landing).** Vale registrar el recorrido, porque la corrección la disparó la
@@ -236,10 +240,11 @@ El sidebar de shadcn referencia sus colores por nombre propio: `bg-sidebar`,
 con que el color exista bajo otro token — tiene que existir con **ese** nombre
 o la utilidad no resuelve a nada.
 
-Ninguno de los siete es un color nuevo. Cada uno toma el de la variable de
-`design/arandano.pen` que la maqueta ya usa en ese lugar del paño, y
-`test/maqueta.test.ts` los ata a esa variable en las dos direcciones. Un
-`--sidebar-*` con un valor que la maqueta no tenga rompe el build.
+Ninguno de los siete es un color nuevo. Cada uno tomó el de la variable que
+la maqueta de Pencil (`design/arandano.pen`) usaba en ese lugar del paño. La
+maqueta se retiró el 2026-12-14; desde entonces los siete los fija la tabla de
+arriba, atada a `app/globals.css` por `test/sistema-de-diseno.test.ts` como
+cualquier otro token.
 
 Estos siete reemplazan al caso `no quedan tokens de sidebar` de
 `test/sistema-de-diseno.test.ts`, que existió justamente hasta que hubo un
@@ -292,7 +297,7 @@ compara contra los tokens reales, y revisa que los SVG de `public/marca` y
 
 | Pieza | Dónde vive | Cuándo se usa |
 |---|---|---|
-| Logo con nombre | `public/marca/arandano-logo-horizontal.svg` | Donde la marca se presenta sola y hay 24 px de alto o más: la Nav de la landing |
+| Logo con nombre | `public/marca/arandano-logo-horizontal.svg` | Donde la marca se presenta sola y hay 24 px de alto o más. La landing ya no lo usa desde el 2026-12-14: lleva el `Personaje` con el nombre escrito en la letra de Juice |
 | `Personaje` | `components/marca/personaje.tsx` | El logo sin nombre, quieto. Por debajo de 24 px, o al lado de un texto que ya dice "Arándano": pie de la landing, paño del login, tarjeta social. `variante="oscuro"` sobre `--marca` |
 | `Mascota` | `components/marca/mascota.tsx` | El personaje animado. Para pantallas que se miran un momento y no tienen otra cosa que mostrar: 404 y sin conexión |
 | Favicon | `app/favicon.ico`, `app/icon.svg` | La pestaña del navegador, en el ápex y en cada local |
@@ -408,6 +413,90 @@ térmica no puede quemar.
 **Qué la haría caducar**: que el ticket deje de imprimirse y pase a ser sólo una
 pantalla, o que aparezca una impresora a color. Ninguna de las dos está prevista.
 
+### La landing sale de Juice
+
+Desde el 2026-12-14 la landing del ápex (`app/sitio/`) es la página que
+diseñó Juice, portada 1:1: vive entera en `app/sitio/landing.module.css`, que
+es su `<style>` con un solo cambio mecánico, el alcance (todo cuelga de la
+raíz `.sitio`, así que nada se filtra a la aplicación). **Usa la paleta y la
+cara de este sistema** —violeta primario, violeta de marca, lila, Archivo
+para títulos y la pila del sistema para el cuerpo—, pero no sus tokens ni su
+escala: los colores van en hex en las variables de `.sitio`, tal como los
+escribió Juice, y los tamaños son los de la página.
+
+**Repintada el mismo día.** La primera versión de Juice
+(`gen_GuF9ImNzSSKsLZdTtD0CRjqf`) traía su propio sistema —DM Sans, crema
+`#f8f4ec`, coral `#e45d4a`— y quedaban dos marcas: quien pasaba de la landing
+al login de su local cambiaba de coral a violeta, con el logo violeta sobre
+crema. El dueño pidió una sola marca ("repintá la landing con el violeta de
+la app"), y Juice repintó la misma página con la paleta de la aplicación
+(`gen_AODtyD_xCHzX4aRoEZPC7F-P`): mismas 146 clases, mismos tamaños y
+espaciados; cambiaron colores, la fuente (DM Sans → Archivo, que
+`app/layout.tsx` ya carga para todas las rutas) y algunos pesos (500 → 600)
+que van con ella. Se regeneró el CSS con el mismo paso mecánico, sin tocar
+valores. DM Sans salió del repo. `test/tipografia.test.ts` exceptúa el módulo
+de la escala con su razón (`FUERA_DE_LA_ESCALA`), y
+`app/sitio/landing.test.tsx` fija que no vuelvan el coral ni el crema.
+
+**Por qué 1:1 y no bajada a los tokens, como las pantallas**: el dueño del
+producto decidió que todo diseño visual salga primero de Juice y se construya
+desde ahí sin restilar. La landing es material de marketing que se mira una
+vez y no una pantalla que se opera ocho horas — la razón de casi todas las
+reglas de arriba (contraste de operación, densidad, teclado) no aplica, así
+que no hace falta bajarla a la escala. Lo que sí comparte con la aplicación
+es la marca: la paleta y las caras.
+
+**Qué sí sigue mandando ahí**: los hechos. Los precios y lo que incluye cada
+plan salen de la base, el estado de los módulos de `app/sitio/datos.ts`, y la
+marca es el `Personaje`. Donde Juice afirmó algo que el producto no hace, se
+corrigió el texto y nada más; cada corrección está escrita al lado del dato y
+`app/sitio/landing.test.tsx` la fija.
+
+**Qué la haría caducar**: un rediseño de la landing que vuelva a salir de este
+sistema, que la paleta de la aplicación cambie (la landing la tiene copiada en
+hex y habría que pedirle a Juice que la repinte otra vez), o que se revise la
+decisión de abajo y Juice pase a mandar también sobre los tokens de la
+aplicación.
+
+### En la aplicación, Juice da dirección y este sistema manda
+
+Decidido por el dueño del producto el 2026-12-14, entre tres caminos: éste,
+repintar la aplicación con la paleta de Juice, o repintar la landing con la de
+la aplicación. Las pantallas de la aplicación se bajan a este sistema; lo que
+se mira (la landing, mails, slides, posteos) sale de Juice 1:1, **con la
+paleta de la aplicación** desde que la landing se repintó (ver arriba): hay
+una sola marca.
+
+**Cómo se trabaja una pantalla de la aplicación**:
+
+1. Se le pide a Juice con `reference_ids: ["gen_GuF9ImNzSSKsLZdTtD0CRjqf"]`
+   (la generación de la landing), para que la dirección salga de la misma
+   familia y no de una estética nueva cada vez.
+2. De la página que devuelve se toma **composición, jerarquía, ritmo y
+   densidad**: qué es lo más grande, cómo se agrupa, cuánto aire hay, en qué
+   orden se lee.
+3. **No se toman colores, fuentes, radios ni sombras.** Todo eso se baja a los
+   tokens de `app/globals.css` y a las reglas de este documento —el violeta,
+   Archivo en sus tres roles, la escala, el contraste verificado—, y sigue
+   valiendo que el diseño sale del objeto real del rubro.
+
+**Por qué no 1:1, como la landing**: las reglas de este documento existen por
+la pantalla que se opera ocho horas —contraste, densidad, teclado, el mismo
+importe con la misma cara en todas partes— y están atadas al código por tests
+(`test/sistema-de-diseno.test.ts`, `test/tipografia.test.ts`,
+`test/marca.test.ts`). Una paleta por pantalla rompería esa unidad, y repintar
+la aplicación entera con la de Juice dejaba al logo violeta sin lugar.
+
+**El costo, como quedó**: hasta el repintado, la landing (crema y coral) y la
+aplicación (violeta) no se parecían. El dueño pidió una sola marca y se tomó
+el camino de repintar la landing con la paleta de la aplicación, el más
+barato: la aplicación no se tocó. Lo que todavía distingue a la landing es su
+escala, no su color.
+
+**Qué la haría caducar**: que el dueño quiera que la aplicación también salga
+1:1 de Juice —la paleta de Juice sobre los tokens—, que es el camino que esta
+decisión descartó.
+
 ## Tipografía
 
 **La pila del sistema**, que es la que Tailwind define para `font-sans`:
@@ -484,6 +573,10 @@ esta tabla. Lo que sí es nuevo es el H1 "Entrar" del login (28 px/600, sin
 `font-stretch` propio, en `app/login/persiana.module.css`). Con este último
 son **quince** los roles que Archivo cubre en total.
 
+> **Historia (2026-12-14).** Los roles de la landing de este párrafo y del
+> siguiente salieron de la tabla de la escala: la landing de Juice no usa
+> Archivo (ver *La landing sale de Juice*).
+
 **La landing (Tasks 3-5 del cierre del rediseño) sumó siete roles más**,
 todos en `app/sitio/secciones.tsx` salvo donde se aclara. Seis de los siete no
 le piden nada al eje `wdth` (mismo motivo que Cobro y los roles de /ventas).
@@ -549,21 +642,14 @@ roles es señal de que falta una decisión, no de que falte un tamaño.
 | **Conteo de chip** — chips de filtro del tablero de /servicio-tecnico | Archivo | 12 px en la pastilla de escritorio; 17 px en la card de la grilla del teléfono, donde el conteo pasa a ser el dato principal y el rótulo baja a 10 px | 700 en escritorio; 600 en el teléfono |
 | **Número de paso** — los tres pasos del diálogo "Instalar en tu iPhone", adentro de su círculo de 22 px en `--accent` | Archivo | 12 px en los dos anchos | 700, `--primary` |
 | **H1 de login** — título "Entrar" del formulario | Archivo | 26 px en el teléfono, 28 px en escritorio | 600 |
-| **H1 del Hero** — "Todo el local en un solo lugar", landing | Archivo | 36 px en el teléfono, 62 px en escritorio | 600 sin tracking en el teléfono; 700 y tracking -2 px en escritorio; `font-stretch: 78%` |
-| **Título de sección** — H2 compartido por Módulos, Rubros y Planes, landing | Archivo | 26 px en el teléfono, 38 px en escritorio | 600 sin tracking en el teléfono; 700 y tracking -1 px en escritorio |
-| **H2 del Cierre** — "El alta es instantánea", landing | Archivo | 28 px en el teléfono, 44 px en escritorio | 600 sin tracking en el teléfono; 700 y tracking -1.4 px en escritorio |
-| **H2 del Video** — "Mirá cómo funciona, en 36 segundos", landing, sobre la franja de `--marca` | Archivo | 26 px en el teléfono, 38 px en escritorio | 700 en los dos anchos, sin tracking — no es el Título de sección: la maqueta (`KgQXc`, `wWWmm`) no le da el -1 px ni baja a 600 en el teléfono |
-| **Título de la card Núcleo** — landing | Archivo | 17 px en el teléfono, 20 px (`text-xl`) en escritorio | 600 |
-| **Título de card de módulo** — Órdenes de trabajo / Turnos / Gastronomía, landing | Archivo | 19 px | 600 |
-| **Monto del plan** — precio de cada card en Planes, landing | Archivo | 32 px | 700, tracking -1 px |
 
 <!-- escala:fin -->
 
 **Un rol, dos tamaños: la columna "Tamaño" dice los dos cuando difieren
 (ciclo del teléfono, 2026-08-26).** Hasta ese ciclo cada rol tenía un número
-solo, porque había una sola maqueta. Ahora hay dos —`design/arandano.pen`
-dibuja las trece pantallas en 1440 px y en 390— y el corte entre ellas es
-único, 1024 px, así que un rol que se achica en el teléfono declara acá sus
+solo, porque había una sola maqueta. Ese ciclo sumó la segunda —la maqueta
+de Pencil, retirada el 2026-12-14, dibujaba las trece pantallas en 1440 px y
+en 390— y el corte entre ellas es único, 1024 px, así que un rol que se achica en el teléfono declara acá sus
 dos valores en vez de mudarse a un rol nuevo. **Que cambie de tamaño no lo
 convierte en otro rol**: sigue siendo el mismo texto, con la misma función,
 en una pantalla más angosta. Un rol nuevo se justifica cuando cambia lo que el
@@ -578,14 +664,15 @@ igual en un teléfono que en una pantalla de escritorio, a propósito.
 están bien.** De los tres títulos de card de esa pantalla, en **escritorio**
 sólo dos pagan Archivo ("El equipo del local" y "Agregar a alguien", 15 px/600):
 el tercero, "Dos reglas que el sistema no deja romper", usa la pila del sistema
-a 13 px/700 — no es un olvido, es lo que dibuja su nodo de escritorio,
-consultado en vivo con el MCP de Pencil. En el **teléfono** la maqueta decide lo
-contrario: el nodo `hiqxF` del frame `NIyHG` le da a ese mismo título
+a 13 px/700 — no es un olvido, es lo que dibujaba su nodo de escritorio,
+consultado en vivo con el MCP de Pencil. En el **teléfono** la maqueta decidía
+lo contrario: el nodo `hiqxF` del frame `NIyHG` le daba a ese mismo título
 `$ar-display`/14/600, o sea que ahí los tres títulos pagan Archivo.
 
-No hay ninguna de las dos versiones que corregir. Son **dos frames distintos
-con una decisión distinta cada uno**, y las dos son la autoridad en su ancho —
-la misma regla de siempre, aplicada a un archivo que ahora tiene dos maquetas.
+No hay ninguna de las dos versiones que corregir. Son **dos decisiones
+distintas, una por ancho**, y cada una manda en el suyo. Se decidieron en la
+maqueta de Pencil, retirada el 2026-12-14; desde entonces las fija este
+documento.
 El código lo implementa con una `@media (min-width: 1024px)` adentro de
 `app/(app)/usuarios/tipografia.module.css` (la clase `.tituloDeReglas`), y no
 con un `lg:font-sans` suelto en el JSX, por una razón que vale para cualquier
@@ -677,9 +764,9 @@ de toda la página. Lo que los une no es dónde caen sino qué son: texto
 secundario que acompaña a un dato o a una pantalla sin competirle por
 atención.
 
-**Y por eso el nombre del rol no dice "bajo".** El `.pen` respalda el tamaño
-con tres nodos del cuerpo de `App / Vender` (frame `Fe3bW`), y los tres están
-en geometrías distintas entre sí: "Detalle" (`P7CvWx`, `4 artículos · 5
+**Y por eso el nombre del rol no dice "bajo".** La maqueta de Pencil (retirada
+el 2026-12-14) respaldaba el tamaño con tres nodos del cuerpo de `App / Vender`
+(frame `Fe3bW`), y los tres están en geometrías distintas entre sí: "Detalle" (`P7CvWx`, `4 artículos · 5
 unidades`) sí cuelga debajo del importe de la banda del total; "Conteo"
 (`NyUYT`, `2 pagos`) está en la **misma fila** que el título "Cobro", no
 debajo; y "Entran" (`sQIAg`) está **al lado** de su monto, no debajo. Nombrar
@@ -690,8 +777,8 @@ dos afuera de lo que la fila promete, así que el nombre describe la función
 El color tampoco es uno solo. `--muted-foreground` es el tono en toda
 superficie clara —y el que usan los cuatro casos del código, todos sobre
 `--card` o `--background`—, pero "Detalle" vive sobre la banda oscura del
-total (`fill: $ar-primary-deep`) y ahí el `.pen` lo pinta con `#9C8BD6`, que es
-`--marca-dim`, no `--marca-soft`: de los dos tintes de marca la maqueta eligió
+total (`fill: $ar-primary-deep`) y ahí la maqueta lo pintaba con `#9C8BD6`, que
+es `--marca-dim`, no `--marca-soft`: de los dos tintes de marca la maqueta eligió
 el más apagado (`--marca-dim`, un escalón por debajo de `--marca-soft`
 `#B6A6E8`), no el más claro. La tabla dice las dos cosas, y no sólo la
 primera.
@@ -707,8 +794,9 @@ vez de mostrarla:
   sin ese tracking hasta que cada uno se corrigió por separado: los
   encabezados en el ciclo del stepper de cantidad, y el rótulo "Total" en el
   rediseño de la banda del total. **Y el tracking de los dos es distinto a
-  propósito**: `0.8px` los encabezados, `1.4px` el rótulo "Total" — el `.pen`
-  no los iguala, así que el código tampoco. **El retrato de la landing
+  propósito**: `0.8px` los encabezados, `1.4px` el rótulo "Total" — la maqueta
+  de Pencil no los igualaba, así que el código tampoco, y desde su retiro
+  (2026-12-14) lo fija este documento. **El retrato de la landing
   (`app/sitio/retrato.tsx`, Task 3 del cierre) es el segundo consumidor de las
   dos**, letra por letra: es una reconstrucción del mismo carrito con los
   mismos valores, no un tamaño elegido de nuevo.
@@ -831,7 +919,8 @@ consumidores son **seis** módulos CSS —`app/login/persiana.module.css`,
 `app/(app)/ventas/tipografia.module.css`— y ninguno lo querría igual: además
 de la familia, los tres primeros necesitan su propio `font-stretch` o su
 tracking, y los otros tres no —ni el título de pantalla, ni Cobro, ni los
-seis roles de `/ventas` tienen eje de ancho propio en el `.pen`—, así que
+seis roles de `/ventas` tenían eje de ancho propio en la maqueta de Pencil—,
+así que
 ninguna utilidad de Tailwind referenciaría el token. Un token de `@theme` que
 ninguna utilidad referencia es un token muerto. Los seis consumen
 `var(--font-archivo)` —la variable que emite `next/font`— directo.
@@ -956,22 +1045,25 @@ mismo es único—, así que "chico, repetido y autocontenido" no los describe.
 **Lo que sí los describe, y reemplaza a la regla de 2026-08-13:** lo que exime
 a un valor no es el tamaño de la pieza ni que se repita — es que el número **no
 salga de elegir un punto en el código, sino de transcribir una medida que
-`design/arandano.pen` ya fija** para ese frame. El chip y el tile seguían siendo
+la maqueta ya fijaba** para ese frame. El chip y el tile seguían siendo
 casos legítimos bajo esta regla más amplia —sus valores también salen de medir
 la pieza, no de inventar un espaciado—, así que no hace falta desandar nada de
 lo que ya estaba escrito: lo que cambia es describir la excepción por el
-**origen** del número y no por el **tamaño** de la pieza que lo usa. Cuando el
-`.pen` dicta una medida exacta para un frame —y `design/arandano.pen` es la
-autoridad sobre esto y no el código, según la regla de CLAUDE.md—, transcribirla
-no viola la escala; redondearla para "cumplir" un paso que el diseño no pidió
-sería la violación real, y perdería exactamente la fidelidad al frame que
-justifica tener un `.pen` en el repo.
+**origen** del número y no por el **tamaño** de la pieza que lo usa. Mientras
+la maqueta de Pencil fue la autoridad, transcribir una medida exacta de un
+frame no violaba la escala; redondearla para "cumplir" un paso que el diseño
+no pidió habría sido la violación real.
 
 **El límite sigue siendo el mismo, sólo que mejor dicho:** la escala de 4 px
 sigue rigiendo todo el espaciado que el código **inventa** —la composición de
 pantallas, los gutters entre bloques, el ritmo de una sección—, que sigue
-entera en el subconjunto. Lo que queda afuera es sólo lo que el `.pen` ya midió
-por su cuenta.
+entera en el subconjunto. Lo que queda afuera es sólo lo que la maqueta ya
+había medido por su cuenta.
+
+**Desde el retiro de la maqueta (2026-12-14)** esos valores quedan como están
+y los fija el código que los tiene; no hay más de dónde transcribir una medida
+nueva. Lo que sale de una composición de Juice se baja a la escala, como dice
+*En la aplicación, Juice da dirección y este sistema manda*.
 
 La densidad es **media**, y en números — todos verificados contra el código, no
 aspiracionales:
@@ -996,8 +1088,8 @@ arrancaban todos en los mismos 24 px de `px-6` en `app/(app)/layout.tsx`, y que
 el pie compartía ese mismo `px-6` con su contenido en `text-right`. Las cuatro
 afirmaciones son falsas contra el shell de hoy: `app/(app)/layout.tsx` no tiene
 ningún `px-6` —ya no hay una franja horizontal que lo necesite—, y cada bloque
-entra por su propio inset, tomado del frame que le corresponde en
-`design/arandano.pen`:
+entra por su propio inset, tomado del frame que le correspondía en la maqueta
+de Pencil (retirada el 2026-12-14; desde entonces los fija esta tabla):
 
 | Bloque | Inset horizontal | De dónde sale |
 |---|---|---|
@@ -1047,24 +1139,20 @@ tokens.
 
 ## De dónde salen estos valores
 
-De `design/arandano.pen`, que es el archivo de Pencil donde se diseñaron las
-trece pantallas del producto antes de escribir una sola línea de CSS. Los hexes
-de la tabla normativa y los del `.pen` son **los mismos strings**, y por eso la
+De la maqueta de Pencil (`design/arandano.pen`), donde se diseñaron las trece
+pantallas del producto antes de escribir una sola línea de CSS. Los hexes de la
+tabla normativa y los del `.pen` eran **los mismos strings**, y por eso la
 paleta se escribe en hex y no en `oklch`: dos representaciones del mismo color
 son dos lugares donde el redondeo puede diferir.
 
-**Y está atado.** `test/maqueta.test.ts` compara el bloque de variables del
-`.pen` contra el `:root` del CSS en las dos direcciones, con un mapa explícito
-de equivalencias (`ar-primary` ↔ `--primary`, `--ring`, `--accent-foreground`)
-y dos listas de excepciones con su razón escrita: `SIN_TOKEN` para las
-variables de la maqueta que no son colores —las dos familias tipográficas— y
-`SOLO_EN_CSS` para los tokens que se decidieron escribiendo código, que hoy son
-el hover del botón y los dos textos sobre el paño de marca.
-
-**Mira sólo las variables, nunca la geometría**, y eso es deliberado: un test que
-comparara posiciones o textos se rompería con cada movimiento de un frame, y un
-test que se rompe por moverse es el que se termina ignorando. Mover una card no
-cambia un color; cambiar un color sí. Ver `design/LEEME.md`.
+**La maqueta se retiró el 2026-12-14** (ver `docs/contexto/opciones-descartadas.md`).
+Hasta ese día `test/maqueta.test.ts` comparaba sus variables contra el `:root`
+del CSS en las dos direcciones; se borró con ella. Desde entonces la autoridad
+sobre un color es la tabla normativa de este documento, atada a
+`app/globals.css` por `test/sistema-de-diseno.test.ts`, y un color nuevo se
+decide acá: Juice da composición, no colores (*En la aplicación, Juice da
+dirección y este sistema manda*). El archivo y el test siguen en el historial
+de git.
 
 ## Cómo se verifica
 
@@ -1154,20 +1242,6 @@ efecto, revirtiendo cada mutación antes de la siguiente:
 | El `:root` de arriba pegado al final | rojo en `hay un solo bloque :root, y de primer nivel` — *"app/globals.css tiene 2 bloques :root y tiene que tener exactamente 1…"* |
 | `@media (prefers-color-scheme: dark) { :root { … } }` al final | el mismo rojo, más los 4 casos de `el documento y el CSS declaran lo mismo`, que dependen del mismo parser |
 | El único `:root` envuelto en un `@media` | rojo en el mismo caso, por la otra rama — *"app/globals.css tiene el bloque :root anidado adentro de otra regla…"* |
-
-**`test/maqueta.test.ts`** ata `design/arandano.pen` a `app/globals.css`. Tres
-defectos metidos a mano al escribirlo, corridos y revertidos uno por vez:
-
-| # | Defecto | Dónde | Caso que falló |
-|---|---|---|---|
-| 1 | `ar-primary` a `#FF6600` | sólo `design/arandano.pen` | `cada variable de la maqueta tiene el mismo valor que su token` — *"design/arandano.pen pinta ar-primary de #FF6600 y app/globals.css pinta --primary de #4A2AA5"* |
-| 2 | `--inventado: #808080;` agregado a `:root` | sólo `app/globals.css` | `todo token de color del CSS está en la maqueta, o exceptuado con su razón` — *"app/globals.css define tokens que la maqueta no conoce: --inventado"* |
-| 3 | El bloque `variables` del `.pen` vaciado | sólo `design/arandano.pen` | **Tres casos a la vez**, que es el modo de falla que importa: `la maqueta declara variables de color` (0 parseadas), `cada variable…` (*"no define la variable ar-bg"*) y `no hay excepciones de más` — sin variables, las dos excepciones de `SIN_TOKEN` pasan a nombrar cosas que no existen |
-
-El defecto 2 vale por los dos sentidos: es el que atrapa un color elegido
-escribiendo código. El 3 es el que impide el verde por vacío — dos listas vacías
-son iguales, así que un parser que dejó de matchear daría verde sobre una maqueta
-rota.
 
 **`test/tipografia.test.ts`** ata la tabla de *La escala* —entre
 `<!-- escala:inicio -->` y `<!-- escala:fin -->`— a los módulos CSS que declaran

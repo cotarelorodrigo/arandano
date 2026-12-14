@@ -866,3 +866,38 @@ describe('el conteo del árbol NO cambia con ?q ni ?tipo (protegido, Task 6)', (
     expect(FUENTE).toMatch(/arbolDeCategorias\(sesion\.tenant\.id, \{ verInactivos \}\)/)
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_mvLe9ZwOAdIVUn75u9I8fX0R`), sobre
+// los tokens: lo que se tomó, con el componente puro.
+describe('/inventario: la composición de Juice', () => {
+  it('las filas: más aire en escritorio (12 px) y el nombre en semibold', () => {
+    const html = renderListado()
+    expect(html).toContain('lg:px-[7px] lg:py-3')
+    expect(html).not.toContain('lg:p-[11px]')
+    expect(html).toMatch(/hover:underline lg:font-semibold"[^>]*>/)
+  })
+
+  it('el vacío lleva el ícono en un cuadro de acento, centrado, con el mismo texto', () => {
+    const html = renderListado({ filas: [], total: 0 })
+    expect(html).toMatch(/class="[^"]*bg-accent[^"]*text-primary[^"]*"/)
+    expect(html).toContain('lucide-package')
+    expect(html).toContain('items-center')
+    expect(html).toContain('Todavía no cargaste ningún artículo. Empezá por «Artículo nuevo».')
+  })
+
+  it('el vacío con rama conserva su salida', () => {
+    const html = renderListado({ filas: [], total: 0, cat: 'c1' })
+    expect(html).toContain('Buscar en todo el inventario')
+  })
+
+  it('la paginación es una banda tenue al pie de la card', () => {
+    const html = renderListado({ total: 120, paginas: 3 })
+    expect(html).toMatch(/<nav aria-label="Paginación" class="[^"]*border-t bg-muted\/50/)
+  })
+
+  // Lo que NO se tomó: los filtros siguen sin card propia (como en /ventas y
+  // /clientes) y el código sigue en Archivo, no en monoespaciada.
+  it('el código sigue en Archivo', () => {
+    expect(renderListado()).not.toContain('font-mono')
+  })
+})

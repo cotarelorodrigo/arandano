@@ -4516,6 +4516,84 @@ Y del producto:
   contacto a PostHog; mandarlo por mail al dueño es el propósito del aviso.
   Lo ata `lib/leads/notificar.test.ts`.
 
+- ~~**Rediseñar la landing con Juice.**~~ **Hecho (2026-12-14)**. Pedido del
+  dueño: "usá el MCP de Juice para rediseñar la landing". Juice (generación
+  `gen_GuF9ImNzSSKsLZdTtD0CRjqf`) recibió el contenido real de la landing de
+  entonces —titular, módulos con su estado, doce rubros, planes con los
+  precios de producción— y devolvió una página entera: DM Sans, crema, coral,
+  fotos de locales con paneles oscuros encima. Se portó 1:1 a `app/sitio/`
+  (`landing.tsx` + `landing.module.css`, que es su `<style>` con el alcance
+  colgado de `.sitio` y nada más), y el dueño la aprobó antes del port viendo
+  la página corregida. **Lo único que se cambió son hechos**, cada uno escrito
+  al lado del dato y atado por `app/sitio/landing.test.tsx`: los precios y lo
+  que incluye cada plan salen de la base (como antes); el destacado es
+  Profesional y no Negocio; Premium enumera lo que da y no "integraciones";
+  el menú perdió "Historias" y "Blog" y el pie Instagram/Facebook/LinkedIn,
+  que no existen; un módulo "Ventas B2B" inventado se fue; "AFIP" pasó a
+  ARCA; el bot no promete turnos; Órdenes de trabajo no promete mandar el
+  presupuesto por WhatsApp (la aprobación se registra a mano) ni el stock "a
+  qué proveedor pedirle" (no hay proveedores); los productos de ejemplo
+  perdieron la marca "Nike"; el alta no es "en el momento"; el diálogo perdió
+  el segundo campo ("Nombre o rubro"), que `enviarLead` no guarda; la marca es
+  el `Personaje` y no el ícono que dibujó Juice; el disco "Gastronomía" de la
+  fila de rubros pasó a "Electricista y plomería" (Gastronomía es un módulo).
+  Las tarjetas con foto de Veterinaria y Gastronomía llevan "Turnos/Gastronomía
+  en camino" (`avisoDeRubro`), con la `.plan-badge` de Juice: es la única
+  clase que no dibujó Juice (`.sector-badge`, sólo posición).
+  **Qué se fue**: el punto de venta operable del héroe (`retrato.tsx`,
+  `carrito.ts`), el video (`video.tsx`, `public/video/`), el titular tipeado y
+  los revelados de `movimiento.tsx`, el índice filtrable de rubros, la Nav con
+  Sheet y las tres superficies de `--marca` de la landing. La landing no usa
+  los tokens de la app: `docs/sistema-de-diseno.md`, *La landing sale de
+  Juice*. DM Sans se sirve desde `app/fuentes/` (62 KB, sólo la landing).
+  `next/font/local` no existe bajo vitest: un stub en `vitest.config.mts`
+  (`test/stubs/next-font-local.ts`).
+  **Pendiente**: (1) **verificación a ojo** del port contra la página de Juice
+  —no se pudo sacar capturas en el ciclo—, que va después del merge, en dev,
+  antes del deploy (el stack de dev monta `/root/arandano`, no el worktree): hero (entrada animada, panel anclado abajo a la derecha), pestañas,
+  revelados, parallax, los dos diálogos y el ancho de 800 px; (2) la foto de
+  Gastronomía es un sillón de barbería con una cafetería al fondo, que mezcla
+  dos rubros — si molesta, pedirle a Juice otra con `reference_ids`; (3) seis
+  de los doce rubros tienen tarjeta con foto (los que eligió Juice).
+- ~~**Una sola marca: la landing con el violeta de la app.**~~ **Hecho
+  (2026-12-14)**. Con la landing en coral y crema y la app en violeta, el
+  dueño eligió repintar la landing ("repintá la landing con el violeta de la
+  app"). Juice la repintó sobre su propia generación
+  (`gen_AODtyD_xCHzX4aRoEZPC7F-P`): mismas clases y tamaños, paleta y caras
+  de la aplicación. El CSS se regeneró con el mismo paso mecánico del port
+  original (validado: aplicado a la generación vieja reproduce el archivo que
+  había). DM Sans salió del repo. **Pendiente**: verla a ojo en dev, sobre
+  todo los paneles oscuros sobre las fotos, que ahora son violeta oscuro.
+- ~~**Rediseñar la aplicación con Juice como dirección.**~~ **Hecho
+  (2026-12-14)**, rama `worktree-dashboard-juice`. Decisión del dueño de ese
+  mismo día: Juice da composición, jerarquía y ritmo, y los tokens mandan en
+  color, fuente y radio (`docs/sistema-de-diseno.md`, *En la aplicación, Juice
+  da dirección y este sistema manda*). Cada pantalla se le pidió a Juice con
+  su contenido real y la paleta de la app, con la landing
+  (`gen_GuF9ImNzSSKsLZdTtD0CRjqf`) y después el dashboard
+  (`gen_kTxAilKanCiQMYSfaQpY9ffC`) como referencia. El dueño aprobó la
+  composición del dashboard viendo la página corregida; las demás las pidió
+  en tanda ("seguí con las otras pantallas"). Un commit por grupo: `/dashboard`,
+  `/ventas` (+ detalle), `/clientes` (+ ficha), `/inventario` (+ ficha y
+  alta), `/caja`, `/servicio-tecnico` (+ orden y alta), `/facturacion`,
+  `/formas-de-pago`, `/plan-canje` (+ valores), `/usuarios` y `/bot`. Qué se
+  tomó y qué no de cada una —sobre todo lo que Juice inventó y se descartó,
+  y lo que chocaba con decisiones escritas— está al final de las
+  **Decisiones** de cada pantalla en `docs/pantallas.md`. Sin cambios de
+  datos, consultas, permisos ni teclado. En el mismo ciclo se **retiró la
+  maqueta de Pencil** (`design/`, `test/maqueta.test.ts`; ver
+  `docs/contexto/opciones-descartadas.md`).
+  **Pendiente**: (1) verificación a ojo en dev, escritorio y teléfono —no se
+  sacaron capturas—; (2) `/vender`, el login, el marco (barra lateral y
+  encabezado) y el ticket impreso, que se dejaron afuera a propósito por
+  riesgo; (3) qué hacer con `docs/correcciones-pendientes-del-pen.md`, que
+  nació para la maqueta pero guarda el porqué de decisiones citadas desde 76
+  archivos; (4) puntos abiertos que dejó la tanda: el reparto de cards de la
+  orden de `/servicio-tecnico` que propuso Juice (cambia el orden del
+  teléfono), "cuadra" sin color en `/caja`, la excepción tipográfica de
+  `/usuarios` que sólo sostenía la maqueta, y la enmienda de espaciado de
+  `docs/sistema-de-diseno.md` reescrita sin la maqueta.
+
 ### Bloqueantes antes del primer tenant real
 
 1. **Completar el healthcheck.** El check de identidad del rol de conexión ya

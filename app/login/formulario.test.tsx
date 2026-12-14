@@ -49,6 +49,8 @@ describe('FormularioLogin', () => {
     expect(html).toContain('Te la resetea el dueño del local desde Usuarios')
     expect(html).toContain('No mandamos')
     expect(html).toContain('mails de recupero')
+    // La pregunta en su propia línea (Juice, 2026-12-14), con el texto de siempre.
+    expect(html).toMatch(/<span class="block[^"]*">¿Olvidaste la contraseña\?<\/span>/)
   })
 })
 
@@ -143,9 +145,12 @@ describe('geometría contra design/arandano.pen (I4 de la review final)', () => 
   // frBAX/vXQs2): la Caja mide 360px fijos (no max-w-sm=384), el gap del
   // Título es 5px (no 4), el de Campos 14px (no 16) y el de cada campo
   // individual 5px (no 8).
-  it('la Caja mide 360px; los gaps de Título/Campos/cada campo son 5/14/5', async () => {
+  // La Caja pasó a tarjeta de 420px con 32px de aire por lado el 2026-12-14
+  // (Juice): el ancho útil de los campos sigue cerca de los 360 de entonces.
+  it('la Caja es la tarjeta de 420px; los gaps de Título/Campos/cada campo son 5/14/5', async () => {
     const html = await render()
-    expect(html).toContain('w-[360px]')
+    expect(html).toContain('lg:w-[420px]')
+    expect(html).not.toContain('w-[360px]')
     expect(html).not.toContain('max-w-sm')
     // Título, el campo Mail y el campo Contraseña: los tres con gap-[5px].
     expect(html.match(/gap-\[5px\]/g)).toHaveLength(3)
@@ -157,12 +162,19 @@ describe('geometría contra design/arandano.pen (I4 de la review final)', () => 
   // escritorio vuelve a los 360px fijos de siempre. El gap externo (Título,
   // Campos, Botón, Ayuda) también es mobile-first: 18px en el teléfono, 20px
   // (gap-5) en escritorio.
-  it('el <form> es w-full en el teléfono y w-[360px] recién desde escritorio', async () => {
+  // Desde el rediseño con Juice (2026-12-14) el ancho de escritorio es el de
+  // la tarjeta, 420px con 32px de aire a cada lado: los campos quedan en los
+  // ~356px de los 360 de antes.
+  it('el <form> es w-full en el teléfono y una tarjeta de 420px recién desde escritorio', async () => {
     const html = await render()
     const form = html.match(/<form[^>]*class="([^"]*)"/)?.[1]
     expect(form, 'no se encontró el <form>').toBeTruthy()
     expect(form).toContain('w-full')
-    expect(form).toContain('lg:w-[360px]')
+    expect(form).toContain('lg:w-[420px]')
+    for (const c of ['lg:rounded-2xl', 'lg:border', 'lg:bg-card', 'lg:px-8']) expect(form).toContain(c)
+    // En el teléfono no es tarjeta: ninguna de esas clases sin prefijo.
+    expect(form!.split(/\s+/)).not.toContain('bg-card')
+    expect(form!.split(/\s+/)).not.toContain('border')
     expect(form).toContain('gap-[18px]')
     expect(form).toContain('lg:gap-5')
   })

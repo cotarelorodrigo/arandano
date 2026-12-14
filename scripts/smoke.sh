@@ -128,9 +128,9 @@ caso_check_tenant() {
 # posible en un gate. Y como `npm test` no corre este script, nada lo vio
 # hasta que alguien deployó. `app/sitio/landing.test.tsx` ata este mismo
 # patrón al markup real, para que la próxima vez que diverja se note acá.
-# Y ahora es "el <Formulario>" en singular ya no aplica: la landing lo
-# renderiza DOS veces (Hero y Cierre) desde este mismo ciclo, pero un solo
-# grep alcanza para las dos porque el campo se llama igual en las dos.
+# Desde la landing de Juice (2026-12-14) el formulario vive UNA vez, adentro
+# del diálogo de prueba, que arranca cerrado pero se renderiza en el servidor
+# justamente para que este grep lo siga encontrando.
 caso_home_responde() {
   local cuerpo
   cuerpo=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/") || return 1

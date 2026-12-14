@@ -138,19 +138,6 @@ const MODULOS_POR_ROL: Record<string, string[]> = {
   // chequeo de "consumidor fantasma" no marque este módulo.
   'Número de orden': ['app/(app)/servicio-tecnico/tipografia.module.css'],
   'Conteo de chip': ['app/(app)/servicio-tecnico/tipografia.module.css'],
-  // Los roles de la landing (Tasks 3-5 del cierre del rediseño, más el H2
-  // del Video del 2026-11-13),
-  // mismo motivo que todos los de arriba — sin font-stretch propio, sólo
-  // hace falta acá para que el chequeo de "consumidor fantasma" no marque
-  // este módulo. Un solo archivo para todos: ninguno tiene ancho propio
-  // ni clase compuesta (ver el comentario del propio módulo).
-  'H1 del Hero': ['app/sitio/tipografia.module.css'],
-  'Título de sección': ['app/sitio/tipografia.module.css'],
-  'H2 del Cierre': ['app/sitio/tipografia.module.css'],
-  'H2 del Video': ['app/sitio/tipografia.module.css'],
-  'Título de la card Núcleo': ['app/sitio/tipografia.module.css'],
-  'Título de card de módulo': ['app/sitio/tipografia.module.css'],
-  'Monto del plan': ['app/sitio/tipografia.module.css'],
   // El valor central de `Anillo` (Task 6 del ciclo de /dashboard), compartido
   // por los paneles que lo instancian. Sin font-stretch propio, mismo motivo
   // que Cobro/Título de card más arriba — sólo hace falta acá para que el
@@ -237,6 +224,18 @@ describe('anchosDelDoc detecta filas con el mismo rótulo y font-stretch distint
 })
 
 /** Todos los módulos CSS del repo, sin node_modules ni directorios ocultos. */
+/**
+ * Módulos que usan Archivo SIN pertenecer a la escala de la aplicación, cada
+ * uno con su razón. Hoy, uno solo: la landing, que desde el 2026-12-14 usa la
+ * paleta y la cara de la app (repintada por Juice) pero con los tamaños de la
+ * página de Juice, que se porta 1:1 y no se baja a la escala —por eso sus
+ * roles salieron de la tabla de `docs/sistema-de-diseno.md` ese mismo día—.
+ */
+const FUERA_DE_LA_ESCALA: Record<string, string> = {
+  [join('app', 'sitio', 'landing.module.css')]:
+    'la landing es la página de Juice 1:1; sus tamaños no son roles de la escala',
+}
+
 function modulosDelRepo(dir = '.', encontrados: string[] = []): string[] {
   for (const entrada of readdirSync(dir, { withFileTypes: true })) {
     if (entrada.name === 'node_modules' || entrada.name.startsWith('.')) continue
@@ -315,6 +314,17 @@ describe('la escala tipográfica y los módulos declaran lo mismo', () => {
     }
   })
 
+  // La excepción no puede quedar vieja: cada entrada existe, usa Archivo de
+  // verdad, y no está a la vez mapeada a un rol.
+  it('las excepciones a la escala existen, usan Archivo y no son además un rol', () => {
+    const mapeados = new Set(Object.values(MODULOS_POR_ROL).flat())
+    for (const ruta of Object.keys(FUERA_DE_LA_ESCALA)) {
+      expect(modulosDelRepo(), `${ruta} ya no existe`).toContain(ruta)
+      expect(usaArchivo(ruta), `${ruta} ya no usa Archivo: sacalo de FUERA_DE_LA_ESCALA`).toBe(true)
+      expect(mapeados.has(ruta), `${ruta} está exceptuado y mapeado a la vez`).toBe(false)
+    }
+  })
+
   it('ningún módulo declara un ancho que el documento no documente', () => {
     const documentados = new Set(anchosDelDoc().values())
     const mapeados = new Set(Object.values(MODULOS_POR_ROL).flat())
@@ -322,6 +332,7 @@ describe('la escala tipográfica y los módulos declaran lo mismo', () => {
       // El disparador es CONSUMIR la cara de display (`usaArchivo`), no
       // declarar font-stretch: ver el comentario de esa función.
       if (!usaArchivo(ruta)) continue
+      if (ruta in FUERA_DE_LA_ESCALA) continue
       expect(
         mapeados.has(ruta),
         `${ruta} usa var(--font-archivo) y no figura en MODULOS_POR_ROL. Un ` +

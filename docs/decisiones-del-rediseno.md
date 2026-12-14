@@ -15,6 +15,11 @@ autoridad; cuando contradice al código, a los docs o a los tests, se modifica l
 otro. Las decisiones de abajo son, en su mayoría, los lugares donde esa regla no
 alcanzaba para decidir.
 
+> **La maqueta se retiró el 2026-12-14** (`docs/contexto/opciones-descartadas.md`).
+> Esta regla gobernó el rediseño y ya no rige: desde entonces mandan el código,
+> los tokens de `app/globals.css` y `docs/sistema-de-diseno.md`, y las pantallas
+> salen de Juice como dirección. Lo de abajo queda como registro de lo decidido.
+
 ## Lo que cambió en el producto
 
 ### El estado `APROBADO` entra al flujo de Servicio Técnico

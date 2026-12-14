@@ -129,6 +129,11 @@ export function FiltrosDeClientes({
  * "Acepta ofertas" es un chip chico al lado del nombre, sólo cuando es sí: el
  * filtro de arriba ya da la lista completa, y un "No" en cada fila sería ruido
  * en la mayoría.
+ *
+ * De Juice (2026-12-14, `gen_-uQOvPyAyZmf-NqBYA8oU6zq`), que propuso esta
+ * misma estructura: más aire por fila en escritorio, el nombre y las compras
+ * en semibold —lo que se busca y lo que se compara—, y el aviso como una
+ * banda tenue. Lo que no se tomó está en docs/pantallas.md.
  */
 export function ListadoDeClientes({ filas, aviso }: { filas: FilaDeCliente[]; aviso: string | null }) {
   return (
@@ -140,17 +145,17 @@ export function ListadoDeClientes({ filas, aviso }: { filas: FilaDeCliente[]; av
         <SinClientes />
       ) : (
         <>
-          {aviso && <p className="border-b px-[14px] py-2.5 text-xs text-muted-foreground lg:px-[18px]">{aviso}</p>}
+          {aviso && <p className="border-b bg-muted/50 px-[14px] py-2.5 text-xs text-muted-foreground lg:px-[18px]">{aviso}</p>}
           <ul className="flex flex-col divide-y">
             {filas.map((c) => (
               <li key={c.id}>
                 <Link
                   href={`/clientes/${c.id}`}
-                  className="flex items-center gap-3 px-[14px] py-[11px] transition-colors hover:bg-muted/50 lg:px-[18px]"
+                  className="flex items-center gap-3 px-[14px] py-[11px] transition-colors hover:bg-muted/50 lg:gap-4 lg:px-[18px] lg:py-[14px]"
                 >
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-sm font-medium text-foreground">{c.nombre}</span>
+                      <span className="truncate text-sm font-semibold text-foreground">{c.nombre}</span>
                       {c.aceptaOfertas && (
                         <span className="shrink-0 rounded-full bg-ok-soft px-2 py-px text-[10px] font-semibold text-ok">
                           Acepta ofertas
@@ -160,7 +165,7 @@ export function ListadoDeClientes({ filas, aviso }: { filas: FilaDeCliente[]; av
                     <span className="truncate text-xs text-muted-foreground">{c.contacto ?? 'Sin teléfono ni email'}</span>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                    <span className="text-[13px] font-medium text-foreground tabular-nums">{c.compras}</span>
+                    <span className="text-[13px] font-semibold text-foreground tabular-nums">{c.compras}</span>
                     {/* La fecha de alta, como pide el spec (decisión 3). La de
                         la última compra está en el CSV y en la ficha. */}
                     <span className="text-[11px] text-muted-foreground tabular-nums">Alta {c.alta}</span>
@@ -180,8 +185,13 @@ export function ListadoDeClientes({ filas, aviso }: { filas: FilaDeCliente[]; av
 export function SinClientes() {
   return (
     <div className="flex flex-col items-center gap-2 px-[18px] py-12 text-center">
-      <Contact aria-hidden="true" className="size-6 text-muted-foreground" />
-      <p className="text-sm font-medium text-foreground">Todavía no hay clientes</p>
+      {/* El ícono en un cuadro de acento y el título con el rol de título de
+          card (Juice, 2026-12-14): el vacío es lo primero que ve un local
+          nuevo, y así se lee como un estado y no como una línea suelta. */}
+      <div aria-hidden="true" className="mb-1 flex size-11 items-center justify-center rounded-lg bg-accent text-primary">
+        <Contact className="size-[22px]" />
+      </div>
+      <p className={`${estilos.tituloDeCard} text-foreground`}>Todavía no hay clientes</p>
       <p className="max-w-[420px] text-xs leading-[1.5] text-muted-foreground">
         Se cargan solos al cobrar: en Vender, el campo «Cliente» del cobro. También al recibir un
         equipo en Servicio Técnico, o con «Cliente nuevo».

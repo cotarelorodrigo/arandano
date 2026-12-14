@@ -100,3 +100,15 @@ describe('el cupo de usuarios del plan', () => {
     expect(fuente).toContain('<AvisoDeLimite')
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_XQtb-Dg4_CVwIvI992RxYf2Y`).
+describe('el aviso del límite: la composición de Juice', () => {
+  it('en escritorio, el límite a la izquierda y la salida a la derecha', () => {
+    const html = renderToStaticMarkup(<AvisoDeLimite activos={5} limite={5} planConMas="Profesional" />)
+    expect(html).toContain('lg:flex lg:items-center lg:justify-between')
+    expect(html).toMatch(/<span>Tu plan permite 5 usuarios\.<\/span>/)
+    // La salida sigue siendo la de siempre, sin el "Ver plan Profesional" de Juice.
+    expect(html).toContain('Disponible en Profesional')
+    expect(html).not.toContain('Ver plan')
+  })
+})

@@ -545,3 +545,64 @@ describe('CardPlata (ganancia por orden)', () => {
     expect(html).toContain(formatearPrecio('12000'))
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_UND0o3Uj338qE3chI7Pampni`): el
+// paño a todo el ancho arriba, columnas proporcionales, y adentro del paño la
+// nota en la misma fila que los botones. Sólo escritorio.
+describe('/servicio-tecnico/[id]: la composición de Juice', () => {
+  function ficha() {
+    return renderToStaticMarkup(
+      <SidebarProvider>
+        <FichaDeOrden
+          titulo="Orden #221 · Samsung A54"
+          subtitulo="Ingresó el 29/07/2026"
+          ordenId="o-1"
+          anulada={false}
+          puedeAnular
+          accionAnular={accionFalsa}
+          cabecera={<div>paño</div>}
+          columnaIzquierda={<div>cuerpo izquierdo</div>}
+          columnaDerecha={<div>bitácora</div>}
+        />
+      </SidebarProvider>,
+    )
+  }
+
+  it('la cabecera va antes y fuera de las dos columnas: el teléfono la sigue leyendo primero', () => {
+    const html = ficha()
+    const pano = html.indexOf('paño')
+    const columnas = html.indexOf('class="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4"')
+    expect(pano).toBeGreaterThan(-1)
+    expect(columnas).toBeGreaterThan(pano)
+  })
+
+  it('las columnas son proporcionales (1.45 / 1), no la bitácora fija en 380 px', () => {
+    const html = ficha()
+    expect(html).toContain('lg:min-w-0 lg:flex-[1.45] lg:gap-4"><div>cuerpo izquierdo')
+    expect(html).toContain('lg:min-w-0 lg:flex-1 lg:gap-4"><div>bitácora')
+    expect(html).not.toContain('lg:w-[380px]')
+  })
+
+  it('en el paño, una línea separa el estado de "MOVER A" y la nota comparte fila con los botones', () => {
+    const html = renderToStaticMarkup(
+      <PanelEstado
+        accion={accionFalsa}
+        ordenId="o-1"
+        estado="EN_REPARACION"
+        siguientes={['LISTO', 'PRESUPUESTADO', 'SIN_REPARACION']}
+        nombres={NOMBRE_ESTADO}
+        diasEnEstado={3}
+        cobro={null}
+      />,
+    )
+    expect(html).toContain('lg:border-b lg:border-[color-mix(in_srgb,var(--marca-foreground)_20%,transparent)] lg:pb-4')
+    const fila = html.indexOf('class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end"')
+    const nota = html.indexOf('name="nota"')
+    const botones = html.indexOf('class="flex flex-col gap-2 lg:flex-row lg:flex-wrap"')
+    expect(fila).toBeGreaterThan(-1)
+    expect(nota).toBeGreaterThan(fila)
+    expect(botones).toBeGreaterThan(nota)
+    // Lo que no se tomó: el paño sigue en --marca y el principal sigue siendo el primero.
+    expect(html).toContain('background-color:var(--marca)')
+  })
+})

@@ -88,6 +88,13 @@ function avisoDeTope(mostradas: number, total: number, que: string): string | nu
  * datos primero: quien abre la ficha desde el mostrador casi siempre viene a
  * corregir un teléfono.
  *
+ * Los anchos salen de Juice (2026-12-14, `gen_lumtHNEb4BKUGRDfJBf4XNyx`): la
+ * columna de los datos pesa más que la de la historia (`1fr / 1.15fr`) en vez
+ * de quedarse en 360 px fijos. Con 360 px, Teléfono y Email —lado a lado desde
+ * `sm:`— quedaban en ~156 px cada uno y un email común no entraba; las filas
+ * de compras son cortas y no necesitan el ancho. Juice además ponía los datos
+ * a la IZQUIERDA: eso no se tomó, el orden es el de arriba.
+ *
  * Las compras anuladas se ven, con el mismo chip que `/ventas`: esconderlas
  * haría que el "tiene 3 compras" de abajo no coincida con lo que se lee arriba.
  */
@@ -97,8 +104,8 @@ export function FichaDelCliente({
   const avisoCompras = avisoDeTope(compras.length, totalDeCompras, 'compras')
   const avisoOrdenes = avisoDeTope(ordenes.length, totalDeOrdenes, 'órdenes')
   return (
-    <div className="flex flex-col gap-3 p-[14px] lg:flex-row lg:items-start lg:gap-4 lg:p-6">
-      <div className="order-2 flex min-w-0 flex-col gap-3 lg:order-none lg:flex-1 lg:gap-4">
+    <div className="flex flex-col gap-3 p-[14px] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-4 lg:p-6">
+      <div className="order-2 flex min-w-0 flex-col gap-3 lg:order-none lg:gap-4">
         <Card titulo="Compras">
           {compras.length === 0 ? (
             <p className="px-[14px] py-6 text-center text-[13px] text-muted-foreground lg:px-[18px]">
@@ -119,13 +126,16 @@ export function FichaDelCliente({
                         <span className="text-sm font-medium text-foreground">Venta #{v.numero}</span>
                         <span className="text-xs text-muted-foreground tabular-nums">{v.fecha}</span>
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
+                      {/* El chip al lado del importe y no debajo (Juice): la
+                          fila de una anulada no crece, y el tachado se lee
+                          junto a su motivo. */}
+                      <div className="flex shrink-0 items-center gap-2">
+                        {v.anulada && <ChipEstado anulada />}
                         <span
                           className={`text-[13px] font-semibold tabular-nums ${v.anulada ? 'text-muted-foreground line-through' : 'text-foreground'}`}
                         >
                           {v.total}
                         </span>
-                        {v.anulada && <ChipEstado anulada />}
                       </div>
                       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                     </Link>
@@ -164,7 +174,7 @@ export function FichaDelCliente({
         )}
       </div>
 
-      <div className="order-1 flex flex-col gap-3 lg:order-none lg:w-[360px] lg:shrink-0 lg:gap-4">
+      <div className="order-1 flex min-w-0 flex-col gap-3 lg:order-none lg:gap-4">
         <Card titulo="Datos">
           <div className="p-[14px] lg:p-4">
             <FormularioDeLaFicha cliente={cliente} />
