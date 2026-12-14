@@ -833,6 +833,28 @@ describe('cobrar y facturar', () => {
     expect(emitir.mock.calls[0][0].entrada.receptor).toMatchObject({ dni: '12345678' })
   })
 
+  // M5 de la review final: `OTRO` lleva el mensaje técnico de la librería
+  // (puede traer datos del receptor). Al aviso va un texto fijo; los demás
+  // códigos, pensados para la persona, siguen saliendo tal cual.
+  it('un error de input OTRO va al aviso con un texto fijo, no con el de la librería', async () => {
+    const arca = estado.arca as { previsualizar: ReturnType<typeof vi.fn> }
+    const { ErrorDeInputFiscal } = await import('@/lib/facturacion/puerto')
+    arca.previsualizar.mockImplementation(() => {
+      throw new ErrorDeInputFiscal('OTRO', 'to.cuit 30712345671 no coincide con el documento')
+    })
+    const r = await cobrar(INICIAL, facturando(`otro-${crypto.randomUUID()}`))
+    expect(r.error).toBeNull()
+    expect(r.venta).not.toBeNull()
+    expect(r.avisoFactura).toBe('No pudimos armar la factura con estos datos.')
+
+    arcaDoble()
+    ;(estado.arca as { previsualizar: ReturnType<typeof vi.fn> }).previsualizar.mockImplementation(() => {
+      throw new ErrorDeInputFiscal('FALTA_IDENTIFICAR', 'Cargá su DNI o CUIT.')
+    })
+    const r2 = await cobrar(INICIAL, facturando(`fi-${crypto.randomUUID()}`))
+    expect(r2.avisoFactura).toBe('Cargá su DNI o CUIT.')
+  })
+
   it('un documento que no es ni CUIT ni DNI va al aviso y la venta se cobra', async () => {
     const r = await cobrar(INICIAL, facturando(`doc-${crypto.randomUUID()}`, { receptor_documento: '123' }))
     expect(r.error).toBeNull()

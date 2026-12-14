@@ -30,7 +30,7 @@ let ingresarStock: typeof import('@/lib/inventario/stock').ingresarStock
 // la venta de un producto que entró sin costo.
 let cargarCosto: typeof import('@/lib/inventario/stock').cargarCosto
 let buscarArticulosVendibles: typeof import('@/lib/ventas/buscar').buscarArticulosVendibles
-let facturasVivasDeVentas: typeof import('@/lib/ventas/buscar').facturasVivasDeVentas
+let facturasVivasDeVentas: typeof import('@/lib/facturacion/comprobantes').facturasVivasDeVentas
 let prismaParaTenant: typeof import('@/lib/tenant/prisma').prismaParaTenant
 // Sólo para el test de `buscarArticulosVendibles` que necesita un artículo en
 // dólares: el resto del archivo sigue dando de alta artículos con SQL crudo
@@ -161,7 +161,8 @@ beforeAll(async () => {
   ;({ crearVenta } = await import('@/lib/ventas/crear'))
   ;({ anularVenta } = await import('@/lib/ventas/anular'))
   ;({ ajustarStock, darDeBajaUnidad, ingresarStock, cargarCosto } = await import('@/lib/inventario/stock'))
-  ;({ buscarArticulosVendibles, facturasVivasDeVentas } = await import('@/lib/ventas/buscar'))
+  ;({ buscarArticulosVendibles } = await import('@/lib/ventas/buscar'))
+  ;({ facturasVivasDeVentas } = await import('@/lib/facturacion/comprobantes'))
   ;({ prismaParaTenant } = await import('@/lib/tenant/prisma'))
   ;({ crearArticulo } = await import('@/lib/inventario/articulos'))
   ;({ unidadesLibres, crearUnidadesEnTx, prenderSerie } = await import('@/lib/inventario/unidades'))

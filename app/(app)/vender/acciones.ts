@@ -18,7 +18,7 @@ import { formatearCotizacion } from '@/lib/formato/mostrar'
 import { ErrorDeCliente } from '@/lib/clientes/errores'
 import type { MedioPago, Moneda } from '@/generated/prisma/client'
 import { puertoArca } from '@/lib/facturacion/arca'
-import { facturarVenta } from '@/lib/facturacion/comprobantes'
+import { avisoDeInputFiscal, facturarVenta } from '@/lib/facturacion/comprobantes'
 import { facturacionDisponible } from '@/lib/facturacion/disponible'
 import { ErrorFiscal } from '@/lib/facturacion/errores'
 import { textoDelComprobante, type ResumenComprobante } from '@/lib/facturacion/formato'
@@ -158,8 +158,12 @@ async function facturarAlCobrar(
     return { factura, avisoFactura: null }
   } catch (e) {
     // Los que la persona entiende y puede corregir (falta identificar, CUIT
-    // mal, configuración sin verificar) se muestran tal cual.
-    if (e instanceof ErrorFiscal || e instanceof ErrorDeInputFiscal || e instanceof ErrorDeVenta) {
+    // mal, configuración sin verificar) se muestran tal cual; el `OTRO` de la
+    // librería, no (`avisoDeInputFiscal`).
+    if (e instanceof ErrorDeInputFiscal) {
+      return { factura: null, avisoFactura: avisoDeInputFiscal(e, { tenant_id: sesion.tenant.id, venta_id: ventaId }) }
+    }
+    if (e instanceof ErrorFiscal || e instanceof ErrorDeVenta) {
       return { factura: null, avisoFactura: e.message }
     }
     // El resto es un bug: al log (sólo ids) y un texto fijo.

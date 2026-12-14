@@ -87,6 +87,27 @@ describe('entradaDeFacturas', () => {
     expect(r.service).toEqual({ from: '2026-12-14', to: '2026-12-14', dueDate: '2026-12-14' })
   })
 
+  // Spec, decisión 6 (M9 de la review final): el período del servicio es el
+  // día de la VENTA; el vencimiento de pago, el del comprobante, que la
+  // librería exige igual o posterior a la fecha de la factura.
+  it('con la fecha de la venta, el período es ese día y el vencimiento el del comprobante', () => {
+    const r = entradaDeFacturas({ ...base, concepto: 'SERVICIOS', fechaDeLaVenta: '2026-12-10' })
+    expect(r.date).toBe('2026-12-14')
+    expect(r.service).toEqual({ from: '2026-12-10', to: '2026-12-10', dueDate: '2026-12-14' })
+  })
+
+  // Una entrada congelada antes de este cambio no la trae, y un reintento tiene
+  // que mandar EXACTAMENTE lo que se reservó con esa clave.
+  it('una entrada sin la fecha de la venta sigue mandando la del comprobante', () => {
+    const r = entradaDeFacturas({ ...base, concepto: 'SERVICIOS' })
+    expect(r.service).toEqual({ from: '2026-12-14', to: '2026-12-14', dueDate: '2026-12-14' })
+  })
+
+  it('productos sin servicios no mandan período aunque haya fecha de la venta', () => {
+    const r = entradaDeFacturas({ ...base, fechaDeLaVenta: '2026-12-10' })
+    expect(r.service).toBeUndefined()
+  })
+
   it('productos y servicios también llevan período', () => {
     const r = entradaDeFacturas({ ...base, concepto: 'PRODUCTOS_Y_SERVICIOS' })
     expect(r.concept).toBe('products_and_services')
@@ -171,7 +192,26 @@ describe('resultadoDe', () => {
       resultadoDe(
         comoOutcome({ kind: 'indeterminate', attempted: { number: 7 }, lookup }),
       ),
-    ).toEqual({ tipo: 'INDETERMINADO', numero: 7, consulta })
+    ).toMatchObject({ tipo: 'INDETERMINADO', numero: 7, consulta })
+  })
+
+  // M6 de la review final: `by` es la clave que ocupa la secuencia, o sea el
+  // id de otra fila de comprobantes_fiscales. Sólo el bloqueo la lleva: es lo
+  // que hay que resolver primero.
+  it('el bloqueo dice por qué clave', () => {
+    const lookup = { kind: 'blocked', by: '0193a1b2-0000-7000-8000-000000000001', byTaxId: '1' }
+    expect(
+      resultadoDe(comoOutcome({ kind: 'indeterminate', attempted: { number: 7 }, lookup })),
+    ).toEqual({
+      tipo: 'INDETERMINADO',
+      numero: 7,
+      consulta: 'BLOQUEADO',
+      bloqueadoPor: '0193a1b2-0000-7000-8000-000000000001',
+    })
+    const vacio = resultadoDe(
+      comoOutcome({ kind: 'indeterminate', attempted: { number: 7 }, lookup: { kind: 'not_found' } }),
+    )
+    expect(vacio).toEqual({ tipo: 'INDETERMINADO', numero: 7, consulta: 'VACIO' })
   })
 
   it('un conflicto lleva el número intentado', () => {
@@ -245,6 +285,27 @@ describe('la vista previa de verdad, sin red', () => {
     expect(p.voucherClass).toBe('B')
     expect(p.voucherType).toBe(6)
     expect(p.amounts.sentTotal).toBe(12_100)
+  })
+})
+
+// M10 de la review final: `sentTotal` es el `total` que le pasamos, así que
+// compararlo con lo armado no prueba nada. `computedTotal` es el que la
+// librería suma desde los renglones: ése es el que tiene que dar lo cobrado.
+// Con un responsable inscripto la librería tolera un centavo por alícuota
+// entre los dos (lo absorbe en el IVA): justo el caso donde sólo comparar
+// `computedTotal` lo ve.
+describe('previsualizar devuelve el total que la librería calcula desde los renglones', () => {
+  it('no el que le mandamos', () => {
+    const p = puertoArca()!.previsualizar({
+      entrada: {
+        ...base,
+        condicionEmisor: 'RESPONSABLE_INSCRIPTO',
+        items: [{ centavos: 12_100, alicuota: '21' }],
+        totalCentavos: 12_101,
+      },
+      cuitRepresentado: '20222222223',
+    })
+    expect(p.totalCentavos).toBe(12_100)
   })
 })
 

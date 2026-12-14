@@ -27,10 +27,25 @@ const base = {
   alicuotaPorDefecto: null,
   puntoDeVenta: 1,
   fecha: '2026-12-14',
+  fechaDeLaVenta: '2026-12-14',
   receptor: { condicion: 'CONSUMIDOR_FINAL' as const },
 }
 
 describe('armarEntradaFiscal', () => {
+  // Spec, decisión 6: el período de un servicio es el día de la venta. Nunca
+  // posterior al comprobante: un reloj corrido no puede declarar un servicio
+  // prestado después de facturado.
+  it('lleva la fecha de la venta, sin pasarse de la del comprobante', () => {
+    const items = [item({ tipo: 'SERVICIO', alicuota: '21' })]
+    const pagos = [pago()]
+    expect(armarEntradaFiscal({ ...base, fechaDeLaVenta: '2026-12-10', items, pagos }).fechaDeLaVenta).toBe(
+      '2026-12-10',
+    )
+    expect(armarEntradaFiscal({ ...base, fechaDeLaVenta: '2026-12-15', items, pagos }).fechaDeLaVenta).toBe(
+      '2026-12-14',
+    )
+  })
+
   it('el ejemplo del contador', () => {
     const r = armarEntradaFiscal({
       ...base,

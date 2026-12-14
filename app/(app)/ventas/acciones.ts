@@ -14,7 +14,7 @@ import { esUuid } from '@/lib/uuid'
 import { cambiarClienteDeVenta } from '@/lib/ventas/cliente'
 import { ErrorDeCliente } from '@/lib/clientes/errores'
 import { puertoArca } from '@/lib/facturacion/arca'
-import { facturarVenta, reintentarComprobante } from '@/lib/facturacion/comprobantes'
+import { avisoDeInputFiscal, facturarVenta, reintentarComprobante } from '@/lib/facturacion/comprobantes'
 import { facturacionDisponible } from '@/lib/facturacion/disponible'
 import { ErrorFiscal } from '@/lib/facturacion/errores'
 import { ErrorDeInputFiscal } from '@/lib/facturacion/puerto'
@@ -349,7 +349,10 @@ export async function facturarDesdeElDetalle(
     revalidatePath(`/ventas/${ventaId}`)
     return { error: null }
   } catch (e) {
-    if (e instanceof ErrorFiscal || e instanceof ErrorDeInputFiscal || e instanceof ErrorDeVenta) {
+    if (e instanceof ErrorDeInputFiscal) {
+      return { error: avisoDeInputFiscal(e, { tenant_id: sesion.tenant.id, venta_id: ventaId }) }
+    }
+    if (e instanceof ErrorFiscal || e instanceof ErrorDeVenta) {
       return { error: e.message }
     }
     log.error('falló la facturación desde el detalle', { tenant_id: sesion.tenant.id, venta_id: ventaId }, e)
@@ -375,11 +378,7 @@ export async function reintentarFactura(comprobanteId: string): Promise<{ error:
     const arca = puertoArca()
     if (!arca) return { error: 'La facturación no está disponible para este local.' }
     const r = await reintentarComprobante({ tenantId: sesion.tenant.id, comprobanteId, arca })
-    const venta = await prismaParaTenant(sesion.tenant.id).comprobanteFiscal.findFirst({
-      where: { id: r.id },
-      select: { ventaId: true },
-    })
-    if (venta) revalidatePath(`/ventas/${venta.ventaId}`)
+    revalidatePath(`/ventas/${r.ventaId}`)
     return { error: null }
   } catch (e) {
     if (e instanceof ErrorFiscal || e instanceof ErrorDeInputFiscal || e instanceof ErrorDeVenta) {

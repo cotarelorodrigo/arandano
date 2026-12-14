@@ -114,6 +114,8 @@ export function armarEntradaFiscal(e: {
   alicuotaPorDefecto: string | null
   puntoDeVenta: number
   fecha: string
+  /** El día de Buenos Aires en que se cobró la venta (spec, decisión 6). */
+  fechaDeLaVenta: string
   receptor: EntradaFiscal['receptor']
   items: ItemParaFacturar[]
   pagos: PagoParaFacturar[]
@@ -155,6 +157,9 @@ export function armarEntradaFiscal(e: {
     condicionEmisor: e.condicionEmisor,
     puntoDeVenta: e.puntoDeVenta,
     fecha: e.fecha,
+    // Nunca después del comprobante: un reloj corrido no puede declarar un
+    // servicio prestado después de facturado. YYYY-MM-DD se compara como texto.
+    fechaDeLaVenta: e.fechaDeLaVenta < e.fecha ? e.fechaDeLaVenta : e.fecha,
     concepto:
       tipos.size === 2 ? 'PRODUCTOS_Y_SERVICIOS' : tipos.has('PRODUCTO') ? 'PRODUCTOS' : 'SERVICIOS',
     receptor: e.receptor,

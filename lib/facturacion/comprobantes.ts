@@ -1,6 +1,7 @@
 import { Prisma } from '@/generated/prisma/client'
 import type { EstadoComprobante } from '@/generated/prisma/client'
 import { log } from '@/lib/observabilidad/log'
+import { prismaParaTenant } from '@/lib/tenant/prisma'
 import { enTransaccionDeTenant, type ClienteTx } from '@/lib/tenant/transaccion'
 import { ErrorDeVenta } from '@/lib/ventas/errores'
 import { armarEntradaFiscal, fechaDeHoyEnBuenosAires } from './armar'
@@ -46,21 +47,49 @@ export type ReceptorPedido = { condicion: CondicionDelReceptor; cuit?: string; d
  *  `comprobantes_fiscales_una_factura_viva` admite a lo sumo una. */
 const VIVAS: EstadoComprobante[] = ['PENDIENTE', 'INDETERMINADO', 'AUTORIZADO']
 
-/** Las que bloquean tocar la venta y volver a facturarla: las vivas y
- *  `EN_CONFLICTO`, porque ahí no se sabe qué hay en ARCA. */
-const NO_LIBERAN: EstadoComprobante[] = [...VIVAS, 'EN_CONFLICTO']
+/**
+ * La regla de "esta venta tiene factura", escrita UNA vez: todo estado salvo
+ * `RECHAZADO` y `CERRADO_SIN_EMITIR`, que son los únicos donde se sabe que en
+ * ARCA no hay nada de esta venta. Son las vivas más `EN_CONFLICTO`, porque ahí
+ * no se sabe qué hay en ARCA. La usan `facturarVenta` (devolver la existente
+ * en vez de emitir otra), `facturaDeLaVenta`, `hayFacturaQueBloquea`
+ * (corregir pagos, anular) y `facturasVivasDeVentas` (el listado). Un estado
+ * nuevo en el enum entra acá o no a conciencia: el test lo cruza con el enum.
+ */
+export const ESTADOS_QUE_RETIENEN_LA_VENTA: readonly EstadoComprobante[] = [...VIVAS, 'EN_CONFLICTO']
 
 /** Las únicas sobre las que se escribe un resultado: lo ya resuelto no se
  *  pisa con una respuesta que llegó tarde. */
 const ABIERTAS: EstadoComprobante[] = ['PENDIENTE', 'INDETERMINADO']
 
 const NO_RESPONDIO = 'ARCA no respondió'
+/** Lo que ve la persona cuando la librería rechaza la entrada con `OTRO`: su
+ *  mensaje es técnico y puede llevar datos del receptor (puerto.ts). */
+const NO_SE_PUDO_ARMAR = 'No pudimos armar la factura con estos datos.'
 const DELEGACION_REVOCADA = 'ARCA no nos deja facturar por este CUIT: revisá la delegación en /facturacion'
 const INPUT_INVALIDO = 'los datos de la venta no alcanzan para armar el comprobante; si sigue pasando, escribinos'
 const DETALLE_INDETERMINADO = {
   INCOMPLETO: 'ARCA tiene un comprobante en ese número pero no alcanza para saber si es este',
   BLOQUEADO: 'Otra factura de este local espera resolverse; reintentá esa primero',
 } as const
+
+/**
+ * Con `BLOQUEADO`, `detalle_error` guarda también la clave que ocupa la
+ * secuencia: `<texto> (comprobante <uuid>)`. Sin columna nueva: es un dato
+ * que sólo vale mientras la fila está INDETERMINADA —cualquier resultado
+ * posterior pisa el detalle—, y queda legible para quien mire la fila a mano
+ * (runbook, "Un comprobante que no se resolvió"). `resumen` lo separa: a la
+ * pantalla va el texto en `detalleError` y el id en `bloqueadoPor`.
+ */
+const MARCA_DE_BLOQUEO = / \(comprobante ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\)$/
+
+function detalleDeBloqueo(bloqueadoPor: string | undefined): string {
+  const base = DETALLE_INDETERMINADO.BLOQUEADO
+  // Las claves son ids de esta tabla. Algo que no tenga esa forma no se
+  // guarda: no hay a dónde llevar a la persona.
+  const marca = ` (comprobante ${bloqueadoPor?.toLowerCase() ?? ''})`
+  return MARCA_DE_BLOQUEO.test(marca) ? base + marca : base
+}
 
 const RESUMEN = {
   id: true,
@@ -86,6 +115,7 @@ function aFecha(yyyyMmDd: string): Date {
 }
 
 function resumen(f: FilaResumen): ResumenComprobante {
+  const bloqueo = f.estado === 'INDETERMINADO' && f.detalleError ? MARCA_DE_BLOQUEO.exec(f.detalleError) : null
   return {
     id: f.id,
     estado: f.estado,
@@ -95,7 +125,8 @@ function resumen(f: FilaResumen): ResumenComprobante {
     cae: f.cae,
     caeVencimiento: f.caeVencimiento ? dia(f.caeVencimiento) : null,
     qrUrl: f.qrUrl,
-    detalleError: f.detalleError,
+    detalleError: bloqueo && f.detalleError ? f.detalleError.slice(0, bloqueo.index) : f.detalleError,
+    bloqueadoPor: bloqueo ? bloqueo[1] : null,
   }
 }
 
@@ -161,6 +192,24 @@ async function preparar(e: {
     // abajo dice `VENTA_INEXISTENTE` como siempre.
     await tx.$queryRaw`SELECT id FROM ventas WHERE id = ${e.ventaId}::uuid FOR UPDATE`
 
+    // Idempotente: pedir dos veces la factura de la misma venta devuelve la
+    // que ya hay, sin volver a llamar a ARCA. `EN_CONFLICTO` también se
+    // devuelve: no es "viva" para el índice, pero no se sabe qué hay en ARCA y
+    // facturar de nuevo podría duplicar el comprobante.
+    //
+    // Va ANTES de mirar la configuración y la venta: el re-envío de un cobro
+    // ya facturado (doble click, F5) devuelve su factura aunque en el medio
+    // se haya caído la delegación —un NO_AUTORIZADO de otra emisión la pasa a
+    // SIN_VERIFICAR— o se haya borrado la configuración. Validar primero diría
+    // "falta verificar" sobre una venta que SÍ tiene factura. Con el lock de
+    // arriba tomado, lo que se lee acá no cambia hasta el commit. Una venta de
+    // otro tenant no tiene filas visibles (RLS) y sigue al `VENTA_INEXISTENTE`.
+    const existente = await tx.comprobanteFiscal.findFirst({
+      where: { ventaId: e.ventaId, tipo: 'FACTURA', estado: { in: [...ESTADOS_QUE_RETIENEN_LA_VENTA] } },
+      select: RESUMEN,
+    })
+    if (existente) return { tipo: 'EXISTENTE', resumen: resumen(existente) }
+
     const config = await tx.configuracionFiscal.findFirst({
       select: { cuit: true, condicion: true, puntoDeVenta: true, alicuotaPorDefecto: true, estado: true, ultimoError: true },
     })
@@ -180,6 +229,7 @@ async function preparar(e: {
         id: true,
         clienteId: true,
         anuladaEn: true,
+        creadoEn: true,
         items: {
           select: {
             moneda: true,
@@ -195,16 +245,6 @@ async function preparar(e: {
     if (!venta) throw new ErrorDeVenta('VENTA_INEXISTENTE', 'No encontramos esa venta.')
     if (venta.anuladaEn) throw new ErrorDeVenta('VENTA_ANULADA', 'Esa venta está anulada: no se factura.')
 
-    // Idempotente: pedir dos veces la factura de la misma venta devuelve la
-    // que ya hay, sin volver a llamar a ARCA. `EN_CONFLICTO` también se
-    // devuelve: no es "viva" para el índice, pero no se sabe qué hay en ARCA y
-    // facturar de nuevo podría duplicar el comprobante.
-    const existente = await tx.comprobanteFiscal.findFirst({
-      where: { ventaId: venta.id, tipo: 'FACTURA', estado: { in: NO_LIBERAN } },
-      select: RESUMEN,
-    })
-    if (existente) return { tipo: 'EXISTENTE', resumen: resumen(existente) }
-
     const receptor = validarReceptor(e.receptor)
 
     // Montos como texto con `toFixed`, nunca `toString`: decimal.js puede
@@ -216,6 +256,9 @@ async function preparar(e: {
       alicuotaPorDefecto: config.alicuotaPorDefecto ? config.alicuotaPorDefecto.toString() : null,
       puntoDeVenta: config.puntoDeVenta,
       fecha: fechaDeHoyEnBuenosAires(e.ahora),
+      // El día de la venta en Buenos Aires: el período de un servicio (spec,
+      // decisión 6), aunque se facture días después desde el detalle.
+      fechaDeLaVenta: fechaDeHoyEnBuenosAires(venta.creadoEn),
       receptor,
       items: venta.items.map((i) => ({
         tipo: i.articulo.tipo,
@@ -233,6 +276,15 @@ async function preparar(e: {
     })
 
     // Sin red. Un `ErrorDeInputFiscal` sale tal cual: no se creó nada.
+    //
+    // `previa.totalCentavos` es la suma que la LIBRERÍA hace de los renglones
+    // (`computedTotal`, arca.ts) y `entrada.totalCentavos` lo cobrado según
+    // `armar`. Lo que esto ataja es que los renglones que viajan no sumen lo
+    // cobrado: un renglón perdido o mal traducido en `entradaDeFacturas`. Que
+    // el `total` mandado no cierre con los renglones por más de un centavo por
+    // alícuota ya lo rechaza la librería (ARCA_INPUT_AMOUNT_MISMATCH, que
+    // llega como `OTRO`); dentro de ese centavo lo absorbe en el IVA, y sólo
+    // esta comparación lo ve.
     const previa = e.arca.previsualizar({ entrada, cuitRepresentado: config.cuit })
     if (previa.totalCentavos !== entrada.totalCentavos) {
       log.error('[facturacion] la previa no suma lo armado desde la venta', {
@@ -326,25 +378,8 @@ export async function facturarVenta(e: {
     return await guardarResultado(e.tenantId, id, r)
   } catch (err) {
     if (err instanceof ErrorDeArca && err.falla === 'NO_AUTORIZADO') {
-      // El local revocó la delegación (spec, decisión 5): la factura queda
-      // abierta para reintentar cuando la rehaga, y la configuración vuelve a
-      // "sin verificar" —el mismo UPDATE de `verificar.ts`— para que el
-      // próximo cobro ya no ofrezca facturar.
       log.warn('[facturacion] ARCA no autorizó la emisión: la delegación se cae', ids)
-      return enTransaccionDeTenant(e.tenantId, async (tx) => {
-        await tx.comprobanteFiscal.updateMany({
-          where: { id, estado: { in: ABIERTAS } },
-          data: { detalleError: DELEGACION_REVOCADA },
-        })
-        // Por CUIT: si el dueño lo cambió mientras ARCA contestaba, lo que se
-        // revocó no es lo que está guardado.
-        await tx.configuracionFiscal.updateMany({
-          where: { cuit: cuitEmisor },
-          data: { estado: 'SIN_VERIFICAR', verificadaEn: null, ultimoError: DELEGACION_REVOCADA },
-        })
-        const f = await tx.comprobanteFiscal.findFirstOrThrow({ where: { id }, select: RESUMEN })
-        return resumen(f)
-      })
+      return caerDelegacion(e.tenantId, id, cuitEmisor)
     }
     if (err instanceof ErrorDeInputFiscal) {
       // La librería lo rechazó antes de hablar con ARCA: nada se emitió. Con
@@ -363,6 +398,28 @@ export async function facturarVenta(e: {
     }
     return marcarPendiente(e.tenantId, id)
   }
+}
+
+/**
+ * El local revocó la delegación (spec, decisión 5): la factura queda abierta
+ * para reintentar cuando la rehaga, y la configuración vuelve a "sin
+ * verificar" —el mismo UPDATE de `verificar.ts`— para que el próximo cobro ya
+ * no ofrezca facturar. Igual al emitir que al reintentar: ARCA dijo lo mismo.
+ */
+async function caerDelegacion(tenantId: string, id: string, cuitEmisor: string): Promise<ResumenComprobante> {
+  return enTransaccionDeTenant(tenantId, async (tx) => {
+    await tx.comprobanteFiscal.updateMany({
+      where: { id, estado: { in: ABIERTAS } },
+      data: { detalleError: DELEGACION_REVOCADA },
+    })
+    // Por CUIT: si el dueño lo cambió mientras ARCA contestaba, lo que se
+    // revocó no es lo que está guardado.
+    await tx.configuracionFiscal.updateMany({
+      where: { cuit: cuitEmisor },
+      data: { estado: 'SIN_VERIFICAR', verificadaEn: null, ultimoError: DELEGACION_REVOCADA },
+    })
+    return resumen(await tx.comprobanteFiscal.findFirstOrThrow({ where: { id }, select: RESUMEN }))
+  })
 }
 
 async function marcarPendiente(tenantId: string, id: string): Promise<ResumenComprobante> {
@@ -445,7 +502,11 @@ async function guardarResultado(
         estado: 'INDETERMINADO',
         numero: r.numero,
         detalleError:
-          r.consulta === 'INCOMPLETO' || r.consulta === 'BLOQUEADO' ? DETALLE_INDETERMINADO[r.consulta] : null,
+          r.consulta === 'BLOQUEADO'
+            ? detalleDeBloqueo(r.bloqueadoPor)
+            : r.consulta === 'INCOMPLETO'
+              ? DETALLE_INDETERMINADO.INCOMPLETO
+              : null,
       })
     case 'CONFLICTO':
       log.error('[facturacion] comprobante en conflicto', { comprobante_id: id, tenant_id: tenantId })
@@ -460,12 +521,16 @@ async function guardarResultado(
  *
  * Usa la entrada y el CUIT GUARDADOS en la fila, no la configuración actual:
  * reintentar es terminar la operación que se empezó, no empezar otra.
+ *
+ * Devuelve también el id de la venta: quien llama revalida su detalle, y
+ * buscarlo aparte después del reintento era una consulta más que, si fallaba,
+ * convertía un reintento ya resuelto en un error en la pantalla.
  */
 export async function reintentarComprobante(e: {
   tenantId: string
   comprobanteId: string
   arca: PuertoArca
-}): Promise<ResumenComprobante> {
+}): Promise<ResumenComprobante & { ventaId: string }> {
   const fila = await enTransaccionDeTenant(e.tenantId, (tx) =>
     tx.comprobanteFiscal.findFirst({
       where: { id: e.comprobanteId },
@@ -473,8 +538,14 @@ export async function reintentarComprobante(e: {
     }),
   )
   if (!fila) throw new ErrorFiscal('COMPROBANTE_INEXISTENTE', 'No encontramos esa factura.')
-  if (!ABIERTAS.includes(fila.estado)) return resumen(fila)
+  const r = ABIERTAS.includes(fila.estado) ? await resolverAbierta(e, fila) : resumen(fila)
+  return { ...r, ventaId: fila.ventaId }
+}
 
+async function resolverAbierta(
+  e: { tenantId: string; arca: PuertoArca },
+  fila: FilaResumen & { ventaId: string; cuitEmisor: string; entrada: Prisma.JsonValue },
+): Promise<ResumenComprobante> {
   const { id, cuitEmisor } = fila
   const entrada = fila.entrada as unknown as EntradaFiscal
   const ids = { tenant_id: e.tenantId, venta_id: fila.ventaId, comprobante_id: id }
@@ -487,6 +558,9 @@ export async function reintentarComprobante(e: {
     if (err instanceof ErrorDeInputFiscal && err.codigo === 'SIN_RESERVA') {
       // Nunca se llegó a reservar número: nada pudo emitirse.
       consultado = null
+    } else if (err instanceof ErrorDeArca && err.falla === 'NO_AUTORIZADO') {
+      log.warn('[facturacion] ARCA no autorizó la conciliación: la delegación se cae', ids)
+      return caerDelegacion(e.tenantId, id, cuitEmisor)
     } else {
       registrarFallaAlReintentar(err, ids, 'conciliar')
       return resumen(fila)
@@ -508,6 +582,10 @@ export async function reintentarComprobante(e: {
       // 2), y la fecha de la entrada ya no se puede usar: queda cerrada, y
       // volver a facturar la emite con la fecha de hoy y clave nueva.
       return escribir(e.tenantId, id, { estado: 'CERRADO_SIN_EMITIR', detalleError: null })
+    }
+    if (err instanceof ErrorDeArca && err.falla === 'NO_AUTORIZADO') {
+      log.warn('[facturacion] ARCA no autorizó la emisión al reintentar: la delegación se cae', ids)
+      return caerDelegacion(e.tenantId, id, cuitEmisor)
     }
     // Cualquier otro rechazo de input NO cierra la fila. Con VACIO la librería
     // ya tiene una reserva de esta clave, y si la entrada no coincide con la
@@ -538,7 +616,7 @@ function registrarFallaAlReintentar(err: unknown, ids: Record<string, string>, p
 export async function facturaDeLaVenta(tenantId: string, ventaId: string): Promise<ResumenComprobante | null> {
   return enTransaccionDeTenant(tenantId, async (tx) => {
     const viva = await tx.comprobanteFiscal.findFirst({
-      where: { ventaId, tipo: 'FACTURA', estado: { in: NO_LIBERAN } },
+      where: { ventaId, tipo: 'FACTURA', estado: { in: [...ESTADOS_QUE_RETIENEN_LA_VENTA] } },
       orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
       select: RESUMEN,
     })
@@ -555,13 +633,76 @@ export async function facturaDeLaVenta(tenantId: string, ventaId: string): Promi
 
 /**
  * Si la venta tiene una factura que impide tocarla (corregir pagos, anular):
- * cualquiera que no sea `RECHAZADO` ni `CERRADO_SIN_EMITIR`, incluida
- * `EN_CONFLICTO` —no se sabe qué hay en ARCA—. Recibe la transacción del
- * llamador para que la pregunta y la escritura vean lo mismo (Task 5).
+ * `ESTADOS_QUE_RETIENEN_LA_VENTA`, incluida `EN_CONFLICTO` —no se sabe qué
+ * hay en ARCA—. Recibe la transacción del llamador para que la pregunta y la
+ * escritura vean lo mismo (Task 5).
  */
 export async function hayFacturaQueBloquea(tx: ClienteTx, ventaId: string): Promise<boolean> {
   const n = await tx.comprobanteFiscal.count({
-    where: { ventaId, tipo: 'FACTURA', estado: { notIn: ['RECHAZADO', 'CERRADO_SIN_EMITIR'] } },
+    where: { ventaId, tipo: 'FACTURA', estado: { in: [...ESTADOS_QUE_RETIENEN_LA_VENTA] } },
   })
   return n > 0
+}
+
+/**
+ * La factura que cuelga de una venta del listado: lo justo para escribir
+ * `C 00001-00000012` o `Pendiente` en la fila. `numero` es `null` mientras la
+ * factura no tiene número (pendiente sin reserva).
+ */
+export type FacturaDeFila = {
+  clase: 'A' | 'B' | 'C'
+  puntoDeVenta: number
+  numero: number | null
+  estado: 'PENDIENTE' | 'AUTORIZADO' | 'INDETERMINADO' | 'EN_CONFLICTO'
+}
+
+/**
+ * La factura de cada venta de una página del listado, en UNA consulta
+ * (`ventaId IN (...)`) y no una por fila.
+ *
+ * Cuenta la que retiene la venta (`ESTADOS_QUE_RETIENEN_LA_VENTA`, la misma
+ * regla que `hayFacturaQueBloquea`). Una venta cuya única factura fue
+ * rechazada no tiene entrada en el mapa: en el listado se ve igual que una
+ * nunca facturada, y el detalle es donde se explica el rechazo. Las notas de
+ * crédito no entran: el listado muestra la factura.
+ */
+export async function facturasVivasDeVentas(
+  tenantId: string,
+  ventaIds: string[],
+): Promise<Map<string, FacturaDeFila>> {
+  const mapa = new Map<string, FacturaDeFila>()
+  if (ventaIds.length === 0) return mapa
+  const filas = await prismaParaTenant(tenantId).comprobanteFiscal.findMany({
+    where: {
+      ventaId: { in: ventaIds },
+      tipo: 'FACTURA',
+      estado: { in: [...ESTADOS_QUE_RETIENEN_LA_VENTA] },
+    },
+    select: { ventaId: true, clase: true, puntoDeVenta: true, numero: true, estado: true },
+  })
+  for (const f of filas) {
+    // A lo sumo una viva por venta (índice único parcial); si por un desfase
+    // hubiera dos, gana la primera y no se rompe la pantalla.
+    if (mapa.has(f.ventaId)) continue
+    mapa.set(f.ventaId, {
+      clase: f.clase as FacturaDeFila['clase'],
+      puntoDeVenta: f.puntoDeVenta,
+      numero: f.numero,
+      estado: f.estado as FacturaDeFila['estado'],
+    })
+  }
+  return mapa
+}
+
+/**
+ * El texto para la persona de un `ErrorDeInputFiscal` que salió antes de
+ * crear la factura (la previa lo rechazó). Los códigos pensados para la
+ * pantalla —`FALTA_IDENTIFICAR`— van tal cual. `OTRO` lleva el mensaje técnico
+ * de la librería, que puede traer datos del receptor (puerto.ts): a la
+ * pantalla va un texto fijo y al log sólo su código, con los ids.
+ */
+export function avisoDeInputFiscal(err: ErrorDeInputFiscal, ids: Record<string, string>): string {
+  if (err.codigo !== 'OTRO') return err.message
+  log.error('[facturacion] la librería rechazó la entrada antes de emitir', { ...ids, codigo: err.codigo })
+  return NO_SE_PUDO_ARMAR
 }

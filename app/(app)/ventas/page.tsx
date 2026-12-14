@@ -10,7 +10,7 @@ import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
 } from '@/components/ui/sheet'
 import { formatearPrecio, formatearHora, formatearCantidad } from '@/lib/formato/mostrar'
-import { facturasVivasDeVentas, type FacturaDeFila } from '@/lib/ventas/buscar'
+import { facturasVivasDeVentas, type FacturaDeFila } from '@/lib/facturacion/comprobantes'
 import { componerPorMedio } from '@/lib/ventas/composicion'
 import { redondearDinero } from '@/lib/ventas/totales'
 import {

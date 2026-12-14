@@ -126,8 +126,13 @@ const CONCEPTO = {
  * - Responsable inscripto manda cada renglón como `gross` (precio final con
  *   IVA incluido) más su alícuota; las demás condiciones, como `amount` sin IVA
  *   (en clase C la alícuota es null y no se manda).
- * - Con servicios, ARCA exige el período y el vencimiento de pago: se usa el
- *   día del comprobante para los tres, porque el local cobra en el momento.
+ * - Con servicios, ARCA exige el período y el vencimiento de pago (spec,
+ *   decisión 6): el período es el día de la VENTA —el servicio se prestó y se
+ *   cobró ese día, aunque se facture después desde el detalle— y el
+ *   vencimiento, el día del comprobante, que la librería exige igual o
+ *   posterior a la fecha de la factura. Una entrada congelada sin
+ *   `fechaDeLaVenta` usa la del comprobante para los tres, como cuando se
+ *   reservó: un reintento manda lo mismo que la reserva.
  */
 export function entradaDeFacturas(e: EntradaFiscal): IssueInput {
   const emisor = e.condicionEmisor.toLowerCase()
@@ -156,7 +161,13 @@ export function entradaDeFacturas(e: EntradaFiscal): IssueInput {
     concept: CONCEPTO[e.concepto],
     ...(e.concepto === 'PRODUCTOS'
       ? {}
-      : { service: { from: e.fecha, to: e.fecha, dueDate: e.fecha } }),
+      : {
+          service: {
+            from: e.fechaDeLaVenta ?? e.fecha,
+            to: e.fechaDeLaVenta ?? e.fecha,
+            dueDate: e.fecha,
+          },
+        }),
   }
   // La unión de `IssueInput` (emisor × receptor × tipo de renglón) no se puede
   // armar a partir de strings en minúscula sin que TypeScript pierda el hilo.
@@ -203,6 +214,10 @@ export function resultadoDe(o: IssueOutcome): ResultadoDeEmision {
         tipo: 'INDETERMINADO',
         numero: o.attempted?.number ?? null,
         consulta: CONSULTA[o.lookup.kind],
+        // `by` es la clave que hay que resolver primero; las nuestras son ids
+        // de `comprobantes_fiscales`. `superseded` también trae uno, pero ahí
+        // no hay nada que resolver: esta clave se cierra.
+        ...(o.lookup.kind === 'blocked' ? { bloqueadoPor: o.lookup.by } : {}),
       }
     case 'conflict':
       return { tipo: 'CONFLICTO', numero: o.attempted.number }
@@ -282,7 +297,14 @@ export function puertoArca(): PuertoArca | null {
           clase: p.voucherClass,
           tipoComprobante: p.voucherType,
           fecha: p.date,
-          totalCentavos: p.amounts.sentTotal,
+          // `computedTotal`, no `sentTotal`: `sentTotal` es el `total` que le
+          // pasamos (docs/reference/client.md de la librería), así que
+          // compararlo con lo cobrado no probaría nada. `computedTotal` es la
+          // suma que la librería hace de los renglones; con responsable
+          // inscripto puede diferir de `total` en un centavo por alícuota
+          // (lo absorbe en el IVA, `vatAdjustment`), y más que eso ya lo
+          // rechaza ella con ARCA_INPUT_AMOUNT_MISMATCH.
+          totalCentavos: p.amounts.computedTotal,
         }
       } catch (e) {
         throw traducida(e)

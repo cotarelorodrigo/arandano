@@ -21,6 +21,7 @@ let facturarVenta: Modulo['facturarVenta']
 let reintentarComprobante: Modulo['reintentarComprobante']
 let facturaDeLaVenta: Modulo['facturaDeLaVenta']
 let hayFacturaQueBloquea: Modulo['hayFacturaQueBloquea']
+let ESTADOS_QUE_RETIENEN_LA_VENTA: Modulo['ESTADOS_QUE_RETIENEN_LA_VENTA']
 let enTransaccionDeTenant: typeof import('@/lib/tenant/transaccion').enTransaccionDeTenant
 
 let owner: Client
@@ -65,12 +66,12 @@ function arcaDoble(): PuertoArca & {
   }
 }
 
-async function nuevaVenta(e: { clienteId?: string } = {}): Promise<string> {
+async function nuevaVenta(e: { clienteId?: string; creadoEn?: string } = {}): Promise<string> {
   contador += 1
   const { rows } = await owner.query(
     `INSERT INTO ventas (id, tenant_id, numero, usuario_id, cliente_id, total, creado_en)
-     VALUES (gen_random_uuid(), $1, $2, $3, $4, 1500, now()) RETURNING id`,
-    [tenant, contador, usuario, e.clienteId ?? null],
+     VALUES (gen_random_uuid(), $1, $2, $3, $4, 1500, COALESCE($5::timestamptz, now())) RETURNING id`,
+    [tenant, contador, usuario, e.clienteId ?? null, e.creadoEn ?? null],
   )
   const venta = rows[0].id as string
   await owner.query(
@@ -123,9 +124,8 @@ async function errorDe(promesa: Promise<unknown>): Promise<unknown> {
 
 beforeAll(async () => {
   process.env.DATABASE_URL = urlApp()
-  ;({ facturarVenta, reintentarComprobante, facturaDeLaVenta, hayFacturaQueBloquea } = await import(
-    '@/lib/facturacion/comprobantes'
-  ))
+  ;({ facturarVenta, reintentarComprobante, facturaDeLaVenta, hayFacturaQueBloquea, ESTADOS_QUE_RETIENEN_LA_VENTA } =
+    await import('@/lib/facturacion/comprobantes'))
   ;({ enTransaccionDeTenant } = await import('@/lib/tenant/transaccion'))
   owner = new Client({ connectionString: urlOwner() })
   await owner.connect()
@@ -431,6 +431,37 @@ describe('facturarVenta', () => {
     expect(e).toBeInstanceOf(ErrorDeInputFiscal)
     expect(await filas(venta)).toHaveLength(0)
   })
+
+  // M4 de la review final: pedir de nuevo la factura de una venta que ya la
+  // tiene devuelve la que hay, aunque la delegación se haya caído en el medio.
+  // Si se validara la configuración primero, el re-envío del cobro (doble
+  // click, F5) diría "falta verificar" sobre una venta que SÍ está facturada.
+  it('una venta ya facturada devuelve su factura aunque la configuración ya no esté verificada', async () => {
+    const venta = await nuevaVenta()
+    const arca = arcaDoble()
+    const r1 = await facturar(venta, arca)
+    await configurar({ estado: 'SIN_VERIFICAR' })
+    const r2 = await facturar(venta, arca)
+    expect(r2).toMatchObject({ id: r1.id, estado: 'AUTORIZADO' })
+    await owner.query(`DELETE FROM configuraciones_fiscales WHERE tenant_id = $1`, [tenant])
+    const r3 = await facturar(venta, arca)
+    expect(r3.id).toBe(r1.id)
+    expect(arca.emitir).toHaveBeenCalledTimes(1)
+  })
+
+  // M9 de la review final (spec, decisión 6): con servicios, el período es el
+  // día de la VENTA —el servicio se prestó y se cobró ese día—, y el
+  // comprobante lleva la fecha de hoy. Facturar desde el detalle días después
+  // no puede declarar el servicio como prestado hoy.
+  it('la entrada lleva el día de Buenos Aires de la venta, aparte de la fecha del comprobante', async () => {
+    // 23:30 del 10 en Buenos Aires: en UTC ya es el 11.
+    const venta = await nuevaVenta({ creadoEn: '2026-12-11T02:30:00Z' })
+    const arca = arcaDoble()
+    await facturar(venta, arca)
+    const pedido = arca.emitir.mock.calls[0][0]
+    expect(pedido.entrada.fecha).toBe('2026-12-14')
+    expect(pedido.entrada.fechaDeLaVenta).toBe('2026-12-10')
+  })
 })
 
 describe('reintentarComprobante', () => {
@@ -554,7 +585,7 @@ describe('reintentarComprobante', () => {
     const arca = arcaDoble()
     const r1 = await facturar(venta, arca)
     const r2 = await reintentarComprobante({ tenantId: tenant, comprobanteId: r1.id, arca })
-    expect(r2).toEqual(r1)
+    expect(r2).toEqual({ ...r1, ventaId: venta })
     expect(arca.conciliar).not.toHaveBeenCalled()
   })
 
@@ -569,6 +600,75 @@ describe('reintentarComprobante', () => {
     expect(pedido.cuitRepresentado).toBe('20123456786')
     expect(pedido.entrada).toEqual(antes.entrada as EntradaFiscal)
     expect(pedido.entrada.puntoDeVenta).toBe(3)
+  })
+
+  // M2 de la review final: la action revalida el detalle de la venta con lo
+  // que devuelve esto, sin otra consulta que pueda fallar después del éxito.
+  it('devuelve el id de la venta del comprobante', async () => {
+    const arca = arcaDoble()
+    const { venta, id } = await pendiente(arca)
+    arca.conciliar.mockRejectedValueOnce(new ErrorDeInputFiscal('SIN_RESERVA', 'no hay reserva'))
+    const r = await reintentarComprobante({ tenantId: tenant, comprobanteId: id, arca })
+    expect(r).toMatchObject({ id, ventaId: venta, estado: 'AUTORIZADO' })
+    // También cuando no hay nada que hacer.
+    const otra = await reintentarComprobante({ tenantId: tenant, comprobanteId: id, arca })
+    expect(otra.ventaId).toBe(venta)
+  })
+
+  // M8 de la review final: el reintento se entera de la delegación revocada
+  // igual que la emisión, y hace lo mismo.
+  it('delegación revocada al conciliar: queda abierta y el local vuelve a sin verificar', async () => {
+    const arca = arcaDoble()
+    const { id } = await pendiente(arca)
+    arca.conciliar.mockRejectedValueOnce(new ErrorDeArca('NO_AUTORIZADO', 'no autorizado'))
+    const r = await reintentarComprobante({ tenantId: tenant, comprobanteId: id, arca })
+    const texto = 'ARCA no nos deja facturar por este CUIT: revisá la delegación en /facturacion'
+    expect(r).toMatchObject({ id, estado: 'PENDIENTE', detalleError: texto })
+    const { rows } = await owner.query(
+      `SELECT estado, verificada_en, ultimo_error FROM configuraciones_fiscales WHERE tenant_id = $1`,
+      [tenant],
+    )
+    expect(rows[0]).toMatchObject({ estado: 'SIN_VERIFICAR', verificada_en: null, ultimo_error: texto })
+    expect(arca.emitir).not.toHaveBeenCalled()
+  })
+
+  it('delegación revocada al reemitir: lo mismo', async () => {
+    const arca = arcaDoble()
+    const { id } = await pendiente(arca)
+    arca.conciliar.mockRejectedValueOnce(new ErrorDeInputFiscal('SIN_RESERVA', 'no hay reserva'))
+    arca.emitir.mockRejectedValueOnce(new ErrorDeArca('NO_AUTORIZADO', 'no autorizado'))
+    const r = await reintentarComprobante({ tenantId: tenant, comprobanteId: id, arca })
+    expect(r).toMatchObject({ id, estado: 'PENDIENTE' })
+    const { rows } = await owner.query(`SELECT estado FROM configuraciones_fiscales WHERE tenant_id = $1`, [tenant])
+    expect(rows[0].estado).toBe('SIN_VERIFICAR')
+  })
+
+  // M6 de la review final: `blocked` nombra la clave —el id de otra fila de
+  // comprobantes_fiscales— que ocupa la secuencia. La pantalla la necesita para
+  // llevar a reintentar ESA; el texto de la persona no cambia.
+  it('bloqueado dice por cuál, y el texto sigue siendo el de la persona', async () => {
+    const arca = arcaDoble()
+    const otra = await pendiente(arca)
+    const venta = await nuevaVenta()
+    arca.emitir.mockResolvedValueOnce({ tipo: 'INDETERMINADO', numero: null, consulta: 'BLOQUEADO', bloqueadoPor: otra.id })
+    const r1 = await facturar(venta, arca)
+    expect(r1).toMatchObject({
+      estado: 'INDETERMINADO',
+      detalleError: 'Otra factura de este local espera resolverse; reintentá esa primero',
+      bloqueadoPor: otra.id,
+    })
+    expect(await facturaDeLaVenta(tenant, venta)).toMatchObject({ bloqueadoPor: otra.id })
+
+    // Al resolverse deja de estar bloqueada.
+    arca.conciliar.mockResolvedValueOnce(AUTORIZADA)
+    const r2 = await reintentarComprobante({ tenantId: tenant, comprobanteId: r1.id, arca })
+    expect(r2).toMatchObject({ estado: 'AUTORIZADO', detalleError: null, bloqueadoPor: null })
+  })
+
+  it('sin bloqueo, bloqueadoPor es null', async () => {
+    const venta = await nuevaVenta()
+    const r = await facturar(venta, arcaDoble())
+    expect(r.bloqueadoPor).toBeNull()
   })
 
   it('un tenant no reintenta el comprobante de otro', async () => {
@@ -609,5 +709,19 @@ describe('facturaDeLaVenta y hayFacturaQueBloquea', () => {
     arca.emitir.mockResolvedValueOnce({ tipo: 'CONFLICTO', numero: 12 })
     expect((await facturar(venta, arca)).estado).toBe('EN_CONFLICTO')
     expect(await enTransaccionDeTenant(tenant, (tx) => hayFacturaQueBloquea(tx, venta))).toBe(true)
+  })
+})
+
+// M3 de la review final: "la factura retiene la venta" está escrita en un solo
+// lugar. La usan `facturarVenta` (devolver la existente), `facturaDeLaVenta`,
+// `hayFacturaQueBloquea` (corregir pagos, anular) y `facturasVivasDeVentas`
+// (el listado).
+describe('ESTADOS_QUE_RETIENEN_LA_VENTA', () => {
+  it('son todos salvo RECHAZADO y CERRADO_SIN_EMITIR', async () => {
+    const { EstadoComprobante } = await import('@/generated/prisma/client')
+    const todos = Object.values(EstadoComprobante)
+    expect([...ESTADOS_QUE_RETIENEN_LA_VENTA].sort()).toEqual(
+      todos.filter((e) => e !== 'RECHAZADO' && e !== 'CERRADO_SIN_EMITIR').sort(),
+    )
   })
 })

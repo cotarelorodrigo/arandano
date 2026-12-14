@@ -628,9 +628,29 @@ describe('facturar y reintentar desde el detalle', () => {
     estado.disponible = { disponible: false }
     estado.planConArca = false
     conciliar.mockResolvedValueOnce({ tipo: 'INDETERMINADO', consulta: 'VACIO' } as never)
+    const { revalidatePath } = await import('next/cache')
+    vi.mocked(revalidatePath).mockClear()
     const r = await reintentarFactura(fila.id)
     expect(r).toEqual({ error: null })
     expect((await comprobantesDe(ventaId))[0].estado).toBe('AUTORIZADO')
+    // M2 de la review final: la venta a revalidar sale de lo que devolvió el
+    // reintento, no de una consulta aparte que podía convertir un éxito en error.
+    expect(revalidatePath).toHaveBeenCalledWith(`/ventas/${ventaId}`)
+    const cuerpo = FUENTE.slice(FUENTE.indexOf('export async function reintentarFactura'))
+    expect(cuerpo).not.toContain('comprobanteFiscal.findFirst')
+  })
+
+  // M5 de la review final: `OTRO` lleva el mensaje técnico de la librería
+  // (puede traer datos del receptor). A la pantalla va un texto fijo.
+  it('un error de input OTRO no muestra el mensaje de la librería', async () => {
+    const arca = estado.arca as { previsualizar: ReturnType<typeof vi.fn> }
+    const { ErrorDeInputFiscal } = await import('@/lib/facturacion/puerto')
+    arca.previsualizar.mockImplementation(() => {
+      throw new ErrorDeInputFiscal('OTRO', 'to.cuit 30712345671 no coincide con el documento')
+    })
+    const r = await facturarDesdeElDetalle(await unaVentaCobrada(), new FormData())
+    expect(r.error).toBe('No pudimos armar la factura con estos datos.')
+    expect(emitir).not.toHaveBeenCalled()
   })
 
   it('reintentar sin el puerto (facturación apagada) vuelve como error', async () => {

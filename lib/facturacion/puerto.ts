@@ -92,6 +92,15 @@ export type EntradaFiscal = {
   puntoDeVenta: number
   /** YYYY-MM-DD, día de Buenos Aires. */
   fecha: string
+  /**
+   * YYYY-MM-DD, día de Buenos Aires de la VENTA (nunca posterior a `fecha`).
+   * Con servicios es el período que se declara (spec, decisión 6): se prestó y
+   * se cobró ese día, aunque se facture después desde el detalle. Opcional
+   * sólo porque una entrada congelada antes de existir no lo trae, y un
+   * reintento tiene que mandar lo mismo que se reservó: sin él, el período es
+   * `fecha`, como era entonces.
+   */
+  fechaDeLaVenta?: string
   concepto: 'PRODUCTOS' | 'SERVICIOS' | 'PRODUCTOS_Y_SERVICIOS'
   receptor: { condicion: CondicionDelReceptor; cuit?: string; dni?: string }
   items: ItemFiscal[]
@@ -103,6 +112,11 @@ export type Previa = {
   clase: 'A' | 'B' | 'C'
   tipoComprobante: number
   fecha: string
+  /**
+   * El total que la LIBRERÍA calcula sumando los renglones, no el que se le
+   * pasó en `totalCentavos`: compararlo con lo cobrado es lo que prueba que
+   * los renglones que viajan suman eso.
+   */
   totalCentavos: number
 }
 
@@ -118,7 +132,14 @@ export type ConsultaAbierta = 'VACIO' | 'FALLO' | 'INCOMPLETO' | 'BLOQUEADO' | '
 export type ResultadoDeEmision =
   | { tipo: 'AUTORIZADO'; numero: number; cae: string; caeVencimiento: string; qr: string | null }
   | { tipo: 'RECHAZADO'; numero: number | null; motivos: string[] }
-  | { tipo: 'INDETERMINADO'; numero: number | null; consulta: ConsultaAbierta }
+  | {
+      tipo: 'INDETERMINADO'
+      numero: number | null
+      consulta: ConsultaAbierta
+      /** Con `BLOQUEADO`: la clave de la operación que ocupa la secuencia, o
+       *  sea el id de otra fila de `comprobantes_fiscales` (decisión 9). */
+      bloqueadoPor?: string
+    }
   | { tipo: 'CONFLICTO'; numero: number }
 
 /**

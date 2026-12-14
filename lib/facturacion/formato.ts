@@ -21,11 +21,24 @@ export type ResumenComprobante = {
   caeVencimiento: string | null
   qrUrl: string | null
   detalleError: string | null
+  /**
+   * Con `INDETERMINADO` porque otra operación ocupa la secuencia del punto de
+   * venta: el id de ESA factura (la clave de idempotencia es el id de la fila,
+   * decisión 9), para llevar a reintentarla primero. `null` en todo otro caso.
+   */
+  bloqueadoPor: string | null
 }
 
 /** `(1, 12)` → `'00001-00000012'`: el número como figura impreso en la factura. */
 export function numeroFiscal(puntoDeVenta: number, numero: number): string {
   return `${String(puntoDeVenta).padStart(5, '0')}-${String(numero).padStart(8, '0')}`
+}
+
+/** Un detalle se compone dentro de otra oración: si ya trae su punto final
+ *  (los de `FALTA_IDENTIFICAR` son oraciones enteras) se lo saca, para que no
+ *  quede "DNI o CUIT.. Corregí". */
+function sinPuntoFinal(texto: string): string {
+  return texto.replace(/\.+\s*$/, '')
 }
 
 /** `2026-12-24` → `24/12/2026`. */
@@ -48,17 +61,21 @@ export function textoDelComprobante(c: ResumenComprobante): string {
       // El detalle es "ARCA no respondió" o, si el local revocó la delegación,
       // qué revisar. Recién creada todavía no tiene: se está emitiendo, y si
       // alguien la ve así es porque la respuesta no llegó.
-      return `Factura pendiente: ${c.detalleError ?? 'ARCA no respondió'}. Reintentala.`
+      return `Factura pendiente: ${sinPuntoFinal(c.detalleError ?? 'ARCA no respondió')}. Reintentala.`
     case 'INDETERMINADO': {
       const base = 'No sabemos si ARCA la emitió. Reintentá: primero se consulta, nunca se emite dos veces.'
-      return c.detalleError ? `${base} ${c.detalleError}.` : base
+      return c.detalleError ? `${base} ${sinPuntoFinal(c.detalleError)}.` : base
     }
     case 'RECHAZADO':
-      return `ARCA la rechazó: ${c.detalleError ?? 'sin motivo'}. Corregí el dato y volvé a facturar.`
+      return `ARCA la rechazó: ${sinPuntoFinal(c.detalleError ?? 'sin motivo')}. Corregí el dato y volvé a facturar.`
     case 'EN_CONFLICTO':
       return 'Otro comprobante ocupa ese número en ARCA. Avisanos para revisarlo.'
     case 'CERRADO_SIN_EMITIR':
-      return 'ARCA confirmó que no se emitió y ya pasó el plazo para esa fecha. Volvé a facturar.'
+      // Dos caminos llegan acá (`comprobantes.ts`): la fecha de la entrada
+      // salió de la ventana de ARCA, o la secuencia del punto de venta siguió
+      // de largo con otra clave (SUPERADO). En los dos esta factura no se
+      // emitió y su clave ya no puede escribir; el texto sirve para ambos.
+      return 'Esta factura no se emitió en ARCA y ya no se puede completar. Volvé a facturar.'
   }
 }
 
