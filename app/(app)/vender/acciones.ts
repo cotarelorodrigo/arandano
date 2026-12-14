@@ -17,12 +17,25 @@ import { esUuid } from '@/lib/uuid'
 import { formatearCotizacion } from '@/lib/formato/mostrar'
 import { ErrorDeCliente } from '@/lib/clientes/errores'
 import type { MedioPago, Moneda } from '@/generated/prisma/client'
+import { puertoArca } from '@/lib/facturacion/arca'
+import { facturarVenta, type ReceptorPedido } from '@/lib/facturacion/comprobantes'
+import { facturacionDisponible } from '@/lib/facturacion/disponible'
+import { ErrorFiscal } from '@/lib/facturacion/errores'
+import { textoDelComprobante, type ResumenComprobante } from '@/lib/facturacion/formato'
+import { ErrorDeInputFiscal, type CondicionDelReceptor } from '@/lib/facturacion/puerto'
+import { log } from '@/lib/observabilidad/log'
 
 export type EstadoCobro = {
   error: string | null
   // La venta cobrada, para que la pantalla muestre el número y el enlace. Null
   // mientras no se haya cobrado nada.
   venta: { id: string; numero: number } | null
+  // El comprobante de la venta recién cobrada, si se pidió facturar y salió
+  // algo (autorizado, pendiente o indeterminado). Null si no se facturó.
+  factura: ResumenComprobante | null
+  // Por qué NO se pudo facturar, cuando se pidió. Nunca es un error de la
+  // venta: la venta ya está cobrada y `error` queda en null.
+  avisoFactura: string | null
 }
 
 const MEDIOS = ['EFECTIVO', 'TRANSFERENCIA', 'TARJETA_DEBITO', 'TARJETA_CREDITO'] as const
@@ -36,7 +49,7 @@ function traducir(e: unknown): EstadoCobro {
   // cobro nace adentro de la transacción de la venta, y un teléfono repetido o
   // un nombre vacío son cosas que quien cobra corrige tipeando distinto.
   if (e instanceof ErrorDeVenta || e instanceof ErrorDeFormato || e instanceof ErrorDeCliente) {
-    return { error: e.message, venta: null }
+    return { error: e.message, venta: null, factura: null, avisoFactura: null }
   }
   throw e
 }
@@ -110,6 +123,75 @@ function clienteDelCobro(datos: FormData): {
     }
   }
   return salida
+}
+
+const CONDICIONES_DEL_RECEPTOR: readonly CondicionDelReceptor[] = [
+  'CONSUMIDOR_FINAL',
+  'MONOTRIBUTO',
+  'RESPONSABLE_INSCRIPTO',
+  'EXENTO',
+  'NO_ALCANZADO',
+]
+
+const AVISO_NO_FACTURADA = 'La venta se cobró, pero no pudimos facturarla. Probá desde el detalle.'
+
+/**
+ * El receptor que armó el formulario. 11 dígitos es un CUIT, 7 u 8 un DNI y
+ * vacío ninguno de los dos (consumidor final anónimo). Los separadores que
+ * tipea el cajero (guiones, puntos, espacios) se ignoran. Cualquier otra
+ * cantidad devuelve el aviso: no se adivina qué quiso decir.
+ */
+function receptorDelCobro(datos: FormData): ReceptorPedido | { aviso: string } {
+  const crudaCondicion = String(datos.get('receptor_condicion') ?? '') || 'CONSUMIDOR_FINAL'
+  if (!CONDICIONES_DEL_RECEPTOR.includes(crudaCondicion as CondicionDelReceptor)) {
+    return { aviso: 'No se entendió la condición del cliente frente al IVA.' }
+  }
+  const condicion = crudaCondicion as CondicionDelReceptor
+  const documento = String(datos.get('receptor_documento') ?? '').replace(/[\s.\-]/g, '')
+  if (documento === '') return { condicion }
+  if (/^\d{11}$/.test(documento)) return { condicion, cuit: documento }
+  if (/^\d{7,8}$/.test(documento)) return { condicion, dni: documento }
+  return { aviso: 'El documento tiene que ser un CUIT (11 números) o un DNI (7 u 8 números).' }
+}
+
+/**
+ * Factura la venta que `cobrar` acaba de crear. NUNCA tira: la venta ya está
+ * cobrada, y todo lo que salga mal es un aviso, no un error del cobro.
+ *
+ * Vuelve a preguntar `facturacionDisponible` acá: el `facturar=1` del
+ * formulario sólo dice que la persona lo pidió, no que el local pueda.
+ */
+async function facturarAlCobrar(
+  sesion: Awaited<ReturnType<typeof exigirSesion>>,
+  ventaId: string,
+  datos: FormData,
+): Promise<{ factura: ResumenComprobante | null; avisoFactura: string | null }> {
+  try {
+    const arca = puertoArca()
+    if (!arca || !(await facturacionDisponible(sesion)).disponible) {
+      return { factura: null, avisoFactura: 'La facturación no está disponible para este local.' }
+    }
+    const receptor = receptorDelCobro(datos)
+    if ('aviso' in receptor) return { factura: null, avisoFactura: receptor.aviso }
+
+    const factura = await facturarVenta({
+      tenantId: sesion.tenant.id,
+      ventaId,
+      usuarioId: sesion.usuario.id,
+      receptor,
+      arca,
+    })
+    return { factura, avisoFactura: null }
+  } catch (e) {
+    // Los que la persona entiende y puede corregir (falta identificar, CUIT
+    // mal, configuración sin verificar) se muestran tal cual.
+    if (e instanceof ErrorFiscal || e instanceof ErrorDeInputFiscal || e instanceof ErrorDeVenta) {
+      return { factura: null, avisoFactura: e.message }
+    }
+    // El resto es un bug: al log (sólo ids) y un texto fijo.
+    log.error('falló la facturación al cobrar', { tenant_id: sesion.tenant.id, venta_id: ventaId }, e)
+    return { factura: null, avisoFactura: AVISO_NO_FACTURADA }
+  }
 }
 
 export async function cobrar(_e: EstadoCobro, datos: FormData): Promise<EstadoCobro> {
@@ -268,7 +350,15 @@ export async function cobrar(_e: EstadoCobro, datos: FormData): Promise<EstadoCo
     })
 
     revalidatePath('/ventas')
-    return { error: null, venta }
+
+    // La facturación va DESPUÉS del commit de la venta y fuera de su
+    // transacción (decisión 3): ARCA es red, y una venta cobrada no se
+    // deshace porque ARCA no contestó.
+    const { factura, avisoFactura } =
+      datos.get('facturar') === '1'
+        ? await facturarAlCobrar(sesion, venta.id, datos)
+        : { factura: null, avisoFactura: null }
+    return { error: null, venta, factura, avisoFactura }
   } catch (e) {
     return traducir(e)
   }

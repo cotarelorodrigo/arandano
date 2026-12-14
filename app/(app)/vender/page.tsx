@@ -7,6 +7,7 @@ import { planesDelTenant } from '@/lib/planes/consultar'
 import { puedeConSesion } from '@/lib/permisos/guarda'
 import { historialDeCotizaciones } from '@/lib/cotizacion/consultar'
 import { esCotizacionVieja } from '@/lib/cotizacion/reglas'
+import { facturacionDisponible } from '@/lib/facturacion/disponible'
 import { PuntoDeVenta } from './punto-de-venta'
 
 export const dynamic = 'force-dynamic'
@@ -67,12 +68,15 @@ export default async function Vender() {
   // apertura sugerida para cuando no hay ninguna abierta (lo que quedó en el
   // último cierre). Las dos van en la misma tanda: la sugerida es una lectura
   // de una fila, y pedirla sólo "si no hay caja" serializaría dos viajes.
-  const [turno, sugerida, historial, puedeCargar, planes] = await Promise.all([
+  const [turno, sugerida, historial, puedeCargar, planes, facturacion] = await Promise.all([
     turnoEnCurso(sesion.tenant.id),
     aperturaSugerida(sesion.tenant.id),
     historialDeCotizaciones(sesion.tenant.id),
     puedeConSesion(sesion, 'COTIZACION'),
     planesDelTenant(sesion.tenant.id),
+    // Sólo se lee acá; `PuntoDeVenta` todavía no dibuja nada con esto (el
+    // control de facturar viene en la parte de UI de este ciclo).
+    facturacionDisponible(sesion),
   ])
 
   // Esta pantalla NO renderiza su encabezado: lo renderiza `PuntoDeVenta`,
@@ -84,6 +88,7 @@ export default async function Vender() {
   return (
     <PuntoDeVenta
       planes={planes}
+      facturacion={facturacion}
       caja={turno ? cajaDelChip(turno) : null}
       aperturaSugerida={sugerida}
       // `vieja` se decide ACÁ, con el reloj del servidor al armar la página,

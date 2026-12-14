@@ -1,10 +1,25 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
 import { Client } from 'pg'
 import { urlOwner, urlApp } from '@/test/postgres-efimero'
 import { crearTenant } from '@/test/datos'
 import { aCentavos, deCentavos, deMilesimas } from '@/lib/ventas/centavos'
 
-const estado = vi.hoisted(() => ({ tenantId: '', subdominio: '', cookie: '' }))
+const estado = vi.hoisted(() => ({
+  tenantId: '',
+  subdominio: '',
+  cookie: '',
+  // La facturación del cobro: el puerto de ARCA (un doble propio, nunca la
+  // librería) y lo que `facturacionDisponible` contesta en cada test.
+  arca: null as unknown,
+  disponible: { disponible: true, condicionEmisor: 'MONOTRIBUTO' } as
+    | { disponible: false }
+    | { disponible: true; condicionEmisor: string },
+}))
+
+vi.mock('@/lib/facturacion/arca', () => ({ puertoArca: () => estado.arca }))
+vi.mock('@/lib/facturacion/disponible', () => ({
+  facturacionDisponible: async () => estado.disponible,
+}))
 
 vi.mock('@/lib/tenant/desde-request', () => ({
   tenantDelRequest: async () => ({
@@ -39,7 +54,7 @@ let origenDelRequest: typeof import('@/lib/auth/origen').origenDelRequest
 
 // Propio del test y no importado de acciones.ts: ese archivo es 'use server' y
 // sólo puede exportar funciones async.
-const INICIAL = { error: null, venta: null }
+const INICIAL = { error: null, venta: null, factura: null, avisoFactura: null }
 
 const CLAVE = 'clave-mas-que-de-sobra'
 const MAIL_EMPLEADO = 'empleado-vender@ejemplo.test'
@@ -659,5 +674,171 @@ describe('cobrar con cliente', () => {
     const b = formulario({ clave: `cliente-roto-${crypto.randomUUID()}` })
     b.set('clienteNuevo', '{ esto no es json')
     expect((await cobrar(INICIAL, b)).error).toMatch(/No se entendió/)
+  })
+})
+
+describe('cobrar y facturar', () => {
+  const AUTORIZADA = {
+    tipo: 'AUTORIZADO' as const,
+    numero: 12,
+    cae: '75123456789012',
+    caeVencimiento: '2026-12-24',
+    qr: 'https://www.afip.gob.ar/fe/qr/?p=xyz',
+  }
+
+  type Emitir = import('@/lib/facturacion/puerto').PuertoArca['emitir']
+  let emitir: ReturnType<typeof vi.fn<Emitir>>
+
+  function arcaDoble(alEmitir?: () => Promise<void>) {
+    emitir = vi.fn<Emitir>(async () => {
+      await alEmitir?.()
+      return AUTORIZADA
+    })
+    estado.arca = {
+      ultimoAutorizado: vi.fn(async () => 0),
+      previsualizar: vi.fn(({ entrada }: { entrada: { fecha: string; totalCentavos: number } }) => ({
+        clase: 'C',
+        tipoComprobante: 11,
+        fecha: entrada.fecha,
+        totalCentavos: entrada.totalCentavos,
+      })),
+      emitir,
+      conciliar: vi.fn(async () => {
+        throw new Error('este test no concilia')
+      }),
+    }
+  }
+
+  function facturando(clave: string, extra: Record<string, string> = {}): FormData {
+    const d = formulario({ clave })
+    d.set('facturar', '1')
+    for (const [k, v] of Object.entries(extra)) d.set(k, v)
+    return d
+  }
+
+  beforeAll(async () => {
+    await owner.query(
+      `INSERT INTO configuraciones_fiscales
+         (id, tenant_id, cuit, condicion, punto_de_venta, estado, verificada_en, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, '20123456786', 'MONOTRIBUTO', 3, 'VERIFICADA', now(), now(), now())`,
+      [estado.tenantId],
+    )
+  })
+
+  afterAll(async () => {
+    await owner.query(`DELETE FROM comprobantes_fiscales WHERE tenant_id = $1`, [estado.tenantId])
+    await owner.query(`DELETE FROM configuraciones_fiscales WHERE tenant_id = $1`, [estado.tenantId])
+  })
+
+  beforeEach(() => {
+    estado.cookie = cookieEmpleado
+    estado.disponible = { disponible: true, condicionEmisor: 'MONOTRIBUTO' }
+    arcaDoble()
+  })
+
+  it('cobrar sin facturar no llama a ARCA', async () => {
+    const r = await cobrar(INICIAL, formulario({ clave: `sf-${crypto.randomUUID()}` }))
+    expect(r.error).toBeNull()
+    expect(r.venta).not.toBeNull()
+    expect(r.factura).toBeNull()
+    expect(r.avisoFactura).toBeNull()
+    expect(emitir).not.toHaveBeenCalled()
+  })
+
+  it('cobrar con facturar emite después de crear la venta', async () => {
+    let ventaVistaAlEmitir = 0
+    arcaDoble(async () => {
+      const { rows } = await owner.query(
+        `SELECT count(*)::int AS n
+           FROM comprobantes_fiscales c JOIN ventas v ON v.id = c.venta_id
+          WHERE c.tenant_id = $1 AND c.estado = 'PENDIENTE'`,
+        [estado.tenantId],
+      )
+      ventaVistaAlEmitir = rows[0].n
+    })
+    const clave = `cf-${crypto.randomUUID()}`
+    const r = await cobrar(INICIAL, facturando(clave))
+    expect(r.error).toBeNull()
+    expect(r.avisoFactura).toBeNull()
+    expect(r.factura).toMatchObject({ estado: 'AUTORIZADO' })
+    expect(emitir).toHaveBeenCalledTimes(1)
+    expect(ventaVistaAlEmitir).toBe(1)
+  })
+
+  it('si ARCA falla, la venta se cobra igual', async () => {
+    emitir.mockRejectedValueOnce(new Error('ARCA no contesta'))
+    const r = await cobrar(INICIAL, facturando(`falla-${crypto.randomUUID()}`))
+    expect(r.error).toBeNull()
+    expect(r.venta).not.toBeNull()
+    expect(r.factura).toMatchObject({ estado: 'PENDIENTE' })
+  })
+
+  it('facturar sin facturación disponible se ignora', async () => {
+    estado.disponible = { disponible: false }
+    const r = await cobrar(INICIAL, facturando(`nd-${crypto.randomUUID()}`))
+    expect(r.error).toBeNull()
+    expect(r.venta).not.toBeNull()
+    expect(r.factura).toBeNull()
+    expect(r.avisoFactura).toBe('La facturación no está disponible para este local.')
+    expect(emitir).not.toHaveBeenCalled()
+  })
+
+  it('un error de la facturación que no es fiscal va al aviso, nunca a error', async () => {
+    // Sin configuración fiscal real: ErrorFiscal SIN_CONFIGURAR, antes de la fila.
+    await owner.query(`UPDATE configuraciones_fiscales SET estado = 'SIN_VERIFICAR' WHERE tenant_id = $1`, [estado.tenantId])
+    try {
+      const r = await cobrar(INICIAL, facturando(`sv-${crypto.randomUUID()}`))
+      expect(r.error).toBeNull()
+      expect(r.venta).not.toBeNull()
+      expect(r.factura).toBeNull()
+      expect(r.avisoFactura).toEqual(expect.any(String))
+      expect(r.avisoFactura).not.toBe('')
+    } finally {
+      await owner.query(`UPDATE configuraciones_fiscales SET estado = 'VERIFICADA' WHERE tenant_id = $1`, [estado.tenantId])
+    }
+  })
+
+  it('cobrar dos veces con la misma clave factura una sola vez', async () => {
+    const clave = `dos-${crypto.randomUUID()}`
+    const a = await cobrar(INICIAL, facturando(clave))
+    const b = await cobrar(INICIAL, facturando(clave))
+    expect(b.venta?.id).toBe(a.venta?.id)
+    const { rows } = await owner.query(
+      `SELECT count(*)::int AS n FROM comprobantes_fiscales WHERE venta_id = $1`,
+      [a.venta!.id],
+    )
+    expect(rows[0].n).toBe(1)
+  })
+
+  it('un documento de 11 dígitos va como CUIT y uno de 8 como DNI', async () => {
+    const conCuit = await cobrar(
+      INICIAL,
+      facturando(`cuit-${crypto.randomUUID()}`, {
+        receptor_condicion: 'RESPONSABLE_INSCRIPTO',
+        receptor_documento: '30-71234567-1',
+      }),
+    )
+    expect(conCuit.factura).not.toBeNull()
+    expect(emitir.mock.calls[0][0].entrada.receptor).toMatchObject({ cuit: '30712345671' })
+
+    arcaDoble()
+    const conDni = await cobrar(
+      INICIAL,
+      facturando(`dni-${crypto.randomUUID()}`, {
+        receptor_condicion: 'CONSUMIDOR_FINAL',
+        receptor_documento: '12.345.678',
+      }),
+    )
+    expect(conDni.factura).not.toBeNull()
+    expect(emitir.mock.calls[0][0].entrada.receptor).toMatchObject({ dni: '12345678' })
+  })
+
+  it('un documento que no es ni CUIT ni DNI va al aviso y la venta se cobra', async () => {
+    const r = await cobrar(INICIAL, facturando(`doc-${crypto.randomUUID()}`, { receptor_documento: '123' }))
+    expect(r.error).toBeNull()
+    expect(r.venta).not.toBeNull()
+    expect(r.factura).toBeNull()
+    expect(r.avisoFactura).toMatch(/CUIT|DNI/)
+    expect(emitir).not.toHaveBeenCalled()
   })
 })

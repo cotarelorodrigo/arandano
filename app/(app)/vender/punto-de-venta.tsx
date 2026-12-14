@@ -54,8 +54,10 @@ import {
 } from '@/components/ui/dialog'
 import estilos from '@/components/importe.module.css'
 import estilosCobro from './cobro.module.css'
+import { textoDelComprobante } from '@/lib/facturacion/formato'
+import type { CondicionEmisor } from '@/lib/facturacion/puerto'
 
-const INICIAL: EstadoCobro = { error: null, venta: null }
+const INICIAL: EstadoCobro = { error: null, venta: null, factura: null, avisoFactura: null }
 
 /**
  * El `id` del `<form>` de cobro.
@@ -974,6 +976,7 @@ export function PuntoDeVenta({
   aperturaSugerida = null,
   cotizacion,
   lineasIniciales,
+  facturacion,
 }: {
   // `cotizacionInicial` se borró en el ciclo del precio en dólares
   // (2026-08-29): era la última cotización con la que se había cobrado un
@@ -988,6 +991,9 @@ export function PuntoDeVenta({
   // normal de un local que no cargó ninguno, y entonces la pantalla no dibuja
   // un solo control nuevo.
   planes: PlanVisible[]
+  // Si el local puede facturar y con qué condición (`facturacionDisponible`,
+  // calculado en el servidor). Opcional: los tests que no lo miran no lo arman.
+  facturacion?: { disponible: false } | { disponible: true; condicionEmisor: CondicionEmisor }
   // Los tres datos del chip de caja. Llegan como props y no se leen acá: el
   // servidor los resuelve en page.tsx (ver su comentario) y este componente
   // los reparte entre el chip del header, el del cuerpo y el menú del Topbar.
@@ -2819,6 +2825,12 @@ function AvisosDelCobro({
             <Link href={`/ventas/${estado.venta.id}`} className="underline">
               Ver detalle
             </Link>
+            {(estado.factura || estado.avisoFactura) && (
+              <>
+                {' '}
+                {estado.factura ? textoDelComprobante(estado.factura) : estado.avisoFactura}
+              </>
+            )}
           </AlertDescription>
         </Alert>
       )}
