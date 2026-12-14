@@ -543,3 +543,55 @@ describe('El bloque "Clave generada" se arma con order-1 (fuente, Task 10)', () 
     expect(fuente).toContain('className="contents lg:flex lg:flex-col lg:w-[360px] lg:shrink-0 lg:gap-4"')
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_XQtb-Dg4_CVwIvI992RxYf2Y`): lo que
+// se tomó, sobre los tokens, y lo que no.
+describe('/usuarios: la composición de Juice', () => {
+  const USUARIOS: UsuarioDeFila[] = [
+    { id: 'u1', nombre: 'Flor Gómez', email: 'flor@local.com', rol: 'DUENO', desactivadoEn: null },
+    { id: 'u2', nombre: 'Lucas Fernández', email: 'lucas@local.com', rol: 'EMPLEADO', desactivadoEn: null },
+    { id: 'u3', nombre: 'Ana Ruiz', email: 'ana@local.com', rol: 'EMPLEADO', desactivadoEn: new Date('2026-11-01') },
+  ]
+
+  async function equipo() {
+    const { CardEquipo } = await import('./formularios')
+    return renderToStaticMarkup(
+      <CardEquipo usuarios={USUARIOS} usuarioActualId="u1" permisosPorUsuario={{}} onClaveGenerada={() => {}} />,
+    )
+  }
+
+  it('las filas tienen más aire en escritorio (14 px) y el encabezado no cambia', async () => {
+    const html = await equipo()
+    expect(html).not.toContain('lg:py-[11px]')
+    // Cinco celdas por fila, tres filas.
+    expect(html.match(/role="cell" class="[^"]*lg:py-\[14px\]/g)).toHaveLength(15)
+    expect(html.match(/role="columnheader" class="[^"]*py-\[11px\]/g)).toHaveLength(5)
+  })
+
+  it('el nombre de un desactivado se lee apagado; el de un activo, no', async () => {
+    const html = await equipo()
+    expect(html).toMatch(/<span class="text-sm font-medium lg:truncate text-muted-foreground">Ana Ruiz<\/span>/)
+    expect(html).toMatch(/<span class="text-sm font-medium lg:truncate text-foreground">Lucas Fernández<\/span>/)
+  })
+
+  it('la fila de un dueño sigue sin nada en Permisos: no se agrega un "Acceso total"', async () => {
+    const html = await equipo()
+    expect(html).not.toContain('Acceso total')
+    // Y no hay marca de "Vos" en la fila propia: sería texto nuevo.
+    expect(html).not.toMatch(/>Vos</)
+  })
+
+  it('cada regla lleva su escudo en un cuadro de acento en escritorio; en el teléfono, suelto en --ok', async () => {
+    const { CardReglas } = await import('./formularios')
+    const html = renderToStaticMarkup(<CardReglas />)
+    expect(html.match(/<span aria-hidden="true" class="[^"]*lg:size-6[^"]*lg:bg-accent[^"]*">/g)).toHaveLength(2)
+    expect(html.match(/<svg[^>]*class="[^"]*size-\[15px\] text-ok lg:size-\[14px\] lg:text-primary/g)).toHaveLength(2)
+    // Sin copy de Juice ("Si sos el único dueño, no podés darte de baja…").
+    expect(html).not.toContain('Si sos el único dueño')
+  })
+
+  it('el aviso de la clave sigue fuera de la card del equipo, para poder ir primero en el teléfono', () => {
+    const fuente = readFileSync('app/(app)/usuarios/formularios.tsx', 'utf8')
+    expect(fuente).toContain('<div className="order-1 lg:order-none">\n            <AvisoClaveGenerada')
+  })
+})
