@@ -13,11 +13,17 @@ import { ErrorDeInputFiscal, type EntradaFiscal } from '@/lib/facturacion/puerto
 let entradaDeFacturas: typeof import('@/lib/facturacion/arca').entradaDeFacturas
 let resultadoDe: typeof import('@/lib/facturacion/arca').resultadoDe
 let errorDeInput: typeof import('@/lib/facturacion/arca').errorDeInput
+let puertoArca: typeof import('@/lib/facturacion/arca').puertoArca
 
 beforeAll(async () => {
   // arca.ts arrastra lib/db.ts, que arma su Pool al importarse.
   process.env.DATABASE_URL = urlApp()
-  ;({ entradaDeFacturas, resultadoDe, errorDeInput } = await import('@/lib/facturacion/arca'))
+  // Un cliente con PEMs de relleno: nada de estos tests llega a la red.
+  process.env.ARCA_TAX_ID = '20111111112'
+  process.env.ARCA_ENVIRONMENT = 'test'
+  process.env.ARCA_CERTIFICATE_PEM = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----'
+  process.env.ARCA_PRIVATE_KEY_PEM = '-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----'
+  ;({ entradaDeFacturas, resultadoDe, errorDeInput, puertoArca } = await import('@/lib/facturacion/arca'))
 })
 
 const base: EntradaFiscal = {
@@ -239,5 +245,31 @@ describe('la vista previa de verdad, sin red', () => {
     expect(p.voucherClass).toBe('B')
     expect(p.voucherType).toBe(6)
     expect(p.amounts.sentTotal).toBe(12_100)
+  })
+})
+
+describe('un error de input sale del puerto como ErrorDeInputFiscal', () => {
+  // Quien emite trata distinto un ErrorDeArca (ARCA no respondió: se reintenta)
+  // que un ErrorDeInputFiscal (el pedido está mal: se rechaza). Si el segundo
+  // se disfrazara del primero, una alícuota faltante se reintentaría para siempre.
+  const sinAlicuota: EntradaFiscal = {
+    ...base,
+    condicionEmisor: 'RESPONSABLE_INSCRIPTO',
+    items: [{ centavos: 100, alicuota: null }],
+  }
+  const cuit = '20222222223'
+
+  it('previsualizar', () => {
+    const f = () => puertoArca()!.previsualizar({ entrada: sinAlicuota, cuitRepresentado: cuit })
+    expect(f).toThrow(ErrorDeInputFiscal)
+    expect(f).toThrow(expect.objectContaining({ codigo: 'OTRO' }))
+  })
+
+  // La entrada se arma antes de llamar a `issue`, así que falla antes de
+  // tocar el store, el login o la red.
+  it('emitir', async () => {
+    const p = puertoArca()!.emitir({ clave: 'c1', entrada: sinAlicuota, cuitRepresentado: cuit })
+    await expect(p).rejects.toBeInstanceOf(ErrorDeInputFiscal)
+    await expect(p).rejects.toMatchObject({ codigo: 'OTRO' })
   })
 })

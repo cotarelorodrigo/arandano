@@ -234,6 +234,9 @@ export function errorDeInput(e: ArcaInputError): ErrorDeInputFiscal {
 
 /** Lo que se lanza hacia afuera: input mal armado o falla de ARCA, nunca el error crudo. */
 function traducida(e: unknown): ErrorDeArca | ErrorDeInputFiscal {
+  // Un input que ya armamos nosotros (entradaDeFacturas) pasa tal cual: si
+  // cayera en ErrorDeArca, quien emite lo tomaría por "ARCA no respondió".
+  if (e instanceof ErrorDeInputFiscal) return e
   if (e instanceof ArcaInputError) return errorDeInput(e)
   const falla = fallaDe(e)
   // Todo rechazo de autenticación queda en el log con su motivo: es la
