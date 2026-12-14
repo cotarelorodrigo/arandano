@@ -56,7 +56,9 @@ describe('.arandano — 14px/600 en escritorio, sin tracking ni mayúsculas (I4 
  * 1024 el paño es una franja de 300px de alto, arriba vuelve a ser esta
  * columna del 58.33%.
  */
-describe('el paño mide 58.33% en escritorio (840/1440, Minor 2 de la review final)', () => {
+// Volvió a 50% el 2026-12-14: la maqueta de la que salía el 58,33% se retiró,
+// y el rediseño con Juice reparte el cartel y la puerta en mitades iguales.
+describe('el paño mide la mitad en escritorio (Juice, 2026-12-14)', () => {
   const css = readFileSync('app/login/persiana.module.css', 'utf8')
 
   it('el media query de escritorio es 1024px, no 768px (corte del ciclo móvil)', () => {
@@ -64,10 +66,11 @@ describe('el paño mide 58.33% en escritorio (840/1440, Minor 2 de la review fin
     expect(css).toContain('@media (min-width: 1024px)')
   })
 
-  it('el media query de escritorio fija 58.3333%, no 50%', () => {
+  it('el media query de escritorio fija 50%, ya no el 58.3333% de la maqueta', () => {
     const bloque = css.match(/@media \(min-width: 1024px\) \{\s*\.pano \{([^}]*)\}/)?.[1]
     expect(bloque, 'no se encontró el media query de .pano').toBeTruthy()
-    expect(bloque).toContain('58.3333%')
+    expect(bloque).toContain('width: 50%')
+    expect(bloque).not.toContain('58.3333%')
   })
 })
 
