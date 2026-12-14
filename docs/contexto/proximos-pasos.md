@@ -4594,8 +4594,9 @@ Y del producto:
 - ~~**El bot con DeepSeek por OpenRouter, en vez de Haiku por la API de
   Anthropic.**~~ **Hecho (2026-12-14)**, rama
   `worktree-bot-deepseek-openrouter`. Decisión del dueño, por costo: el bot
-  pasa a `deepseek/deepseek-v4.1-flash` (~US$0,05 / 0,48 por millón de tokens
-  de entrada / salida, contra US$1 / 5 de Haiku 4.5) y la única credencial del
+  pasa a OpenRouter —primero `deepseek/deepseek-v4.1-flash` (~US$0,05 / 0,48
+  por millón de tokens de entrada / salida, contra US$1 / 5 de Haiku 4.5) y
+  ese mismo día a un modelo gratuito, ver abajo— y la única credencial del
   modelo es `OPENROUTER_API_KEY`; `ANTHROPIC_API_KEY` deja de leerse. Cambió
   sólo `lib/bot/agente.ts`: `ChatOpenAI` (`@langchain/openai`, que reemplaza a
   `@langchain/anthropic`) apuntado a `https://openrouter.ai/api/v1`. El prompt,
@@ -4603,7 +4604,21 @@ Y del producto:
 
   Lo que vale releer:
 
-  - **El ruteo de OpenRouter va fijado en cada pedido** (`RUTEO_OPENROUTER`,
+  - **Modelo gratuito por ahora: `google/gemma-4-31b-it:free`** (decisión del
+    dueño el mismo día, después de evaluar las alternativas: DeepSeek V4.1
+    Flash costaba ~US$0,44 por local por mes y los pagos más baratos ahorraban
+    menos de US$0,40). Lo que se acepta mientras dure, escrito en el docblock
+    de `MODELO`: (1) topes de OpenRouter para TODA la cuenta, 20 pedidos por
+    minuto y 50 por día —1000 con al menos US$10 de crédito comprado—, con 2
+    o 3 pedidos por respuesta; pasado el tope el cliente no recibe nada (429,
+    asentado como error); (2) `data_collection` pasa a `'allow'`, porque los
+    proveedores gratuitos retienen y con `'deny'` no habría ninguno: los
+    mensajes de los clientes pueden terminar en un entrenamiento. Atado al
+    sufijo `:free` en `ruteoOpenRouter`, así que volver a un modelo pago
+    restablece `'deny'` solo. **Cuándo pasar a pago**: antes de habilitar el
+    bot en un segundo local (quitar `BOT_HABILITADO_EN`), o apenas el tope
+    diario empiece a cortar respuestas en Waffles Pro.
+  - **El ruteo de OpenRouter va fijado en cada pedido** (`ruteoOpenRouter`,
     afirmado en `lib/bot/agente.test.ts`). OpenRouter sirve este modelo desde
     ~35 proveedores y por default elige por precio. `data_collection: 'deny'`
     deja afuera a los que guardan o entrenan con lo que reciben —viajan los
@@ -4639,12 +4654,28 @@ Y del producto:
     una respuesta fuera de tema en prosa (una receta, un consejo) sólo la
     frena el prompt; frenarla en código pediría un clasificador, o sea una
     segunda llamada al modelo por mensaje.
+  - **Guarda de datos: no inventa precios ni stock** (`lib/bot/datos.ts`,
+    pedida por el dueño el mismo día). `responder` ahora devuelve también los
+    artículos que leyó la herramienta en esa corrida, y `procesarMensaje`
+    coteja la respuesta: cada monto (`$ 15.000`, `US$ 1.200`, `15.000 pesos`,
+    `1.800.000`) tiene que coincidir en valor y moneda con un precio que trajo
+    la herramienta, un monto de la información del local o uno que el bot ya
+    dijo antes; afirmar disponibilidad exige un producto con stock o un
+    servicio entre lo leído. Si no, sale un traspaso fijo y el log anota
+    `dato: PRECIO | DISPONIBILIDAD`, sin el texto. Lo que dijo el CLIENTE no
+    habilita un monto, a propósito: es el regateo que esto frena. Orden de las
+    tres guardas: tema, datos, idioma. **Límites conocidos**: la
+    disponibilidad se mira por respuesta y no por artículo (una búsqueda con
+    algo en stock deja pasar "tenemos" sobre otro agotado), y "15 lucas" o
+    "quince mil" no se reconocen como montos. `scripts/probar-bot.mts`
+    muestra lo que leyó el bot y, si una guarda frena la respuesta, cuál y
+    qué recibiría el cliente.
   - **`@langchain/openai` fijado en `~1.5.11`**: desde la 1.6 pide un
     `@langchain/core` más nuevo que el 1.2.9 del repo. Subir LangChain entero
     es otro cambio.
 
   **Pendiente**: (1) correr `scripts/probar-bot.mts` con una clave real antes
-  del deploy —no había ninguna en dev, así que DeepSeek no contestó todavía ni
+  del deploy —no había ninguna en dev, así que el modelo no contestó todavía ni
   una vez: precio del catálogo, uso de la herramienta, castellano
   rioplatense, tres renglones—; (2) cargar `OPENROUTER_API_KEY` en el `.env`
   de `/srv/arandano/prod` **antes** del deploy y copiar el

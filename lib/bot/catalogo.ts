@@ -22,9 +22,11 @@ import { STOCK_BAJO_UMBRAL } from '@/app/(app)/inventario/chip-estado'
  * alcance desde acá.
  *
  * La otra mitad, que conviene no confundir: esto acota lo que el bot puede
- * LEER, no lo que puede DECIR. Que invente un precio sigue siendo posible, y
- * contra eso están la temperatura en 0, las reglas del prompt y el libro de
- * mensajes —que es lo que le permite al dueño ver qué pasó.
+ * LEER, no lo que puede DECIR. Lo que puede decir lo acota
+ * `lib/bot/datos.ts`: cada precio y cada "hay stock" de una respuesta se coteja
+ * con lo que devolvió esta función en esa corrida, y si no está ahí la
+ * respuesta no sale. Detrás quedan la temperatura en 0, las reglas del prompt
+ * y el libro de mensajes, que es lo que le permite al dueño ver qué pasó.
  */
 
 /** Cuántos artículos ve el modelo por búsqueda. Ver el docblock de `buscarArticulosVendibles`. */

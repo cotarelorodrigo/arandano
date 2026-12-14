@@ -3,6 +3,7 @@ import { historialDe, registrarSaliente } from '@/lib/bot/conversaciones'
 import { enviarTexto } from '@/lib/bot/kapso'
 import { esCastellano, TRASPASO_POR_IDIOMA } from '@/lib/bot/idioma'
 import { NO_PUEDO_RESPONDER, pareceCodigo } from '@/lib/bot/tema'
+import { datoInventado, TRASPASO_POR_DATO } from '@/lib/bot/datos'
 import { log } from '@/lib/observabilidad/log'
 
 /**
@@ -37,7 +38,7 @@ export async function procesarMensaje(entrada: {
   let respuesta = ''
   try {
     const historial = await historialDe(entrada.tenantId, entrada.conversacionId)
-    respuesta = await responder({
+    const { texto, articulos } = await responder({
       tenantId: entrada.tenantId,
       nombreLocal: entrada.nombreLocal,
       aQueSeDedica: entrada.aQueSeDedica,
@@ -45,6 +46,7 @@ export async function procesarMensaje(entrada: {
       historial,
       mensaje: entrada.texto,
     })
+    respuesta = texto
 
     if (!respuesta) {
       // El modelo no dijo nada. Callar es mejor que mandar un mensaje vacío.
@@ -55,23 +57,26 @@ export async function procesarMensaje(entrada: {
       return
     }
 
-    // Tema antes que idioma: el código casi siempre trae inglés, y a una
-    // pregunta de programación le corresponde la negativa, no el traspaso.
+    // Las guardas, en este orden. Tema primero: el código casi siempre trae
+    // inglés, y a una pregunta de programación le corresponde la negativa, no
+    // un traspaso. Datos antes que idioma: los dos terminan en un traspaso,
+    // pero el motivo del log tiene que ser el que más importa. Ninguna manda
+    // el texto al log: viaja a un tercero y puede traer lo del cliente.
+    const contexto = { tenant_id: entrada.tenantId, conversacion_id: entrada.conversacionId }
+    const inventado = datoInventado({
+      respuesta,
+      articulos,
+      instrucciones: entrada.instrucciones,
+      dichosAntes: historial.filter((t) => t.rol === 'bot').map((t) => t.texto),
+    })
     if (pareceCodigo(respuesta)) {
-      log.warn('[bot] respuesta frenada: parece código', {
-        tenant_id: entrada.tenantId,
-        conversacion_id: entrada.conversacionId,
-      })
+      log.warn('[bot] respuesta frenada: parece código', contexto)
       respuesta = NO_PUEDO_RESPONDER
+    } else if (inventado) {
+      log.warn('[bot] respuesta frenada: dato que la herramienta no trajo', { ...contexto, dato: inventado })
+      respuesta = TRASPASO_POR_DATO
     } else if (!esCastellano(respuesta)) {
-      // Lo que escribió el modelo no sale: va el traspaso, que es verdad
-      // —la conversación ya está en el WhatsApp del local— y no deja al
-      // cliente sin respuesta. Sin el texto en el log: viaja a un tercero, y
-      // puede traer lo que el cliente escribió.
-      log.warn('[bot] respuesta frenada: no es castellano', {
-        tenant_id: entrada.tenantId,
-        conversacion_id: entrada.conversacionId,
-      })
+      log.warn('[bot] respuesta frenada: no es castellano', contexto)
       respuesta = TRASPASO_POR_IDIOMA
     }
 

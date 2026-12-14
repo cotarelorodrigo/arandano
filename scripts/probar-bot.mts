@@ -23,6 +23,9 @@ import { pool } from '@/lib/db'
 import { resolverTenant } from '@/lib/tenant/resolver'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
 import { responder, modeloConfigurado, MODELO } from '@/lib/bot/agente'
+import { pareceCodigo, NO_PUEDO_RESPONDER } from '@/lib/bot/tema'
+import { datoInventado, TRASPASO_POR_DATO } from '@/lib/bot/datos'
+import { esCastellano, TRASPASO_POR_IDIOMA } from '@/lib/bot/idioma'
 import type { TurnoDelHistorial } from '@/lib/bot/agente'
 
 const USO = `uso: npm run bot:probar -- --subdominio=<sub> "<mensaje>" ["<respuesta previa>" "<mensaje>"...]
@@ -119,7 +122,7 @@ for (const turno of historial) {
 console.log(`cliente: ${mensaje}`)
 
 const arranque = Date.now()
-const respuesta = await responder({
+const { texto: respuesta, articulos } = await responder({
   tenantId: tenant.id,
   nombreLocal: tenant.nombre,
   aQueSeDedica,
@@ -130,6 +133,28 @@ const respuesta = await responder({
 const tardo = ((Date.now() - arranque) / 1000).toFixed(1)
 
 console.log(`bot    : ${respuesta || '(no dijo nada)'}`)
+console.log(`leyó   : ${articulos.length ? articulos.map((a) => `${a.nombre} ${a.precio} ${a.disponibilidad ?? 'servicio'}`).join(' | ') : '(no buscó)'}`)
+
+// Las mismas guardas, en el mismo orden, que lib/bot/procesar.ts: lo que el
+// cliente recibiría de verdad.
+const inventado = datoInventado({
+  respuesta,
+  articulos,
+  instrucciones,
+  dichosAntes: historial.filter((t) => t.rol === 'bot').map((t) => t.texto),
+})
+const guarda = !respuesta
+  ? null
+  : pareceCodigo(respuesta)
+    ? ['tema (parece código)', NO_PUEDO_RESPONDER]
+    : inventado
+      ? [`datos (${inventado})`, TRASPASO_POR_DATO]
+      : !esCastellano(respuesta)
+        ? ['idioma', TRASPASO_POR_IDIOMA]
+        : null
+if (guarda) {
+  console.log(`FRENADA: guarda de ${guarda[0]}. El cliente recibiría: ${guarda[1]}`)
+}
 console.log('')
 console.log(`(${tardo}s)`)
 

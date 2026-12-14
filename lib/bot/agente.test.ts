@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { crearModelo, MODELO, modeloConfigurado, URL_OPENROUTER } from '@/lib/bot/agente'
+import { crearModelo, MODELO, modeloConfigurado, ruteoOpenRouter, URL_OPENROUTER } from '@/lib/bot/agente'
 
 /**
  * El cuerpo que llega a OpenRouter, sin red: `invocationParams` es lo que
  * `ChatOpenAI` manda en cada pedido. Cada regla de ruteo se afirma por
- * separado porque cada una protege de algo distinto (ver `RUTEO_OPENROUTER`):
+ * separado porque cada una protege de algo distinto (ver `ruteoOpenRouter`):
  * perder una no rompe nada visible, sólo deja de proteger.
  */
 describe('crearModelo', () => {
@@ -12,15 +12,27 @@ describe('crearModelo', () => {
 
   it('pide el modelo fijado, no otro', () => {
     expect(cuerpo().model).toBe(MODELO)
-    expect(MODELO).toBe('deepseek/deepseek-v4.1-flash')
+    expect(MODELO).toBe('google/gemma-4-31b-it:free')
   })
 
   it('le habla a OpenRouter y no a OpenAI', () => {
     expect(crearModelo().clientConfig.baseURL).toBe(URL_OPENROUTER)
   })
 
-  it('excluye a los proveedores que guardan o entrenan con los mensajes', () => {
-    expect(cuerpo().provider).toMatchObject({ data_collection: 'deny' })
+  it('el ruteo que manda es el del modelo fijado', () => {
+    expect(cuerpo().provider).toEqual(ruteoOpenRouter(MODELO).provider)
+  })
+
+  it('a un modelo pago le excluye los proveedores que guardan o entrenan con los mensajes', () => {
+    expect(ruteoOpenRouter('deepseek/deepseek-v4.1-flash').provider.data_collection).toBe('deny')
+  })
+
+  it('a un modelo gratuito se lo permite: si no, ningún proveedor lo sirve', () => {
+    expect(ruteoOpenRouter('google/gemma-4-31b-it:free').provider.data_collection).toBe('allow')
+  })
+
+  it('"free" en el medio del nombre no es un modelo gratuito', () => {
+    expect(ruteoOpenRouter('acme/freedom-7b').provider.data_collection).toBe('deny')
   })
 
   it('excluye a los proveedores que no soportan herramientas', () => {

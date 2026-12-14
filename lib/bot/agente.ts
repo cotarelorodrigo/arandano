@@ -2,7 +2,7 @@ import { createAgent } from 'langchain'
 import { tool } from '@langchain/core/tools'
 import { ChatOpenAI } from '@langchain/openai'
 import { z } from 'zod'
-import { buscarParaElBot } from '@/lib/bot/catalogo'
+import { buscarParaElBot, type ArticuloParaElBot } from '@/lib/bot/catalogo'
 import { construirPrompt } from '@/lib/bot/prompt'
 
 /**
@@ -11,20 +11,33 @@ import { construirPrompt } from '@/lib/bot/prompt'
  */
 
 /**
- * El modelo, por OpenRouter. Reemplazó a `claude-haiku-4-5` (API de Anthropic)
- * el 2026-12-14, por costo: ~US$0,05 / 0,48 por millón de tokens de entrada /
- * salida contra US$1 / 5 de Haiku. El bot busca en un catálogo y redacta tres
- * renglones, y su costo escala con cada local que tiene un plan con bot.
+ * El modelo, por OpenRouter.
+ *
+ * **Hoy es uno gratuito, y es transitorio** (decisión del dueño, 2026-12-14):
+ * mientras el bot corre en un solo local, el costo cero vale más que la
+ * calidad y la privacidad que se resignan. El candidato pago, ya evaluado, es
+ * `deepseek/deepseek-v4.1-flash` (~US$0,44 por local por mes con el tope en
+ * 1000); volver es cambiar esta línea, y el ruteo de abajo se ajusta solo.
+ *
+ * Lo que cuesta ser gratis, escrito para que nadie lo descubra en producción:
+ * - **Topes de OpenRouter para toda la cuenta**, no por local: 20 pedidos por
+ *   minuto y 50 por día (1000 si la cuenta compró al menos US$10 de crédito).
+ *   Cada respuesta son 2 o 3 pedidos (buscar y contestar). Pasado el tope,
+ *   OpenRouter da 429, `procesarMensaje` lo asienta como error y el cliente no
+ *   recibe nada.
+ * - **Privacidad**: los proveedores gratuitos pueden guardar y entrenar con
+ *   lo que reciben. Ver `ruteoOpenRouter`.
+ *
+ * Gemma 4 31B por Google AI Studio: soporta tools, `temperature` y
+ * `reasoning` (lo que `require_parameters` exige), tenía 100 % de uptime al
+ * elegirlo, y el castellano es lo fuerte de la familia. GLM 5.3 gratis se
+ * descartó por uptime (17 %).
  *
  * Va como constante y NO como variable de entorno a propósito: un modelo
  * configurable por entorno es la forma de correr en producción uno distinto
  * del que se probó. Cambiarlo es un deploy, con `scripts/probar-bot.mts` antes.
- *
- * El id sin fecha (`-1017`, `-1214`) por lo mismo que antes se usaba
- * `claude-haiku-4-5` y no el snapshot fechado: el fechado queda viejo solo y
- * nadie se entera hasta que deja de existir.
  */
-export const MODELO = 'deepseek/deepseek-v4.1-flash'
+export const MODELO = 'google/gemma-4-31b-it:free'
 
 /** OpenRouter habla la API de chat de OpenAI; por eso el cliente es `ChatOpenAI`
  *  apuntado acá y no un SDK propio. */
@@ -32,13 +45,17 @@ export const URL_OPENROUTER = 'https://openrouter.ai/api/v1'
 
 /**
  * Lo que va en el cuerpo de cada pedido además de lo estándar de OpenAI: las
- * reglas de ruteo de OpenRouter, que reparte este modelo entre decenas de
- * proveedores. Exportado para que `agente.test.ts` las afirme sin red.
+ * reglas de ruteo de OpenRouter, que reparte cada modelo entre varios
+ * proveedores. Función de un modelo, y no constante, para que
+ * `agente.test.ts` afirme las dos ramas sin red.
  *
- * - `data_collection: 'deny'`: sólo proveedores que no guardan ni entrenan con
- *   lo que reciben. Lo que viaja son los mensajes de los clientes de un local
- *   —texto libre, puede traer nombres y teléfonos— y el catálogo; sin esto,
- *   OpenRouter elige por precio y el más barato puede ser uno que los retiene.
+ * - `data_collection`: `'deny'` deja sólo proveedores que no guardan ni
+ *   entrenan con lo que reciben. Lo que viaja son los mensajes de los clientes
+ *   de un local —texto libre, puede traer nombres y teléfonos— y el catálogo.
+ *   **Con un modelo `:free` va `'allow'`**, porque sus proveedores son los que
+ *   retienen: con `'deny'` OpenRouter no encontraría ninguno y el bot no
+ *   contestaría nunca. Atado al sufijo y no escrito a mano para que volver a
+ *   un modelo pago restablezca `'deny'` sin que nadie se acuerde.
  * - `require_parameters: true`: sólo proveedores que soportan TODO lo que se
  *   pide —herramientas, `temperature`, `reasoning`—. Sin esto, un proveedor
  *   que ignora `tools` contestaría sin buscar, que es exactamente inventar un
@@ -47,10 +64,15 @@ export const URL_OPENROUTER = 'https://openrouter.ai/api/v1'
  *   cuenta contra `TOPE_DE_SALIDA`. Con 400 tokens, un razonamiento largo deja
  *   la respuesta vacía. Buscar y redactar tres renglones no necesita pensar.
  */
-export const RUTEO_OPENROUTER = {
-  provider: { data_collection: 'deny', require_parameters: true },
-  reasoning: { enabled: false },
-} as const
+export function ruteoOpenRouter(modelo: string) {
+  return {
+    provider: {
+      data_collection: modelo.endsWith(':free') ? ('allow' as const) : ('deny' as const),
+      require_parameters: true,
+    },
+    reasoning: { enabled: false },
+  }
+}
 
 export function modeloConfigurado(): boolean {
   return Boolean(process.env.OPENROUTER_API_KEY)
@@ -86,9 +108,12 @@ export function crearModelo(): ChatOpenAI {
     maxTokens: TOPE_DE_SALIDA,
     // Un precio no es una oportunidad de ser creativo.
     temperature: 0,
-    modelKwargs: RUTEO_OPENROUTER,
+    modelKwargs: ruteoOpenRouter(MODELO),
   })
 }
+
+/** Lo que el agente contestó y los artículos que leyó para contestarlo. */
+export type RespuestaDelAgente = { texto: string; articulos: ArticuloParaElBot[] }
 
 export type TurnoDelHistorial = { rol: 'cliente' | 'bot'; texto: string }
 
@@ -108,10 +133,16 @@ export async function responder(entrada: {
   instrucciones: string
   historial: TurnoDelHistorial[]
   mensaje: string
-}): Promise<string> {
+}): Promise<RespuestaDelAgente> {
+  // Todo lo que la herramienta devolvió en esta corrida, para que
+  // `lib/bot/datos.ts` coteje la respuesta contra lo que el bot de verdad leyó.
+  const articulos: ArticuloParaElBot[] = []
   const buscarArticulos = tool(
-    async ({ texto }: { texto: string }) =>
-      JSON.stringify(await buscarParaElBot(entrada.tenantId, texto)),
+    async ({ texto }: { texto: string }) => {
+      const encontrados = await buscarParaElBot(entrada.tenantId, texto)
+      articulos.push(...encontrados)
+      return JSON.stringify(encontrados)
+    },
     {
       name: 'buscar_articulos',
       description:
@@ -164,5 +195,5 @@ export async function responder(entrada: {
         )
         .join('')
 
-  return texto.trim()
+  return { texto: texto.trim(), articulos }
 }
