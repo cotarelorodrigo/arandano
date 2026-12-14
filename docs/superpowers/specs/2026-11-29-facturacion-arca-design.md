@@ -459,6 +459,15 @@ que construye el plan 2 y su test de integración lo cubre ahí. Que WSASS acept
 un CUIT ajeno sin su titular es propio de homologación; en producción la
 delegación la inicia el local (decisión 5).
 
+**Medido el 2026-12-14**, emitiendo (Task 9 del plan 2): el test de
+integración, corrido a mano contra homologación, emitió por el puerto de
+Arándano una Factura C de ARS 1 a consumidor final con el CUIT propio, y otra
+**representando al …3001**; las dos volvieron autorizadas, y repetir cada
+emisión con la misma clave y la misma entrada devolvió el **mismo** número y
+el mismo CAE, sin emitir un segundo comprobante. Con eso el punto 1 queda
+cerrado entero: un solo certificado emite por un CUIT ajeno, y el store de
+idempotencia sobre Postgres evita el duplicado.
+
 El resultado se anota en el plan, y si contradice lo que este spec
 asume, el spec se corrige antes de planear.
 
