@@ -21,7 +21,10 @@ let usuario: string
 let articulo: string
 let contador = 0
 
-const MSJ_CORREGIR = 'Esta venta ya tiene factura: para cambiarla, anulala y cobrala de nuevo.'
+// Sin mandar a anular: anular una venta facturada también está bloqueado
+// hasta la nota de crédito (MSJ_ANULAR), y el texto no puede ser un callejón.
+const MSJ_CORREGIR =
+  'Esta venta ya tiene factura: no se pueden corregir sus pagos. Cuando llegue la nota de crédito, se va a poder anular y cobrar de nuevo.'
 const MSJ_ANULAR = 'Esta venta tiene factura. Anular una venta facturada llega con la nota de crédito.'
 
 const PAGO_NUEVO = [

@@ -97,11 +97,13 @@ export async function reemplazarPagos(entrada: {
       // un comprobante que ya no coincide con la caja. Se pregunta con el lock
       // de la venta tomado y antes de cualquier escritura, dentro de la misma
       // transacción. Una factura RECHAZADA o cerrada sin emitir no cuenta: no
-      // hay nada fiscal vivo que proteger.
+      // hay nada fiscal vivo que proteger. El texto no manda a anular: anular
+      // una venta facturada también está bloqueado hasta la nota de crédito
+      // (plan 3, `anular.ts`), y mandar ahí sería un callejón.
       if (await hayFacturaQueBloquea(tx, ventaId)) {
         throw new ErrorDeVenta(
           'VENTA_FACTURADA',
-          'Esta venta ya tiene factura: para cambiarla, anulala y cobrala de nuevo.',
+          'Esta venta ya tiene factura: no se pueden corregir sus pagos. Cuando llegue la nota de crédito, se va a poder anular y cobrar de nuevo.',
         )
       }
 

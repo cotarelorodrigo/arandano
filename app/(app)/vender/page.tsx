@@ -7,7 +7,7 @@ import { planesDelTenant } from '@/lib/planes/consultar'
 import { puedeConSesion } from '@/lib/permisos/guarda'
 import { historialDeCotizaciones } from '@/lib/cotizacion/consultar'
 import { esCotizacionVieja } from '@/lib/cotizacion/reglas'
-import { facturacionDisponible } from '@/lib/facturacion/disponible'
+import { facturacionDisponibleParaLaPantalla } from '@/lib/facturacion/disponible'
 import { PuntoDeVenta } from './punto-de-venta'
 
 export const dynamic = 'force-dynamic'
@@ -75,8 +75,9 @@ export default async function Vender() {
     puedeConSesion(sesion, 'COTIZACION'),
     planesDelTenant(sesion.tenant.id),
     // Sólo se lee acá; `PuntoDeVenta` todavía no dibuja nada con esto (el
-    // control de facturar viene en la parte de UI de este ciclo).
-    facturacionDisponible(sesion),
+    // control de facturar viene en la parte de UI de este ciclo). La versión
+    // que no tira: si la pregunta falla, se cobra igual, sin ofrecer facturar.
+    facturacionDisponibleParaLaPantalla(sesion),
   ])
 
   // Esta pantalla NO renderiza su encabezado: lo renderiza `PuntoDeVenta`,
