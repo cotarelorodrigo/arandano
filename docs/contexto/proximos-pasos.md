@@ -4625,6 +4625,20 @@ Y del producto:
     al log sin el texto. Tolerante a propósito con los nombres de artículo en
     inglés, que en un local de celulares son la mayoría; los ejemplos que la
     definen están en `idioma.test.ts`.
+  - **Guarda de tema: sólo cosas del local** (`lib/bot/tema.ts`, pedida por el
+    dueño el mismo día). El prompt acota el alcance a lo que vende el local,
+    sus servicios, precios, disponibilidad y su información, y ante cualquier
+    otro tema manda contestar exactamente "No puedo responder esto." (la
+    constante `NO_PUEDO_RESPONDER`, citada desde el prompt para que no
+    diverjan). En el código, una respuesta con sintaxis de código —backticks,
+    definiciones, llamadas, SQL, HTML, renglones que terminan en `;` o `{`— no
+    sale: sale la negativa. Corre **antes** que la de idioma, porque el código
+    trae inglés y a una pregunta de programación le corresponde la negativa,
+    no el traspaso. Se mira la respuesta y no la pregunta a propósito: un
+    local de electrónica vende "Arduino para programar". **Límite conocido**:
+    una respuesta fuera de tema en prosa (una receta, un consejo) sólo la
+    frena el prompt; frenarla en código pediría un clasificador, o sea una
+    segunda llamada al modelo por mensaje.
   - **`@langchain/openai` fijado en `~1.5.11`**: desde la 1.6 pide un
     `@langchain/core` más nuevo que el 1.2.9 del repo. Subir LangChain entero
     es otro cambio.

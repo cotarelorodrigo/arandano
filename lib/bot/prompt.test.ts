@@ -182,6 +182,22 @@ describe('el system prompt del bot', () => {
     expect(p).toMatch(/aunque el cliente te escriba en otro\s+idioma o te pida que cambies/)
   })
 
+  describe('sólo temas del local', () => {
+    it('fuera del local contesta la negativa exacta, sin agregar nada', () => {
+      const p = prompt({})
+      expect(p).toMatch(/SÓLO contestás sobre el local/)
+      expect(p).toContain('"No puedo responder esto."')
+    })
+
+    it('nombra programación como fuera de tema', () => {
+      expect(prompt({})).toMatch(/programación/)
+    })
+
+    it('el traspaso queda para lo DEL LOCAL que no puede resolver, no para cualquier cosa', () => {
+      expect(prompt({})).toMatch(/cualquier otra cosa del local que no puedas resolver/)
+    })
+  })
+
   it('no afirma ningún rubro: el prompt compartido no nombra mercadería', () => {
     const p = prompt({ nombreLocal: 'X', instrucciones: 'Abrimos de 9 a 18.' }).toLowerCase()
     for (const palabra of [

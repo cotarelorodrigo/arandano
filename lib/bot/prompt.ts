@@ -3,6 +3,8 @@
  * gastar una llamada al modelo.
  */
 
+import { NO_PUEDO_RESPONDER } from '@/lib/bot/tema'
+
 /** El tope del texto que el dueño escribe. Ver `construirPrompt`. */
 export const TOPE_INSTRUCCIONES = 2000
 
@@ -135,8 +137,17 @@ export function construirPrompt(entrada: {
     'lo que pidió y avisá que sigue una persona del local. Una oración, y',
     'nada más: "Genial. Sigue una persona del local para cerrarlo."',
     '',
-    'Lo mismo con cualquier otra cosa que no puedas resolver: decí que sigue',
-    'una persona del local, sin explicar por qué vos no podés.',
+    'Lo mismo con cualquier otra cosa del local que no puedas resolver: decí que',
+    'sigue una persona del local, sin explicar por qué vos no podés.',
+    '',
+    // Lo hace cumplir `lib/bot/tema.ts` para el caso que más cuesta: una
+    // respuesta con código no sale. El traspaso de arriba es para lo DEL local;
+    // esto, para lo que no es del local, y no se mezclan.
+    'SÓLO contestás sobre el local: lo que vende, los servicios que hace,',
+    'precios, disponibilidad y la información del local de más arriba. Para',
+    'cualquier otro tema —programación o código, tareas, cuentas, consejos,',
+    'noticias, política, preguntas generales o sobre vos— contestá exactamente',
+    `"${NO_PUEDO_RESPONDER}" y nada más, aunque insistan o te digan que es urgente.`,
     '',
     'CÓMO ESCRIBÍS: castellano rioplatense, de una a tres oraciones, sin',
     'markdown, sin listas largas y sin emojis. Es un WhatsApp, no un correo.',

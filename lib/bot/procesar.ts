@@ -2,6 +2,7 @@ import { responder } from '@/lib/bot/agente'
 import { historialDe, registrarSaliente } from '@/lib/bot/conversaciones'
 import { enviarTexto } from '@/lib/bot/kapso'
 import { esCastellano, TRASPASO_POR_IDIOMA } from '@/lib/bot/idioma'
+import { NO_PUEDO_RESPONDER, pareceCodigo } from '@/lib/bot/tema'
 import { log } from '@/lib/observabilidad/log'
 
 /**
@@ -54,7 +55,15 @@ export async function procesarMensaje(entrada: {
       return
     }
 
-    if (!esCastellano(respuesta)) {
+    // Tema antes que idioma: el código casi siempre trae inglés, y a una
+    // pregunta de programación le corresponde la negativa, no el traspaso.
+    if (pareceCodigo(respuesta)) {
+      log.warn('[bot] respuesta frenada: parece código', {
+        tenant_id: entrada.tenantId,
+        conversacion_id: entrada.conversacionId,
+      })
+      respuesta = NO_PUEDO_RESPONDER
+    } else if (!esCastellano(respuesta)) {
       // Lo que escribió el modelo no sale: va el traspaso, que es verdad
       // —la conversación ya está en el WhatsApp del local— y no deja al
       // cliente sin respuesta. Sin el texto en el log: viaja a un tercero, y
