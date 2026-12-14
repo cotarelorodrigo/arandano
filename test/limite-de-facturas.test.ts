@@ -11,8 +11,8 @@ import path from 'node:path'
  *     app habla con el puerto propio (`lib/facturacion/puerto.ts`). Si un
  *     segundo archivo la importa, cambiar de librería deja de ser tocar un
  *     archivo — que es exactamente lo que CLAUDE.md pide poder hacer.
- *  2. **La versión va exacta**, sin `^`: un `npm install` que suba de 0.28 a
- *     0.29 puede renombrar un método (ya pasó: `--tax-id` → `--cuit`), y eso en
+ *  2. **La versión va exacta**, sin `^`: un `npm install` que suba de 0.29 a
+ *     0.30 puede renombrar un método (ya pasó: `--tax-id` → `--cuit`), y eso en
  *     este módulo es un comprobante fiscal mal emitido, no un test rojo.
  */
 const RAIZ = process.cwd()
@@ -42,6 +42,6 @@ describe('el límite de `facturas`', () => {
 
   it('la versión está fijada exacta en package.json', () => {
     const pkg = JSON.parse(readFileSync(path.join(RAIZ, 'package.json'), 'utf8'))
-    expect(pkg.dependencies.facturas).toBe('0.28.0')
+    expect(pkg.dependencies.facturas).toBe('0.29.0')
   })
 })
