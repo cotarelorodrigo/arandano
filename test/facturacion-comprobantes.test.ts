@@ -202,23 +202,30 @@ describe('facturarVenta', () => {
     const venta = await nuevaVenta()
     const arca = arcaDoble()
     // La carrera de verdad: sin esto el primero suele confirmar antes de que el
-    // segundo pregunte, y el índice nunca se ejercita. Un SHARE sobre la tabla
-    // deja leer pero no insertar, así que los dos pasan el "¿ya hay factura?",
-    // quedan esperando para el INSERT, y al soltarlo el índice parcial deja
-    // entrar a uno solo.
+    // segundo pregunte. Un SHARE sobre la tabla deja leer pero no insertar: el
+    // primero toma el lock de la venta y queda esperando en el INSERT, y el
+    // segundo espera en el lock de la venta (Task 5: `facturarVenta` la
+    // bloquea antes de leer). Al soltar, el segundo ve la factura ya
+    // confirmada y la devuelve por el camino "EXISTENTE": ya no llega al
+    // índice. El P2002 sigue cubierto por el test de más abajo, que ejercita
+    // el índice directo, y por el `catch` de `facturarVenta` como red.
     const traba = new Client({ connectionString: urlOwner() })
     await traba.connect()
     await traba.query('BEGIN')
     await traba.query('LOCK TABLE comprobantes_fiscales IN SHARE MODE')
     const pedidos = Promise.all([facturar(venta, arca), facturar(venta, arca)])
-    for (let i = 0; ; i++) {
-      const { rows } = await traba.query(
-        `SELECT count(*)::int AS n FROM pg_locks
-          WHERE relation = 'comprobantes_fiscales'::regclass AND NOT granted`,
-      )
-      if (rows[0].n === 2) break
-      if (i > 200) throw new Error('los dos pedidos no llegaron al INSERT')
-      await new Promise((r) => setTimeout(r, 25))
+    try {
+      for (let i = 0; ; i++) {
+        const { rows } = await traba.query(
+          `SELECT count(DISTINCT pid)::int AS n FROM pg_locks WHERE NOT granted`,
+        )
+        if (rows[0].n === 2) break
+        if (i > 200) throw new Error('los dos pedidos no quedaron esperando')
+        await new Promise((r) => setTimeout(r, 25))
+      }
+    } catch (err) {
+      await traba.end()
+      throw err
     }
     await traba.query('COMMIT')
     await traba.end()

@@ -18,6 +18,16 @@ export async function anularVenta(entrada: {
       // impedir.
       await exigirUsuario(tx, usuarioId)
 
+      // El lock de la venta antes de preguntar por la factura: `facturarVenta`
+      // lo toma antes de leer y de insertar su comprobante, así que si una
+      // factura se está armando acá esperamos a que confirme y la preguntita
+      // de abajo la ve. Sin esto, la pregunta corre sin enterarse del
+      // comprobante sin confirmar y el UPDATE (que no pisa el lock de FK de
+      // ese INSERT) confirma igual: anulada con factura viva. Si la venta no
+      // existe no devuelve filas y el UPDATE de más abajo lo resuelve como
+      // siempre.
+      await tx.$queryRaw`SELECT id FROM ventas WHERE id = ${ventaId}::uuid FOR UPDATE`
+
       // Anular una venta facturada sin su nota de crédito dejaría un
       // comprobante fiscal vivo por una venta que no existe. Este bloqueo vale
       // hasta el plan 3, que lo cambia por la emisión de la nota. Va ANTES del

@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest'
 import { Client } from 'pg'
 import { Prisma } from '@/generated/prisma/client'
 import { urlOwner, urlApp } from './postgres-efimero'
 import { crearTenant, crearUsuario } from './datos'
 import { ErrorDeVenta } from '@/lib/ventas/errores'
+import type { PuertoArca } from '@/lib/facturacion/puerto'
 
 // Una venta con factura no se corrige ni se anula (spec, decisión 10). La
 // anulación se bloquea sólo hasta el plan 3, que la reemplaza por la nota de
@@ -12,6 +13,7 @@ import { ErrorDeVenta } from '@/lib/ventas/errores'
 let reemplazarPagos: typeof import('@/lib/ventas/editar').reemplazarPagos
 let anularVenta: typeof import('@/lib/ventas/anular').anularVenta
 let cambiarClienteDeVenta: typeof import('@/lib/ventas/cliente').cambiarClienteDeVenta
+let facturarVenta: typeof import('@/lib/facturacion/comprobantes').facturarVenta
 
 let owner: Client
 let tenant: string
@@ -94,6 +96,7 @@ beforeAll(async () => {
   ;({ reemplazarPagos } = await import('@/lib/ventas/editar'))
   ;({ anularVenta } = await import('@/lib/ventas/anular'))
   ;({ cambiarClienteDeVenta } = await import('@/lib/ventas/cliente'))
+  ;({ facturarVenta } = await import('@/lib/facturacion/comprobantes'))
   owner = new Client({ connectionString: urlOwner() })
   await owner.connect()
   tenant = await crearTenant(owner, 'bloqueos')
@@ -104,11 +107,17 @@ beforeAll(async () => {
     [tenant],
   )
   articulo = rows[0].id
+  await owner.query(
+    `INSERT INTO configuraciones_fiscales
+       (id, tenant_id, cuit, condicion, punto_de_venta, estado, verificada_en, creado_en, actualizado_en)
+     VALUES (gen_random_uuid(), $1, '20123456786', 'MONOTRIBUTO', 3, 'VERIFICADA', now(), now(), now())`,
+    [tenant],
+  )
 })
 
 afterAll(async () => {
   for (const t of [
-    'comprobantes_fiscales', 'ediciones_de_venta', 'pagos_archivados', 'pagos',
+    'comprobantes_fiscales', 'configuraciones_fiscales', 'ediciones_de_venta', 'pagos_archivados', 'pagos',
     'movimientos_stock', 'venta_items', 'ventas', 'clientes', 'articulos',
   ]) {
     await owner.query(`DELETE FROM ${t} WHERE tenant_id = $1`, [tenant]).catch(() => {})
@@ -179,5 +188,143 @@ describe('lo que no toca la plata ni lo fiscal sigue permitido', () => {
     })
     const { rows } = await owner.query(`SELECT cliente_id FROM ventas WHERE id = $1`, [venta])
     expect(rows[0].cliente_id).not.toBeNull()
+  })
+})
+
+// Las carreras entre facturar y tocar la venta. Cada una se arma a mano con
+// locks de otra conexión, sin sleeps que dependan del reloj: se espera en
+// `pg_stat_activity` a que cada lado esté BLOQUEADO y recién entonces se suelta.
+describe('facturar vs. corregir pagos / anular', () => {
+  const arca: PuertoArca = {
+    ultimoAutorizado: vi.fn(async () => 0),
+    previsualizar: vi.fn(({ entrada }) => ({
+      clase: 'C' as const,
+      tipoComprobante: 11,
+      fecha: entrada.fecha,
+      totalCentavos: entrada.totalCentavos,
+    })),
+    emitir: vi.fn(async () => ({
+      tipo: 'AUTORIZADO' as const,
+      numero: 12,
+      cae: '75123456789012',
+      caeVencimiento: '2026-12-24',
+      qr: 'https://www.afip.gob.ar/fe/qr/?p=xyz',
+    })),
+    conciliar: vi.fn(async () => {
+      throw new Error('este test no concilia')
+    }),
+  }
+
+  const facturar = (ventaId: string) =>
+    facturarVenta({
+      tenantId: tenant,
+      ventaId,
+      usuarioId: usuario,
+      receptor: { condicion: 'CONSUMIDOR_FINAL' },
+      arca,
+      ahora: new Date('2026-12-14T15:00:00Z'),
+    })
+
+  /** Espera a que haya `n` sesiones bloqueadas en un lock, o a que `listo`
+   *  (la promesa que no debería terminar) se resuelva: en ese caso no se
+   *  bloqueó, y el test que sigue va a fallar por la razón correcta. */
+  async function esperarBloqueadas(n: number, listo: Promise<unknown>): Promise<void> {
+    let termino = false
+    void listo.then(
+      () => (termino = true),
+      () => (termino = true),
+    )
+    for (let i = 0; i < 400 && !termino; i++) {
+      const { rows } = await owner.query(
+        `SELECT count(DISTINCT pid)::int AS n FROM pg_locks WHERE NOT granted`,
+      )
+      if (rows[0].n >= n) return
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    if (!termino) throw new Error(`no llegaron a bloquearse ${n} sesiones`)
+  }
+
+  // Si un test falla antes de soltar su traba, la conexión se cierra igual
+  // (y Postgres hace el rollback): sin esto el resto de la suite queda colgado.
+  const trabas: Client[] = []
+  afterEach(async () => {
+    for (const t of trabas.splice(0)) await t.end().catch(() => {})
+  })
+
+  async function conTraba(sql: string): Promise<Client> {
+    const traba = new Client({ connectionString: urlOwner() })
+    await traba.connect()
+    trabas.push(traba)
+    await traba.query('BEGIN')
+    await traba.query(sql)
+    return traba
+  }
+
+  async function estadoFinal(venta: string) {
+    const { rows } = await owner.query(
+      `SELECT (v.anulada_en IS NOT NULL) AS anulada,
+              EXISTS (SELECT 1 FROM comprobantes_fiscales c
+                       WHERE c.venta_id = v.id AND c.tipo = 'FACTURA'
+                         AND c.estado NOT IN ('RECHAZADO', 'CERRADO_SIN_EMITIR')) AS factura_viva
+         FROM ventas v WHERE v.id = $1`,
+      [venta],
+    )
+    return rows[0] as { anulada: boolean; factura_viva: boolean }
+  }
+
+  it('facturar ya está armando la factura y llega anular: no queda anulada con factura viva', async () => {
+    const venta = await nuevaVenta()
+    // Facturar toma la venta y queda frenado en el INSERT del comprobante.
+    const traba = await conTraba('LOCK TABLE comprobantes_fiscales IN SHARE MODE')
+    const facturando = facturar(venta)
+    await esperarBloqueadas(1, facturando)
+    const anulando = anularVenta({ tenantId: tenant, ventaId: venta, usuarioId: usuario })
+    await esperarBloqueadas(2, anulando)
+    await traba.query('COMMIT')
+    await Promise.allSettled([facturando, anulando])
+
+    const f = await estadoFinal(venta)
+    expect(f.anulada && f.factura_viva).toBe(false)
+  })
+
+  it('anular ya está en marcha y llega facturar: no emite sobre una venta anulada', async () => {
+    const venta = await nuevaVenta()
+    // Anular toma la venta y queda frenado en el stock del artículo.
+    const traba = await conTraba(`SELECT 1 FROM articulos WHERE id = '${articulo}' FOR UPDATE`)
+    const anulando = anularVenta({ tenantId: tenant, ventaId: venta, usuarioId: usuario })
+    await esperarBloqueadas(1, anulando)
+    const facturando = facturar(venta)
+    await esperarBloqueadas(2, facturando)
+    await traba.query('COMMIT')
+    const [, f] = await Promise.allSettled([anulando, facturando])
+
+    expect(f.status).toBe('rejected')
+    expect(((f as PromiseRejectedResult).reason as ErrorDeVenta).codigo).toBe('VENTA_ANULADA')
+    const fin = await estadoFinal(venta)
+    expect(fin).toEqual({ anulada: true, factura_viva: false })
+  })
+
+  it('facturar ya está armando la factura y llega corregir pagos: la factura no queda sobre pagos viejos', async () => {
+    const venta = await nuevaVenta()
+    const traba = await conTraba('LOCK TABLE comprobantes_fiscales IN SHARE MODE')
+    const facturando = facturar(venta)
+    await esperarBloqueadas(1, facturando)
+    const corrigiendo = reemplazarPagos({
+      tenantId: tenant, ventaId: venta, usuarioId: usuario, pagos: PAGO_NUEVO,
+    })
+    await esperarBloqueadas(2, corrigiendo)
+    await traba.query('COMMIT')
+    const [, c] = await Promise.allSettled([facturando, corrigiendo])
+
+    // O la corrección se rechazó y los pagos son los que la factura copió, o
+    // no hay factura viva. Nunca una factura con pagos que ya no existen.
+    expect(c.status).toBe('rejected')
+    expect(((c as PromiseRejectedResult).reason as ErrorDeVenta).codigo).toBe('VENTA_FACTURADA')
+    expect(await pagosDe(venta)).toEqual(['EFECTIVO'])
+    const { rows } = await owner.query(
+      `SELECT importe::text AS importe FROM comprobantes_fiscales WHERE venta_id = $1`,
+      [venta],
+    )
+    expect(rows).toEqual([{ importe: '1500.00' }])
   })
 })

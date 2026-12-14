@@ -148,6 +148,19 @@ async function preparar(e: {
   ahora?: Date
 }): Promise<Preparada> {
   return enTransaccionDeTenant(e.tenantId, async (tx) => {
+    // El lock de la fila de la venta, ANTES de leer nada de lo que la factura
+    // copia. Sin él, bajo READ COMMITTED, esta transacción lee `anulada_en` y
+    // los pagos, inserta el comprobante sin confirmar, y una anulación o una
+    // corrección de pagos que corre en paralelo no lo ve: las dos confirman y
+    // queda una factura viva sobre una venta anulada, o sobre pagos que ya no
+    // existen. Es el mismo `FOR UPDATE` con el que `reemplazarPagos` y
+    // `anularVenta` serializan entre sí; con los tres tomándolo antes de
+    // preguntar, el que llega segundo espera, vuelve a mirar y ve lo del
+    // primero. Sin red adentro: `previsualizar` no hace I/O. Si la venta no
+    // está (otro tenant, id inventado) no devuelve filas y el `findFirst` de
+    // abajo dice `VENTA_INEXISTENTE` como siempre.
+    await tx.$queryRaw`SELECT id FROM ventas WHERE id = ${e.ventaId}::uuid FOR UPDATE`
+
     const config = await tx.configuracionFiscal.findFirst({
       select: { cuit: true, condicion: true, puntoDeVenta: true, alicuotaPorDefecto: true, estado: true, ultimoError: true },
     })
