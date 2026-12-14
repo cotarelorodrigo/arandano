@@ -1505,6 +1505,36 @@ El listado de artículos, con buscador, filtro de tipo y chips de estado
   de la rama con artículos — sin este link, ese vacío por página fuera de
   rango no ofrece ningún control para volver. Mismo criterio que ya usaba
   `/ventas`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_mvLe9ZwOAdIVUn75u9I8fX0R`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura que ya tiene —filtros arriba
+  cruzando las dos columnas, el árbol a la izquierda en ~250 px, el listado
+  en una card con las mismas seis columnas y la paginación al pie—, así que
+  lo que se tomó es ritmo y jerarquía:
+  - **Más aire por fila** en escritorio (`lg:py-3`, antes 11 px) y el
+    **nombre en semibold**, que es lo que se busca. El padding horizontal de
+    las celdas se queda en 7 px: la columna de precio mide 140 y tiene que
+    entrar "≈ $ 1.420.000 · 15/10".
+  - **El vacío centrado, con el ícono en un cuadro de acento** (`bg-accent
+    text-primary`, `package`), mismo tratamiento que `/clientes`; también en
+    el teléfono. Los textos y los links de cada caso no cambian.
+  - **La paginación como banda tenue** (`bg-muted/50`) al pie de la card.
+
+  Lo que **no** se tomó: los filtros dentro de su propia card (ni `/ventas`
+  ni `/clientes` la tienen, y la fila de filtros es la misma en las tres); el
+  código en letra monoespaciada (va en Archivo, como el precio); la columna
+  de 256 px (son 248); los rótulos de columna a 11,5 px (la escala del
+  sistema es 10 px); el ancho máximo de 1320 px centrado (ninguna pantalla de
+  la app lo tiene); y las columnas alineadas arriba (el panel se estira con
+  el listado). Como features inventadas: la fila que abría la ficha en un
+  panel lateral con "Cerrar" / "Editar artículo" (la ficha es
+  `/inventario/[id]`), un menú contextual por rama con "Renombrar / Mover
+  categoría / Borrar" y un modal "Nueva categoría" con "Ubicación" (el ABM
+  vive en el panel, con sus propios controles), la ✕ para limpiar el
+  buscador y el marco (barra lateral con "Reportes", el plan del local). Lo
+  fija `page.test.tsx` (*la composición de Juice*).
 
 **En el teléfono**
 
@@ -1678,6 +1708,13 @@ stock inicial (`design/arandano.pen`, frame `App / Artículo nuevo`).
   botón que dispara vive arriba y el HTML exige que sea descendiente del
   `<form>`. `FormularioDeAlta` (`formularios.tsx`) arma la pantalla entera,
   ya no sólo el cuerpo.
+- **Sin generación de Juice propia, y sin cambios** (2026-12-14). Su
+  composición se deduce de las dos de este grupo: las cards son
+  `CardDelFormulario`, la misma de "Datos" y "Unidades" en la ficha, y Juice
+  (`gen_HMXFvH3kEGfHHK94Phmhh6bd`) no le cambió nada a esa card. Lo único que
+  la ficha tomó —tiles a todo el ancho, columnas 1.85 / 1, la franja del
+  costo— no tiene equivalente acá: el alta no tiene tiles, y sus dos
+  columnas (contenido + 420 px de "Stock inicial") ya están razonadas arriba.
 
 **En el teléfono**
 
@@ -1699,8 +1736,9 @@ borde.
 
 ## `/inventario/[id]`
 
-La ficha de un artículo, en dos columnas: a la izquierda las métricas, mover
-stock y el historial; a la derecha los datos editables, "Precios por forma de
+La ficha de un artículo: los tiles de métricas a todo el ancho (desde el
+2026-12-14, ver *Decisiones*) y debajo dos columnas: a la izquierda cargar
+costo, mover stock, las unidades y el historial; a la derecha los datos editables, "Precios por forma de
 pago" y "Cómo se movió" (`design/arandano.pen`, frame `App / Artículo ficha` —
 el panel de precios no está dibujado ahí, ver *Decisiones* más abajo).
 
@@ -1864,8 +1902,9 @@ el panel de precios no está dibujado ahí, ver *Decisiones* más abajo).
   middot que no está en el teclado argentino, y tipear sólo "Apple" creaba un
   rubro raíz nuevo en silencio. `SelectorDeCategoria`
   (`selector-categoria.tsx`) es ahora el único control, en orientación
-  `columna` acá (la card mide 324 px; en fila los dos selects quedan en ~150
-  px cada uno, donde "Vidrios templados" no entra). `editarArticulo` recibe
+  `columna` acá (la card mide 324 px —desde el 2026-12-14, entre 300 y ~400—;
+  en fila los dos selects quedan en ~150 px cada uno, donde "Vidrios
+  templados" no entra). `editarArticulo` recibe
   el id de la rama elegida (`categoriaId`, requerido) y lo resuelve con
   `ramaElegida` adentro de la misma transacción del `UPDATE` — la contraparte
   de `asegurarCategoria` para una rama que ya existe en vez de crearla. `null`
@@ -2071,6 +2110,44 @@ el panel de precios no está dibujado ahí, ver *Decisiones* más abajo).
   catch de `crearArticulo`— no se puede distinguir del choque del SKU, porque
   bajo `arandano_app` Postgres retiene el `DETAIL` del error. Alcanza a las
   tres puertas de una: el alta, el ingreso de mercadería y el switch.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, generación `gen_HMXFvH3kEGfHHK94Phmhh6bd`, pedida
+  aparte porque el listado no responde cómo se arma una ficha con
+  formularios). Lo que se tomó, sólo en escritorio salvo donde se dice:
+  - **Los tiles a todo el ancho**, arriba de las dos columnas y debajo del
+    switch, en vez de encabezar la columna izquierda. Salen por una prop
+    propia (`metricas` de `FichaDeArticulo`); en ~800 px el pie del margen
+    con cotización ("margen 31,2 % · con el dólar a $ 1.450 del 18/10") no
+    entraba en un cuarto de fila. En el teléfono el orden no cambia: los
+    tiles ya eran el primer bloque después del switch.
+  - **Las columnas pesan 1.85 / 1**, con un piso de 300 px a la derecha, en
+    vez de 324 px fijos: en una pantalla ancha crece "Datos" y no sólo el
+    historial. La izquierda sigue alcanzando para la fila de "Unidades" (ver
+    *La card "Unidades" vive en la columna IZQUIERDA*); "Datos" sigue con los
+    selectores apilados, porque en el piso de 300 px no entran en fila.
+  - **"Cargar costo" como franja**: el rótulo a la izquierda, el campo (220
+    px) y el botón a la derecha, en una línea; el aviso del resultado baja a
+    su propia línea con `lg:order-last`, sin cambiar el orden del DOM ni el
+    teléfono.
+  - **El switch con el ícono `smartphone` en un cuadro de acento**, el mismo
+    de la card "Unidades" (sólo escritorio: a 390 px le comería ancho al
+    texto).
+
+  Lo que **no** se tomó: una bajada bajo el título de cada card ("Sumá
+  unidades que entraron al local", "Calculados según tus planes vigentes",
+  "Información básica y clasificación", etc.: texto nuevo que no agrega un
+  dato); los rótulos de botón de Juice ("Guardar costo", "Registrar
+  ingreso", "Ajustar stock", "Cargar IMEI" — los de la pantalla son "Cargar
+  costo"/"Corregir costo", "Ingresar", "Corregir"); su descripción del
+  switch ("Activá esta opción si…"; se queda "Cada unidad se identifica y se
+  vende por separado"); Categoría y Marca lado a lado en "Datos" (ver arriba);
+  el número de unidades encima de cada barra de "Cómo se movió" (dato que
+  hoy no se muestra); el IMEI en monoespaciada; el contador de "Unidades"
+  como chip lila (es meta, 11 px muted, de `CardDelFormulario`); el ancho
+  máximo centrado; las sombras del tile de marca. Como features inventadas:
+  un toast al guardar y opciones de categoría y marca que el local no tiene
+  ("Auriculares", "Xiaomi", "Genérica"). Lo fijan `[id]/page.test.tsx`,
+  `formularios.test.tsx` y `unidades.test.tsx` (*la composición de Juice*).
 
 **En el teléfono**
 

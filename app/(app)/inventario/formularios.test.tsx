@@ -355,14 +355,17 @@ describe('FichaDeArticulo', () => {
   // sin "Datos" y sin "Cómo se movió", pero el <div> de 324 px seguía
   // reservando el hueco vacío igual. La columna entera tiene que desaparecer,
   // no sólo su contenido.
-  it('sin nada que mostrar a la derecha, la columna de 324 px no se renderiza', async () => {
+  // Desde la composición de Juice (2026-12-14) la columna derecha ya no mide
+  // 324 px fijos sino `1fr` con piso de 300 contra `1.85fr`: lo que se cuida
+  // sigue siendo que, sin contenido, no exista y no reserve ningún hueco.
+  it('sin nada que mostrar a la derecha, la columna derecha no se renderiza', async () => {
     const html = await renderFicha(null, { puedeEditar: false })
-    expect(html).not.toContain('w-[324px]')
+    expect(html).not.toContain('lg:min-w-[300px]')
   })
 
-  it('con puedeEditar, la columna de 324 px sí aparece (trae la card "Datos")', async () => {
+  it('con puedeEditar, la columna derecha sí aparece (trae la card "Datos")', async () => {
     const html = await renderFicha(null, { puedeEditar: true })
-    expect(html).toContain('w-[324px]')
+    expect(html).toContain('lg:min-w-[300px] lg:flex-[1_1_0%]')
   })
 
   it('la columna izquierda que arma page.tsx se renderiza tal cual', async () => {
@@ -875,5 +878,55 @@ describe('SelectorDeMoneda controlado y con otra etiqueta', () => {
       </SelectorDeMoneda>,
     )
     expect(html).toContain('Moneda del precio')
+  })
+})
+
+// La composición de Juice (2026-12-14, `gen_HMXFvH3kEGfHHK94Phmhh6bd`).
+describe('/inventario/[id]: la composición de Juice', () => {
+  it('las métricas van a todo el ancho: después de `children` y fuera de las dos columnas', async () => {
+    const { FichaDeArticulo } = await import('./formularios')
+    const html = renderToStaticMarkup(
+      <SidebarProvider>
+        <FichaDeArticulo
+          titulo="X"
+          subtitulo="SKU 1"
+          articuloId="a1"
+          nombre="X"
+          sku="1"
+          precio="1"
+          moneda="ARS"
+          arbol={ARBOL}
+          categoriaId={null}
+          desactivado={false}
+          puedeEditar
+          puedeBorrar={false}
+          resumenBorrado={null}
+          metricas={<div>las metricas</div>}
+          columnaIzquierda={<div>columna izquierda</div>}
+        >
+          <div>el switch</div>
+        </FichaDeArticulo>
+      </SidebarProvider>,
+    )
+    const switchEn = html.indexOf('el switch')
+    const metricasEn = html.indexOf('las metricas')
+    const columnasEn = html.indexOf('lg:flex-[1.85_1_0%]')
+    expect(switchEn).toBeGreaterThan(-1)
+    expect(metricasEn).toBeGreaterThan(switchEn)
+    expect(columnasEn).toBeGreaterThan(metricasEn)
+  })
+
+  it('las columnas pesan 1.85 / 1, con piso de 300 px a la derecha', async () => {
+    const html = await renderFicha(null)
+    expect(html).toContain('lg:min-w-0 lg:flex-[1.85_1_0%]')
+    expect(html).toContain('lg:min-w-[300px] lg:flex-[1_1_0%]')
+  })
+
+  it('"Cargar costo" es una franja en escritorio, y el aviso baja a su propia línea', async () => {
+    const { CargarCosto } = await import('./formularios')
+    const html = renderToStaticMarkup(<CargarCosto articuloId="a1" costoActual="7400" monedaPropuesta="ARS" />)
+    expect(html).toMatch(/<form[^>]*class="[^"]*lg:flex-row lg:flex-wrap lg:items-center/)
+    expect(html).toContain('lg:w-[220px]')
+    expect(html).toContain('lg:order-last lg:basis-full')
   })
 })

@@ -526,6 +526,7 @@ export function FichaDeArticulo({
   moneda,
   arbol,
   categoriaId,
+  metricas,
   columnaIzquierda,
   columnaDerechaExtra,
   children,
@@ -543,6 +544,13 @@ export function FichaDeArticulo({
   moneda: 'ARS' | 'USD'
   arbol: RamaConHijas[]
   categoriaId: string | null
+  /** La fila de tiles, a TODO el ancho y arriba de las dos columnas (Juice,
+   *  2026-12-14, `gen_HMXFvH3kEGfHHK94Phmhh6bd`): antes colgaba de
+   *  `columnaIzquierda`, y en ~800 px el pie del margen con cotización ("margen
+   *  31,2 % · con el dólar a $ 1.450 del 18/10") no entraba en un tile. Va
+   *  después de `children` (el switch o el aviso de desactivado), así que en el
+   *  teléfono el orden no cambia: era el primer bloque de las columnas. */
+  metricas?: ReactNode
   columnaIzquierda: ReactNode
   columnaDerechaExtra?: ReactNode
   children?: ReactNode
@@ -630,6 +638,7 @@ export function FichaDeArticulo({
           </>
         )}
         {children}
+        {metricas}
         {/* Mobile-first (Task 7 del ciclo móvil, frame `T5gME`): a diferencia
             de FormularioDeAlta, acá el orden de la maqueta en el teléfono NO
             coincide con concatenar "primero la columna izquierda, después la
@@ -645,8 +654,13 @@ export function FichaDeArticulo({
             `columnaIzquierda` (tiles, MoverStock, Unidades, historial) llevan
             su `order-N` en `[id]/page.tsx`, que es donde se arman; acá sólo se
             ordenan "Datos" (order-2) y `columnaDerechaExtra` (order-5). */}
+        {/* Los anchos, de Juice (2026-12-14): la columna de los datos pesa
+            1.85 contra 1 y no tiene piso de menos de 300 px, en vez de los
+            324 fijos. En una pantalla ancha lo que crece es la derecha —"Datos"
+            y "Precios por forma de pago"—; la izquierda sigue sobrando para la
+            fila de "Unidades" (420 px de campos más dos botones). */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
-          <div className="contents lg:flex lg:flex-1 lg:flex-col lg:gap-4">{columnaIzquierda}</div>
+          <div className="contents lg:flex lg:min-w-0 lg:flex-[1.85_1_0%] lg:flex-col lg:gap-4">{columnaIzquierda}</div>
           {/* Sin la columna entera —no sólo su contenido— cuando no hay nada
               que mostrar: un EMPLEADO mirando un SERVICIO no tiene "Datos"
               (puedeEditar) ni "Cómo se movió" (columnaDerechaExtra, sólo para
@@ -654,7 +668,7 @@ export function FichaDeArticulo({
               reservando el hueco vacío igual, en vez de dejarle todo el ancho
               a la columna izquierda. */}
           {(puedeEditar || columnaDerechaExtra) && (
-            <div className="contents lg:flex lg:w-[324px] lg:shrink-0 lg:flex-col lg:gap-4">
+            <div className="contents lg:flex lg:min-w-[300px] lg:flex-[1_1_0%] lg:flex-col lg:gap-4">
               {puedeEditar && (
                 <div className="order-2 lg:order-none">
                   <CardDelFormulario titulo="Datos">
@@ -684,8 +698,9 @@ export function FichaDeArticulo({
                         <Input id="e-sku" name="sku" defaultValue={sku} required className="h-10 rounded-[9px]" />
                       </div>
                       {/* Apilados y no en fila, a diferencia del alta: esta card
-                          mide 324 px, y dos selects lado a lado quedan en ~150
-                          cada uno, donde "Vidrios templados" no entra. La
+                          mide entre 300 y ~400 px (era de 324 fijos), y dos
+                          selects lado a lado quedan en ~140 cada uno en el
+                          piso, donde "Vidrios templados" no entra. La
                           maqueta no dibuja este control acá — anotado en
                           docs/correcciones-pendientes-del-pen.md, entrada 7. */}
                       <SelectorDeCategoria
@@ -987,29 +1002,44 @@ export function CargarCosto({
 }) {
   const [estado, accion, pendiente] = useActionState(cargarCostoAccion, INICIAL)
   const corrige = costoActual !== null
+  // En escritorio, una franja (Juice, 2026-12-14, `gen_HMXFvH3kEGfHHK94Phmhh6bd`):
+  // el rótulo a la izquierda, el campo y el botón a la derecha, en una sola
+  // línea. Desde que los tiles van a todo el ancho, esto encabeza la columna
+  // izquierda, y apilado ocupaba ~800 px de ancho para un solo campo. El aviso
+  // del resultado baja a su propia línea (`basis-full`). En el teléfono, igual
+  // que antes.
   return (
-    <form action={accion} className="flex flex-col gap-2 rounded-2xl border bg-card p-[14px]">
+    <form
+      action={accion}
+      className="flex flex-col gap-2 rounded-2xl border bg-card p-[14px] lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 lg:px-[18px]"
+    >
       <input type="hidden" name="articuloId" value={articuloId} />
-      <Label htmlFor="cc-costo">{corrige ? 'Costo correcto' : 'Costo unitario'}</Label>
+      <Label htmlFor="cc-costo" className="lg:flex-1">{corrige ? 'Costo correcto' : 'Costo unitario'}</Label>
       {/* `key` por lo mismo que en `MoverStock`: el selector lee su moneda
           inicial una sola vez, y si la propuesta cambia con la ficha ya
           montada tiene que reiniciarse. */}
-      <SelectorDeMoneda
-        key={monedaPropuesta}
-        id="cc-moneda-costo"
-        name="monedaCosto"
-        valorInicial={monedaPropuesta}
-        etiqueta="Moneda del costo"
-        avisarCambio={false}
-      >
-        <Input
-          id="cc-costo"
-          name="costoUnitario"
-          inputMode="decimal"
-          className="h-10 flex-1 rounded-l-none rounded-r-[9px]"
-        />
-      </SelectorDeMoneda>
-      <Resultado estado={estado} />
+      <div className="lg:w-[220px]">
+        <SelectorDeMoneda
+          key={monedaPropuesta}
+          id="cc-moneda-costo"
+          name="monedaCosto"
+          valorInicial={monedaPropuesta}
+          etiqueta="Moneda del costo"
+          avisarCambio={false}
+        >
+          <Input
+            id="cc-costo"
+            name="costoUnitario"
+            inputMode="decimal"
+            className="h-10 flex-1 rounded-l-none rounded-r-[9px]"
+          />
+        </SelectorDeMoneda>
+      </div>
+      {/* En el mismo lugar del DOM que antes (el teléfono no cambia); en
+          escritorio `lg:order-last` lo baja debajo de la franja entera. */}
+      <div className="empty:hidden lg:order-last lg:basis-full">
+        <Resultado estado={estado} />
+      </div>
       <Button type="submit" variant="secondary" disabled={pendiente}>
         {pendiente ? 'Guardando…' : corrige ? 'Corregir costo' : 'Cargar costo'}
       </Button>

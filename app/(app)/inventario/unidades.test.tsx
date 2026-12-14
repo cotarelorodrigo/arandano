@@ -310,3 +310,13 @@ describe('SwitchDeSerie: sin diálogo, con el error y el enCurso a la vista', ()
     expect(FUENTE.split('setEnCurso(false)').length - 1).toBe(2)
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_HMXFvH3kEGfHHK94Phmhh6bd`).
+describe('SwitchDeSerie: la composición de Juice', () => {
+  it('lleva el ícono de Unidades en un cuadro de acento, sólo en escritorio', async () => {
+    const { SwitchDeSerie } = await import('./unidades')
+    const html = renderToStaticMarkup(<SwitchDeSerie articuloId="a1" llevaSerie={false} puedeEditar />)
+    expect(html).toMatch(/class="hidden [^"]*bg-accent text-primary lg:flex"/)
+    expect(html).toContain('lucide-smartphone')
+  })
+})
