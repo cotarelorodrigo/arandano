@@ -28,6 +28,8 @@ export type CodigoErrorFiscal =
   | 'DELEGACION_FALTA'
   // ARCA no contestó. No dice nada sobre la configuración del local.
   | 'ARCA_NO_RESPONDE'
+  // La venta no tiene pesos cobrados que facturar (todo en 0, o sin pagos).
+  | 'SIN_IMPORTE'
 
 /** Con código y no sólo con mensaje, por lo mismo que `ErrorDeCotizacion`: la
  *  action tiene que distinguir los casos sin parsear el texto. El mensaje es el
