@@ -28,6 +28,7 @@ export type CodigoErrorDeInventario =
   | 'COSTO_INVALIDO'
   | 'NOMBRE_VACIO'
   | 'PRECIO_INVALIDO'
+  | 'ALICUOTA_INVALIDA'
   | 'SKU_REPETIDO'
   | 'SKU_VACIO'
   // Lo tira `asegurarCategoria` cuando el INSERT no insertó (o sea: ya

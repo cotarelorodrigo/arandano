@@ -12,6 +12,7 @@ import { formatearCantidad, precioEnSuMoneda } from '@/lib/formato/mostrar'
 import { esUuid } from '@/lib/uuid'
 import { planesDelTenant, type PlanVisible } from '@/lib/planes/consultar'
 import { arbolDeCategorias } from '@/lib/inventario/categorias'
+import { discriminaIva } from '@/lib/facturacion/configuracion'
 import { unidadesLibres } from '@/lib/inventario/unidades'
 import { costoTotalDeArticulo } from '@/lib/inventario/valuacion'
 import { ultimosCostos } from '@/lib/inventario/ultimo-costo'
@@ -320,7 +321,7 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
   const SIETE_MESES_ATRAS = new Date()
   SIETE_MESES_ATRAS.setUTCMonth(SIETE_MESES_ATRAS.getUTCMonth() - 7)
 
-  const [movimientos, ultimoConCosto, ventasPorMes, planes, arbol, unidades, resumenBorrado, cotizacion] = await Promise.all([
+  const [movimientos, ultimoConCosto, ventasPorMes, planes, arbol, unidades, resumenBorrado, cotizacion, mostrarIva] = await Promise.all([
     prisma.movimientoStock.findMany({
       where: { articuloId: id },
       // `id` como segundo criterio, no sólo `creadoEn`: `creado_en` es la
@@ -405,6 +406,8 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
     // de arriba y no acá — así que se pide para todo artículo en dólares y
     // para todo producto con COSTOS; es UNA fila por índice.
     articulo.moneda === 'USD' || (esProducto && puedeCostos) ? cotizacionVigente(sesion.tenant.id) : null,
+    // Sólo para quien puede editar: es lo único que dibuja el campo.
+    puedeEditar ? discriminaIva(sesion.tenant.id) : false,
   ])
 
   const ultimoCosto = ultimoConCosto?.costoUnitario ?? null
@@ -647,6 +650,8 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
       moneda={articulo.moneda}
       arbol={arbol}
       categoriaId={articulo.categoriaId}
+      mostrarIva={mostrarIva}
+      alicuotaIva={articulo.alicuotaIva === null ? null : articulo.alicuotaIva.toString()}
       columnaIzquierda={columnaIzquierda}
       columnaDerechaExtra={columnaDerechaExtra}
     >

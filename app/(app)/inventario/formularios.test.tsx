@@ -44,11 +44,16 @@ function valorDeHidden(html: string, name: string): string | null {
   return tag.match(/value="([^"]*)"/)?.[1] ?? null
 }
 
-async function renderAlta(arbol = ARBOL, puedeCostos = true) {
+async function renderAlta(arbol = ARBOL, puedeCostos = true, mostrarIva = false) {
   const { FormularioDeAlta } = await import('./formularios')
   return renderToStaticMarkup(
     <SidebarProvider>
-      <FormularioDeAlta proximoSku="A-0043" arbol={arbol} puedeCostos={puedeCostos} />
+      <FormularioDeAlta
+        proximoSku="A-0043"
+        arbol={arbol}
+        puedeCostos={puedeCostos}
+        mostrarIva={mostrarIva}
+      />
     </SidebarProvider>,
   )
 }
@@ -60,6 +65,8 @@ async function renderFicha(
     puedeEditar: boolean
     puedeBorrar: boolean
     moneda: 'ARS' | 'USD'
+    mostrarIva: boolean
+    alicuotaIva: string | null
   }> = {},
 ) {
   const { FichaDeArticulo } = await import('./formularios')
@@ -73,6 +80,8 @@ async function renderFicha(
         sku="000412"
         precio="12000"
         moneda={extra.moneda ?? 'ARS'}
+        mostrarIva={extra.mostrarIva ?? false}
+        alicuotaIva={extra.alicuotaIva ?? null}
         arbol={ARBOL}
         categoriaId={categoriaId}
         desactivado={extra.desactivado ?? false}
@@ -875,5 +884,62 @@ describe('SelectorDeMoneda controlado y con otra etiqueta', () => {
       </SelectorDeMoneda>,
     )
     expect(html).toContain('Moneda del precio')
+  })
+})
+
+// Decisión 7 del spec de facturación: la alícuota por artículo sólo la declara
+// un responsable inscripto. Para el resto el campo ni se dibuja: un monotributo
+// no discrimina IVA y mostrarle el selector sería pedirle un dato que no usa.
+describe('el campo IVA', () => {
+  it('el alta lo ofrece con la lista de ALICUOTAS y "La del local", sólo si mostrarIva', async () => {
+    const html = await renderAlta(ARBOL, true, true)
+    expect(html).toContain('name="alicuotaIva"')
+    expect(html).toContain('IVA')
+    // La opción vacía = la del local. Radix no deja un SelectItem con value="",
+    // así que el hidden es lo que viaja: vacío al arrancar.
+    expect(valorDeHidden(html, 'alicuotaIva')).toBe('')
+  })
+
+  it('el alta no lo dibuja si el local no es responsable inscripto', async () => {
+    const html = await renderAlta(ARBOL, true, false)
+    expect(html).not.toContain('name="alicuotaIva"')
+  })
+
+  it('la ficha lo precarga con la alícuota del artículo', async () => {
+    const html = await renderFicha(null, { mostrarIva: true, alicuotaIva: '10.5' })
+    expect(valorDeHidden(html, 'alicuotaIva')).toBe('10.5')
+  })
+
+  it('la ficha lo precarga vacío si el artículo usa la del local', async () => {
+    const html = await renderFicha(null, { mostrarIva: true, alicuotaIva: null })
+    expect(valorDeHidden(html, 'alicuotaIva')).toBe('')
+  })
+
+  it('las opciones son "La del local" y cada alícuota de ALICUOTAS, con coma decimal', async () => {
+    const { opcionesDeIva } = await import('./selector-iva')
+    expect(opcionesDeIva()).toEqual([
+      { valor: '', texto: 'La del local' },
+      { valor: '0', texto: '0 %' },
+      { valor: '2.5', texto: '2,5 %' },
+      { valor: '5', texto: '5 %' },
+      { valor: '10.5', texto: '10,5 %' },
+      { valor: '21', texto: '21 %' },
+      { valor: '27', texto: '27 %' },
+    ])
+  })
+
+  it('la ficha no lo dibuja si el local no es responsable inscripto, aunque el artículo tenga una', async () => {
+    const html = await renderFicha(null, { mostrarIva: false, alicuotaIva: '21' })
+    expect(html).not.toContain('name="alicuotaIva"')
+  })
+})
+
+describe('los formularios muestran el IVA sólo para un responsable inscripto', () => {
+  it('las dos pantallas lo deciden con `discriminaIva` (la condición fiscal del local)', () => {
+    for (const ruta of ['nuevo/page.tsx', '[id]/page.tsx']) {
+      const fuente = readFileSync(`app/(app)/inventario/${ruta}`, 'utf8')
+      expect(fuente).toContain('discriminaIva(sesion.tenant.id)')
+      expect(fuente).toContain('mostrarIva=')
+    }
   })
 })

@@ -45,7 +45,7 @@ async function renderAlta() {
   const { FormularioDeAlta } = await import('./formularios')
   return renderToStaticMarkup(
     <SidebarProvider>
-      <FormularioDeAlta proximoSku="A-0043" arbol={[]} puedeCostos />
+      <FormularioDeAlta proximoSku="A-0043" arbol={[]} puedeCostos mostrarIva={false} />
     </SidebarProvider>,
   )
 }

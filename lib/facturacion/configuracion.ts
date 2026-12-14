@@ -53,6 +53,17 @@ export async function configuracionFiscal(
   })
 }
 
+/**
+ * Si el local discrimina IVA, o sea si es responsable inscripto. Sin
+ * configuración fiscal es `false`: un local que todavía no declaró qué es no
+ * tiene por qué ver campos que sólo un inscripto usa (la alícuota de cada
+ * artículo, por ejemplo).
+ */
+export async function discriminaIva(tenantId: string): Promise<boolean> {
+  const c = await configuracionFiscal(tenantId)
+  return c?.condicion === 'RESPONSABLE_INSCRIPTO'
+}
+
 function leerPuntoDeVenta(texto: string): number {
   const limpio = texto.trim()
   const n = Number(limpio)

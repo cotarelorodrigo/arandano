@@ -26,6 +26,7 @@ import { Switch } from '@/components/ui/switch'
 import type { RamaConHijas } from '@/lib/inventario/categorias'
 import { SelectorDeCategoria } from './selector-categoria'
 import { SelectorDeMoneda } from '@/components/selector-de-moneda'
+import { SelectorDeIva } from './selector-iva'
 import { ListaDeImeis } from './lista-de-imeis'
 import { DialogoDeBorrado } from './borrar-dialogo'
 import type { ResumenDeBorrado } from '@/lib/inventario/articulos'
@@ -164,10 +165,13 @@ export function FormularioDeAlta({
   proximoSku,
   arbol,
   puedeCostos,
+  mostrarIva,
 }: {
   proximoSku: string
   arbol: RamaConHijas[]
   puedeCostos: boolean
+  /** Sólo un responsable inscripto declara la alícuota de cada artículo. */
+  mostrarIva: boolean
 }) {
   // El aviso va por toast, además del cartel inline: el cartel vive debajo de
   // "Datos del artículo" y el botón arriba (Topbar) o en un pie fijo
@@ -323,6 +327,7 @@ export function FormularioDeAlta({
                 de la categoría en la ficha: la ficha usa el MISMO, que es lo
                 que impide que las dos pantallas vuelvan a divergir. */}
             <SelectorDeCategoria arbol={arbol} />
+            {mostrarIva && <SelectorDeIva />}
             <div className="flex gap-3">
               <div className="flex flex-1 flex-col gap-2">
                 <Label htmlFor="sku">Código (SKU)</Label>
@@ -526,6 +531,8 @@ export function FichaDeArticulo({
   moneda,
   arbol,
   categoriaId,
+  mostrarIva,
+  alicuotaIva,
   columnaIzquierda,
   columnaDerechaExtra,
   children,
@@ -543,6 +550,10 @@ export function FichaDeArticulo({
   moneda: 'ARS' | 'USD'
   arbol: RamaConHijas[]
   categoriaId: string | null
+  /** Sólo un responsable inscripto declara la alícuota de cada artículo. */
+  mostrarIva: boolean
+  /** La del artículo (`'10.5'`), o `null` si usa la del local. */
+  alicuotaIva: string | null
   columnaIzquierda: ReactNode
   columnaDerechaExtra?: ReactNode
   children?: ReactNode
@@ -693,6 +704,7 @@ export function FichaDeArticulo({
                         categoriaIdInicial={categoriaId}
                         orientacion="columna"
                       />
+                      {mostrarIva && <SelectorDeIva valorInicial={alicuotaIva} />}
                       {/* El tipo no está y no es un olvido: pasar un PRODUCTO con
                           stock y movimientos a SERVICIO deja stock huérfano que el
                           motor ya no descuenta ni explica. Un artículo mal cargado

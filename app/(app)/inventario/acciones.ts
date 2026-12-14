@@ -6,6 +6,7 @@ import { exigirSesion } from '@/lib/auth/sesion'
 import { exigirPermiso, puede } from '@/lib/permisos/guarda'
 import type { Permiso } from '@/lib/permisos/catalogo'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
+import { discriminaIva } from '@/lib/facturacion/configuracion'
 import {
   crearArticulo,
   editarArticulo,
@@ -159,6 +160,53 @@ function monedaCostoDe(datos: FormData): Moneda {
   return valor
 }
 
+/**
+ * La alícuota de IVA que trae el alta: la del formulario si el local es
+ * responsable inscripto, y `null` (la del local) si no.
+ *
+ * Se decide con la condición fiscal del servidor y no con la presencia del
+ * campo: para un monotributo la pantalla no lo dibuja, pero un POST armado a
+ * mano podría traerlo, y una alícuota cargada en un local que no discrimina IVA
+ * es un dato que nadie va a ver ni poder corregir desde la pantalla.
+ */
+async function alicuotaDelAlta(tenantId: string, datos: FormData): Promise<string | null> {
+  if (!(await discriminaIva(tenantId))) return null
+  return texto(datos, 'alicuotaIva') || null
+}
+
+/**
+ * La alícuota que le pasa la edición a `editarArticulo`, que la exige.
+ *
+ * Un inscripto manda el campo —vacío es "la del local"—. Cualquier otro caso
+ * pasa el valor ACTUAL del artículo, **no `null`**: el formulario de un local
+ * que no es inscripto no dibuja el campo, y un local que dejó de serlo (o que
+ * cargó alícuotas antes de configurar su condición) no tiene que perder lo
+ * cargado por guardar un cambio de precio. Mismo caso si el campo falta en un
+ * inscripto: ausente no es "la del local", es "no dijo nada".
+ *
+ * Leer el valor y escribirlo de vuelta deja una ventana de milisegundos en la
+ * que un cambio concurrente de la misma alícuota se pisa. Es la misma
+ * que tenía el bridge de la moneda (ver `guardarArticulo`) y acá es más chica
+ * todavía: el campo sólo cambia desde esta misma pantalla, de un inscripto.
+ */
+async function alicuotaDeLaEdicion(
+  tenantId: string,
+  articuloId: string,
+  datos: FormData,
+): Promise<string | null> {
+  if ((await discriminaIva(tenantId)) && datos.has('alicuotaIva')) {
+    return texto(datos, 'alicuotaIva') || null
+  }
+  // Un id sin forma de uuid no se puede consultar (P2023): se deja pasar y
+  // `editarArticulo` lo informa como artículo inexistente.
+  if (!esUuid(articuloId)) return null
+  const actual = await prismaParaTenant(tenantId).articulo.findUnique({
+    where: { id: articuloId },
+    select: { alicuotaIva: true },
+  })
+  return actual?.alicuotaIva?.toString() ?? null
+}
+
 export async function altaArticulo(
   _e: EstadoInventario,
   datos: FormData,
@@ -178,6 +226,7 @@ export async function altaArticulo(
         tipo,
         precio: aDecimal(texto(datos, 'precio'), 'el precio'),
         moneda: monedaDe(datos),
+        alicuotaIva: await alicuotaDelAlta(tenantId, datos),
         sku: texto(datos, 'sku'),
         // La marca gana sobre el rubro cuando hay las dos: la rama más
         // específica es la que el artículo tiene que ocupar. Con el rubro
@@ -247,7 +296,7 @@ export async function guardarArticulo(
     // traduce P2007/P2023 con `traducirErrorDeBase` en su propio catch, igual
     // que ya hacen `bajaArticulo` y `reactivarArticuloAccion` más abajo en
     // este archivo, sin guard previo.
-    await comoPuede('ARTICULOS_EDITAR', (tenantId) =>
+    await comoPuede('ARTICULOS_EDITAR', async (tenantId) =>
       editarArticulo({
         tenantId,
         articuloId,
@@ -273,6 +322,7 @@ export async function guardarArticulo(
         // la moneda actual y guardarla de vuelta unos milisegundos después,
         // sin lock, podía pisar un cambio concurrente.
         moneda: monedaDe(datos),
+        alicuotaIva: await alicuotaDeLaEdicion(tenantId, articuloId, datos),
       }),
     )
     revalidatePath('/inventario')

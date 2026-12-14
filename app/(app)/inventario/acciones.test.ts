@@ -1694,3 +1694,121 @@ describe('cargarCostoAccion', () => {
     expect(csv).toMatch(/Costo cargado.*—/)
   })
 })
+
+// Decisión 7 del spec de facturación: la alícuota por artículo sólo la
+// declara un responsable inscripto, y para el resto el formulario no manda el
+// campo. Lo que se prueba acá es lo que NO se ve en la pantalla: que ese
+// silencio no borre la alícuota que un local cargó cuando todavía era
+// inscripto (o que el campo ausente no se lea como "la del local").
+describe('la alícuota de IVA en las acciones', () => {
+  async function conCondicion(condicion: 'RESPONSABLE_INSCRIPTO' | 'MONOTRIBUTO' | null) {
+    await owner.query(`DELETE FROM configuraciones_fiscales WHERE tenant_id = $1`, [estado.tenantId])
+    if (condicion === null) return
+    await owner.query(
+      `INSERT INTO configuraciones_fiscales
+         (id, tenant_id, cuit, condicion, punto_de_venta, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, '20123456786', $2, 3, now(), now())`,
+      [estado.tenantId, condicion],
+    )
+  }
+
+  async function alicuotaDe(id: string): Promise<string | null> {
+    const { rows } = await owner.query(`SELECT alicuota_iva::text AS a FROM articulos WHERE id = $1`, [id])
+    return rows[0].a
+  }
+
+  function edicion(id: string, extra: Record<string, string> = {}) {
+    const datos = new FormData()
+    datos.set('articuloId', id)
+    datos.set('nombre', 'Editado')
+    datos.set('sku', `IVA-${id.slice(0, 8)}`)
+    datos.set('precio', '100')
+    datos.set('moneda', 'ARS')
+    for (const [k, v] of Object.entries(extra)) datos.set(k, v)
+    return datos
+  }
+
+  afterAll(async () => {
+    await conCondicion(null)
+  })
+
+  it('un local que no es inscripto edita sin tocar la alícuota que ya tenía el artículo', async () => {
+    estado.cookie = cookieDuenio
+    await conCondicion('MONOTRIBUTO')
+    const id = await crearArticuloDePrueba('Alícuota previa')
+    await owner.query(`UPDATE articulos SET alicuota_iva = 10.5 WHERE id = $1`, [id])
+
+    const r = await guardarArticulo(INICIAL, edicion(id))
+    expect(r.error).toBeNull()
+    expect(await alicuotaDe(id)).toBe('10.50')
+  })
+
+  it('sin configuración fiscal tampoco la borra', async () => {
+    estado.cookie = cookieDuenio
+    await conCondicion(null)
+    const id = await crearArticuloDePrueba('Alícuota sin configuración')
+    await owner.query(`UPDATE articulos SET alicuota_iva = 27 WHERE id = $1`, [id])
+
+    const r = await guardarArticulo(INICIAL, edicion(id))
+    expect(r.error).toBeNull()
+    expect(await alicuotaDe(id)).toBe('27.00')
+  })
+
+  it('un local no inscripto ignora un alicuotaIva mandado a mano', async () => {
+    estado.cookie = cookieDuenio
+    await conCondicion('MONOTRIBUTO')
+    const id = await crearArticuloDePrueba('Alícuota a mano')
+    const r = await guardarArticulo(INICIAL, edicion(id, { alicuotaIva: '21' }))
+    expect(r.error).toBeNull()
+    expect(await alicuotaDe(id)).toBeNull()
+  })
+
+  it('un inscripto la cambia, y "la del local" (vacío) la borra', async () => {
+    estado.cookie = cookieDuenio
+    await conCondicion('RESPONSABLE_INSCRIPTO')
+    const id = await crearArticuloDePrueba('Alícuota de inscripto')
+
+    expect((await guardarArticulo(INICIAL, edicion(id, { alicuotaIva: '10.5' }))).error).toBeNull()
+    expect(await alicuotaDe(id)).toBe('10.50')
+
+    expect((await guardarArticulo(INICIAL, edicion(id, { alicuotaIva: '' }))).error).toBeNull()
+    expect(await alicuotaDe(id)).toBeNull()
+  })
+
+  it('un inscripto con una alícuota fuera de la lista ve el error y no se escribe nada', async () => {
+    estado.cookie = cookieDuenio
+    await conCondicion('RESPONSABLE_INSCRIPTO')
+    const id = await crearArticuloDePrueba('Alícuota inválida')
+    await owner.query(`UPDATE articulos SET alicuota_iva = 5 WHERE id = $1`, [id])
+
+    const r = await guardarArticulo(INICIAL, edicion(id, { alicuotaIva: '19' }))
+    expect(r.error).toMatch(/alícuota/)
+    expect(await alicuotaDe(id)).toBe('5.00')
+  })
+
+  it('el alta de un inscripto guarda la alícuota; la de un monotributo la ignora', async () => {
+    estado.cookie = cookieDuenio
+    const alta = (nombre: string) => {
+      const datos = new FormData()
+      datos.set('tipo', 'SERVICIO')
+      datos.set('nombre', nombre)
+      datos.set('precio', '100')
+      datos.set('moneda', 'ARS')
+      datos.set('alicuotaIva', '10.5')
+      return datos
+    }
+    const leer = async (nombre: string) =>
+      (await owner.query(
+        `SELECT alicuota_iva::text AS a FROM articulos WHERE tenant_id = $1 AND nombre = $2`,
+        [estado.tenantId, nombre],
+      )).rows[0].a
+
+    await conCondicion('RESPONSABLE_INSCRIPTO')
+    expect((await altaArticulo(INICIAL, alta('Servicio inscripto'))).error).toBeNull()
+    expect(await leer('Servicio inscripto')).toBe('10.50')
+
+    await conCondicion('MONOTRIBUTO')
+    expect((await altaArticulo(INICIAL, alta('Servicio monotributo'))).error).toBeNull()
+    expect(await leer('Servicio monotributo')).toBeNull()
+  })
+})

@@ -1029,7 +1029,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Nombre nuevo', sku: 'NUE-1', precio: d('250.75'),
       categoriaId: null,
-      moneda: 'ARS',
+      moneda: 'ARS', alicuotaIva: null,
     })
 
     const { rows } = await owner.query(
@@ -1049,7 +1049,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
     })
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'iPhone', sku: a.sku, precio: d('300'),
-      categoriaId: null, moneda: 'USD',
+      categoriaId: null, moneda: 'USD', alicuotaIva: null,
     })
     const leido = await leerArticulo(a.id)
     expect(leido.moneda).toBe('USD')
@@ -1071,7 +1071,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Con categoría', sku: a.sku, precio: d('100'),
       categoriaId: await categoriaIdDe(destino.id),
-      moneda: 'ARS',
+      moneda: 'ARS', alicuotaIva: null,
     })
     const { rows } = await owner.query(`SELECT categoria FROM articulos WHERE id = $1`, [a.id])
     expect(rows[0].categoria).toBe('Audio')
@@ -1079,7 +1079,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Con categoría', sku: a.sku, precio: d('100'),
       categoriaId: null,
-      moneda: 'ARS',
+      moneda: 'ARS', alicuotaIva: null,
     })
     const vacia = await owner.query(`SELECT categoria FROM articulos WHERE id = $1`, [a.id])
     expect(vacia.rows[0].categoria).toBeNull()
@@ -1096,7 +1096,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
       editarArticulo({
         tenantId, articuloId: otro.id, nombre: 'Quiere ocupar', sku: 'OCU-1', precio: d('100'),
         categoriaId: null,
-        moneda: 'ARS',
+        moneda: 'ARS', alicuotaIva: null,
       }),
     ).rejects.toMatchObject({ codigo: 'SKU_REPETIDO' })
   })
@@ -1109,7 +1109,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
       editarArticulo({
         tenantId, articuloId: a.id, nombre: 'Con sku', sku: '  ', precio: d('100'),
         categoriaId: null,
-        moneda: 'ARS',
+        moneda: 'ARS', alicuotaIva: null,
       }),
     ).rejects.toMatchObject({ codigo: 'SKU_VACIO' })
   })
@@ -1141,7 +1141,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
         articuloId: '00000000-0000-7000-8000-000000000000',
         nombre: 'X', sku: 'X-1', precio: d('1'),
         categoriaId: null,
-        moneda: 'ARS',
+        moneda: 'ARS', alicuotaIva: null,
       }),
     ).rejects.toMatchObject({ codigo: 'ARTICULO_INEXISTENTE' })
   })
@@ -1156,7 +1156,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
       editarArticulo({
         tenantId, articuloId: 'no-es-uuid', nombre: 'X', sku: 'X-1', precio: d('1'),
         categoriaId: null,
-        moneda: 'ARS',
+        moneda: 'ARS', alicuotaIva: null,
       }),
     ).rejects.toMatchObject({ codigo: 'ARTICULO_INEXISTENTE' })
     await expect(
@@ -1280,7 +1280,7 @@ describe('el árbol de categorías', () => {
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Cargador 33W', sku: a.sku, precio: d('12000'),
       categoriaId: await categoriaIdDe(destino.id),
-      moneda: 'ARS',
+      moneda: 'ARS', alicuotaIva: null,
     })
 
     expect(await categoriaDe(a.id)).toEqual({ nombre: 'Xiaomi', padre: 'Cargadores' })
@@ -1302,7 +1302,7 @@ describe('el árbol de categorías', () => {
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Se despeja', sku: a.sku, precio: d('1000'),
       categoriaId: null,
-      moneda: 'ARS',
+      moneda: 'ARS', alicuotaIva: null,
     })
     expect(await categoriaDe(a.id)).toBeNull()
     const { rows } = await owner.query(
@@ -1334,7 +1334,7 @@ describe('el árbol de categorías', () => {
       editarArticulo({
         tenantId, articuloId: a.id, nombre: 'No se mueve', sku: a.sku, precio: d('100'),
         categoriaId: ajena.id,
-        moneda: 'ARS',
+        moneda: 'ARS', alicuotaIva: null,
       }),
     ).rejects.toMatchObject({ codigo: 'CATEGORIA_INEXISTENTE' })
   })

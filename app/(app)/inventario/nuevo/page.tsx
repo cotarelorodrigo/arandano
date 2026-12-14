@@ -2,6 +2,7 @@ import { exigirPermiso, puedeConSesion } from '@/lib/permisos/guarda'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
 import { FormularioDeAlta } from '../formularios'
 import { arbolDeCategorias } from '@/lib/inventario/categorias'
+import { discriminaIva } from '@/lib/facturacion/configuracion'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,7 +35,7 @@ export default async function ArticuloNuevo() {
   // número; el que de verdad importa se pide recién al guardar, adentro de
   // `crearArticulo`. Puede haber huecos en la numeración y es a propósito
   // (CLAUDE.md) — este texto se lo dice a quien está cargando el artículo.
-  const [tenant, arbol] = await Promise.all([
+  const [tenant, arbol, mostrarIva] = await Promise.all([
     prisma.tenant.findUnique({
       where: { id: sesion.tenant.id },
       select: { proximoSkuArticulo: true },
@@ -45,6 +46,7 @@ export default async function ArticuloNuevo() {
     // esconderlo obligaría a recrearlo con el mismo nombre — que además
     // chocaría contra el índice único.
     arbolDeCategorias(sesion.tenant.id, { verInactivos: true }),
+    discriminaIva(sesion.tenant.id),
   ])
 
   // El título, el subtítulo, el layout centrado de 760px y el "Cancelar" que
@@ -57,6 +59,7 @@ export default async function ArticuloNuevo() {
       proximoSku={formatearProximoSku(tenant?.proximoSkuArticulo ?? 1)}
       arbol={arbol}
       puedeCostos={puedeCostos}
+      mostrarIva={mostrarIva}
     />
   )
 }

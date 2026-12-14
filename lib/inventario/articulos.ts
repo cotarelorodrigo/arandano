@@ -2,6 +2,7 @@ import { Prisma, type Moneda } from '@/generated/prisma/client'
 import { enTransaccionDeTenant, type ClienteTx } from '@/lib/tenant/transaccion'
 import { excedeEscala, ESCALA_DINERO, ESCALA_CANTIDAD } from '@/lib/ventas/totales'
 import { exigirUsuario } from '@/lib/ventas/pertenencia'
+import { ALICUOTAS } from '@/lib/facturacion/alicuotas'
 import { ErrorDeInventario, traducirErrorDeBase } from './errores'
 import { asegurarCategoria, ramaElegida, textoDeCategoria } from './categorias'
 import { crearUnidadesEnTx, normalizarLista } from './unidades'
@@ -45,6 +46,14 @@ export type EntradaCrearArticulo = {
    * campo estaría dejando la moneda vieja sin que nadie lo haya decidido.
    */
   moneda?: Moneda
+  /**
+   * La alícuota de IVA del artículo, como texto de la lista de `ALICUOTAS`
+   * (`'21'`, `'10.5'`). Ausente o `null` es "la del local": el artículo no
+   * declara la suya y al facturar usa `ConfiguracionFiscal.alicuotaPorDefecto`.
+   * Opcional acá y REQUERIDA en `editarArticulo` por la misma razón que
+   * `moneda`: el alta tiene un default sensato, la edición no.
+   */
+  alicuotaIva?: string | null
   stockInicial?: Decimal | null
   costoUnitario?: Decimal | null
   /**
@@ -106,6 +115,23 @@ function exigirNombre(nombre: string): string {
     throw new ErrorDeInventario('NOMBRE_VACIO', 'el artículo necesita un nombre')
   }
   return limpio
+}
+
+/**
+ * La alícuota como la guarda la columna, o `null` si el artículo no declara la
+ * suya. Contra `ALICUOTAS` y no sólo contra el CHECK de la base: el CHECK ya
+ * impide un valor inválido, pero lo diría con un error de Postgres que ninguna
+ * pantalla sabe mostrar.
+ */
+function exigirAlicuota(valor: string | null | undefined): Decimal | null {
+  if (valor === null || valor === undefined) return null
+  if (!(ALICUOTAS as readonly string[]).includes(valor)) {
+    throw new ErrorDeInventario(
+      'ALICUOTA_INVALIDA',
+      `la alícuota de IVA tiene que ser una de: ${ALICUOTAS.join(', ')}`,
+    )
+  }
+  return new Prisma.Decimal(valor)
 }
 
 function exigirPrecio(precio: Decimal): void {
@@ -252,6 +278,7 @@ export async function crearArticulo(
 
   const nombre = exigirNombre(entrada.nombre)
   exigirPrecio(precio)
+  const alicuotaIva = exigirAlicuota(entrada.alicuotaIva)
 
   const skuTipeado = entrada.sku?.trim()
 
@@ -378,6 +405,7 @@ export async function crearArticulo(
           data: {
             tenantId, sku, nombre, tipo, precio,
             moneda: entrada.moneda ?? 'ARS',
+            alicuotaIva,
             categoria: rama.texto,
             categoriaId: rama.id,
             llevaSerie: llevaSerie ?? false,
@@ -517,11 +545,21 @@ export async function editarArticulo(entrada: {
    * nadie lo haya decidido, y sin ningún error que lo avise.
    */
   moneda: Moneda
+  /**
+   * Requerida y no opcional, por la misma razón que `categoriaId` y `moneda`:
+   * un llamador que la omitiera por descuido dejaría la alícuota vieja sin que
+   * nadie lo haya decidido —o, peor, si el default fuera `null`, la borraría en
+   * silencio y el artículo pasaría a facturarse con la del local—. `null` es
+   * "la del local", dicho a propósito. Un local que no es responsable inscripto
+   * no ve el campo: su pantalla le pasa el valor ACTUAL del artículo, no `null`.
+   */
+  alicuotaIva: string | null
 }): Promise<void> {
   const { tenantId, articuloId, precio, categoriaId, moneda } = entrada
 
   const nombre = exigirNombre(entrada.nombre)
   exigirPrecio(precio)
+  const alicuotaIva = exigirAlicuota(entrada.alicuotaIva)
 
   const sku = entrada.sku.trim()
   if (sku === '') {
@@ -546,7 +584,7 @@ export async function editarArticulo(entrada: {
       // `codigo`. Contar filas afectadas deja decirlo con el error del módulo.
       const { count } = await tx.articulo.updateMany({
         where: { id: articuloId },
-        data: { nombre, sku, precio, moneda, categoriaId: rama.id, categoria: rama.texto },
+        data: { nombre, sku, precio, moneda, alicuotaIva, categoriaId: rama.id, categoria: rama.texto },
       })
       if (count === 0) {
         throw new ErrorDeInventario(
