@@ -3418,6 +3418,38 @@ Abrir, cerrar y registrar movimientos NO viven acá: viven en el chip de caja de
 - **Sin `--marca`**: ningún número de un historial se dice en voz alta.
 - **`design/arandano.pen` no dibuja esta pantalla.** Entrada 42 de
   `docs/correcciones-pendientes-del-pen.md`.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_GLTrt0DcMzbuE-EAkpYj4DB4`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —filtro arriba, una card con
+  una fila por cierre, seis cifras por moneda, el detalle plegado—, así que
+  lo que se tomó es ritmo y agrupación, sólo en escritorio salvo el chevron y
+  el vacío:
+  - **Más aire por fila** (`lg:py-[18px]`, antes 12) y la ventana del turno
+    en semibold, **en la misma línea que "Abrió … · cerró …"**.
+  - **Cada moneda en su propio paño tenue** (`lg:bg-muted`, `rounded-lg`): con
+    dólares, Pesos y Dólares se leen como dos bloques y no como doce cifras
+    seguidas.
+  - **Un chevron en el `<summary>`** que gira al abrir (`group-open:`), en
+    lugar del triángulo del navegador; sigue siendo un `<details>` nativo.
+  - **El aviso del tope** como banda tenue (`bg-muted/50`), como en
+    `/clientes`.
+  - **El vacío** con el ícono en un cuadro de acento y el título con el rol
+    *Título de card*, como en `/clientes`.
+
+  Lo que **no** se tomó: "cuadra" como chip verde (la decisión es resaltar la
+  diferencia sólo si no es cero; con un chip en cada fila el ámbar deja de
+  destacarse); el aviso del tope en ámbar (no es una advertencia, es un
+  límite de la consulta); el tipo de movimiento como chip de color, con
+  Egreso en rojo, y los montos de ingreso en verde (el rojo es de error y un
+  egreso no lo es; los montos siguen con la cara de *Importe* y el signo); el
+  filtro dentro de una card (el de `/ventas`, que es el mismo, va suelto); el
+  contador como pastilla; las cifras en dos columnas en el teléfono (las tres
+  de hoy entran en 390 px); el ancho máximo de 1040 px centrado. Como features
+  inventadas: el primer cierre desplegado de entrada, un toast, y el marco
+  (barra lateral con "Reportes" y el plan del local). Lo fija `page.test.tsx`
+  (*la composición de Juice*).
 
 ## `/facturacion`
 

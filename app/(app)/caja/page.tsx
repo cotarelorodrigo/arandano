@@ -1,4 +1,4 @@
-import { Funnel, Wallet } from 'lucide-react'
+import { ChevronRight, Funnel, Wallet } from 'lucide-react'
 import { Encabezado } from '@/components/shell/encabezado'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -101,13 +101,19 @@ function ventanaDelTurno(c: CierreDeCaja): string {
  * en una ruta `/caja/[id]`: es una lista corta que se lee en el mismo lugar,
  * funciona sin JavaScript, y no suma una ruta dinámica al barrido del smoke
  * ni un 404 que manejar.
+ *
+ * De Juice (2026-12-14, `gen_GLTrt0DcMzbuE-EAkpYj4DB4`), sólo en escritorio
+ * salvo el chevron: más aire por fila, la ventana del turno y quiénes en una
+ * misma línea, cada moneda en su propio paño tenue (así Pesos y Dólares se
+ * leen como dos bloques y no como una grilla de doce), y el detalle con un
+ * chevron que gira al abrirse. Lo que no se tomó está en docs/pantallas.md.
  */
 export function FilaDeCierre({ cierre, conDolares }: { cierre: CierreDeCaja; conDolares: boolean }) {
   const monedas: MonedaDeCaja[] = conDolares ? ['ARS', 'USD'] : ['ARS']
   return (
-    <li className="flex flex-col gap-3 px-[14px] py-3 lg:px-[18px]">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-sm font-medium text-foreground tabular-nums">{ventanaDelTurno(cierre)}</span>
+    <li className="flex flex-col gap-3 px-[14px] py-3 lg:gap-[14px] lg:px-[18px] lg:py-[18px]">
+      <div className="flex flex-col gap-0.5 lg:flex-row lg:flex-wrap lg:items-baseline lg:justify-between lg:gap-x-4">
+        <span className="text-sm font-semibold text-foreground tabular-nums">{ventanaDelTurno(cierre)}</span>
         <span className="text-xs text-muted-foreground">
           Abrió {cierre.abiertaPor} · cerró {cierre.cerradaPor}
         </span>
@@ -115,7 +121,7 @@ export function FilaDeCierre({ cierre, conDolares }: { cierre: CierreDeCaja; con
       {monedas.map((m) => {
         const cifras = cifrasDeMoneda(cierre, m)
         return (
-          <div key={m} className="flex flex-col gap-1.5">
+          <div key={m} className="flex flex-col gap-1.5 lg:gap-2.5 lg:rounded-lg lg:bg-muted lg:px-[14px] lg:py-3">
             {conDolares && (
               <span className="text-[11px] font-semibold text-foreground-soft">{m === 'ARS' ? 'Pesos' : 'Dólares'}</span>
             )}
@@ -142,7 +148,8 @@ export function FilaDeCierre({ cierre, conDolares }: { cierre: CierreDeCaja; con
       {cierre.arqueo?.nota && <span className="text-xs text-foreground-soft">Nota: {cierre.arqueo.nota}</span>}
       {cierre.movimientos.length > 0 && (
         <details className="group rounded-xl border">
-          <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-foreground-soft">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2 text-xs font-semibold text-foreground-soft [&::-webkit-details-marker]:hidden">
+            <ChevronRight aria-hidden="true" className="size-[14px] shrink-0 transition-transform group-open:rotate-90" />
             {cierre.movimientos.length === 1 ? '1 movimiento' : `${cierre.movimientos.length} movimientos`}
           </summary>
           <ul className="flex flex-col divide-y border-t">
@@ -220,8 +227,12 @@ export function FiltroDeFechas({ dDesde, dHasta }: { dDesde: string; dHasta: str
 export function SinCierres() {
   return (
     <div className="flex flex-col items-center gap-2 px-[18px] py-12 text-center">
-      <Wallet aria-hidden="true" className="size-6 text-muted-foreground" />
-      <p className="text-sm font-medium text-foreground">No hay cierres en estas fechas</p>
+      {/* El ícono en un cuadro de acento y el título con el rol de título de
+          card (Juice, 2026-12-14), como el vacío de /clientes. */}
+      <div aria-hidden="true" className="mb-1 flex size-11 items-center justify-center rounded-lg bg-accent text-primary">
+        <Wallet className="size-[22px]" />
+      </div>
+      <p className={`${estilos.tituloDeCard} text-foreground`}>No hay cierres en estas fechas</p>
       <p className="max-w-[420px] text-xs leading-[1.5] text-muted-foreground">
         La caja se abre y se cierra desde Vender, con el chip de caja del encabezado. Cada cierre
         con su arqueo aparece acá.
@@ -276,7 +287,7 @@ export default async function Caja({
             </span>
           </div>
           {hayMas && (
-            <p className="border-b px-[14px] py-2.5 text-xs text-muted-foreground lg:px-[18px]">
+            <p className="border-b bg-muted/50 px-[14px] py-2.5 text-xs text-muted-foreground lg:px-[18px]">
               Se ven los {TOPE_DEL_HISTORIAL} más recientes: achicá el rango para ver el resto.
             </p>
           )}

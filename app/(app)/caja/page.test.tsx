@@ -141,3 +141,53 @@ describe('una fila del historial', () => {
     expect(renderToStaticMarkup(<SinCierres />)).toContain('desde Vender')
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_GLTrt0DcMzbuE-EAkpYj4DB4`): lo que
+// se tomó, sobre los tokens.
+describe('/caja: la composición de Juice', () => {
+  it('la fila: más aire en escritorio, ventana y quiénes en una línea, cada moneda en su paño', () => {
+    const html = fila(cierre(), true)
+    expect(html).toContain('lg:py-[18px]')
+    expect(html).toMatch(/class="[^"]*lg:flex-row[^"]*lg:justify-between[^"]*"><span class="[^"]*font-semibold[^"]*">18\/10\/2026/)
+    // Un paño por moneda: Pesos y Dólares.
+    expect(html.match(/lg:bg-muted/g)).toHaveLength(2)
+  })
+
+  it('el teléfono no cambia: el paño y la línea única son sólo de escritorio', () => {
+    const html = fila(cierre(), true)
+    expect(html).not.toMatch(/class="(?:[^"]*\s)?bg-muted(?:\s[^"]*)?"/)
+    expect(html).not.toMatch(/class="(?:[^"]*\s)?flex-row(?:\s[^"]*)?"/)
+  })
+
+  it('el detalle sigue siendo un <details> nativo, con un chevron que gira al abrirse', () => {
+    const html = fila(
+      cierre({
+        movimientos: [
+          { id: 'm1', tipo: 'RETIRO', moneda: 'ARS', monto: '100.00', nota: null, usuario: 'Flor', creadoEn: new Date('2026-10-18T15:00:00Z') },
+        ],
+      }),
+    )
+    expect(html).toMatch(/<details class="group[^"]*">/)
+    expect(html).toContain('group-open:rotate-90')
+    // Lo que NO se tomó: el tipo de movimiento como chip de color y los
+    // montos en verde/rojo; el monto sigue en el color del texto.
+    expect(html).toMatch(/font-semibold text-foreground [^"]*">− \$ 100,00/)
+  })
+
+  it('el vacío lleva el ícono en un cuadro de acento y el título con el rol de card', () => {
+    const html = renderToStaticMarkup(<SinCierres />)
+    expect(html).toMatch(/class="[^"]*bg-accent[^"]*text-primary[^"]*"/)
+    expect(html).toMatch(/<p class="[^"]*tituloDeCard[^"]*">No hay cierres en estas fechas<\/p>/)
+  })
+
+  it('el aviso del tope es una banda tenue, no una advertencia en ámbar', () => {
+    const aviso = FUENTE.slice(FUENTE.indexOf('{hayMas &&'), FUENTE.indexOf('Se ven los'))
+    expect(aviso).toContain('bg-muted/50')
+    expect(aviso).not.toContain('warn')
+  })
+
+  it('"cuadra" no lleva chip: lo único resaltado de la fila es una diferencia', () => {
+    const html = fila(cierre())
+    expect(html).not.toContain('bg-ok-soft')
+  })
+})
