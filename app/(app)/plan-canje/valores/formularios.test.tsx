@@ -106,3 +106,42 @@ it('el prefijo de los campos de valor es el mismo en la pantalla y en la action'
   const fuente = readFileSync('app/(app)/plan-canje/valores/acciones.ts', 'utf8')
   expect(fuente).toContain(`const PREFIJO_VALOR = '${PREFIJO_VALOR}'`)
 })
+
+// La composición de Juice (2026-12-14, `gen_QRQ2e2pC49pxfR7fYEt7Ju3C`): lo que
+// se tomó, sobre los tokens.
+describe('/plan-canje/valores: la composición de Juice', () => {
+  const cuerpo = renderToStaticMarkup(<CuerpoValores moneda="USD" rangos={[R100, R85]} modelos={[IPHONE_14]} />)
+
+  it('las cuatro cards llevan el mismo encabezado, con el rol de título de card', () => {
+    const titulos = cuerpo.match(/<h2 class="[^"]*tituloDeCard[^"]*">[^<]*<\/h2>/g)
+    expect(titulos).toEqual([
+      expect.stringContaining('Lo que se paga por cada usado'),
+      expect.stringContaining('Rangos de batería'),
+      expect.stringContaining('Moneda de la tabla'),
+      expect.stringContaining('Cómo se usa esto'),
+    ])
+    expect(cuerpo.match(/Cómo se usa esto/g)).toHaveLength(1)
+  })
+
+  it('el alta de rango: Desde y Hasta a media card y el botón a todo el ancho, en escritorio', () => {
+    expect(cuerpo).toContain('lg:grid lg:grid-cols-2 lg:gap-2.5')
+    expect(cuerpo).toMatch(/<button[^>]*class="[^"]*lg:w-full[^"]*"[^>]*type="submit"|<button[^>]*type="submit"[^>]*class="[^"]*lg:w-full/)
+  })
+
+  it('las filas de la tabla tienen más aire', () => {
+    const tabla = renderToStaticMarkup(<TablaDeValores moneda="USD" rangos={[R100, R85]} modelos={[IPHONE_14]} />)
+    // Nombre, dos celdas de valor y acciones.
+    expect(tabla.match(/<td[^>]*py-\[13px\]/g)).toHaveLength(4)
+  })
+
+  it('"Borrar" sigue en rojo: se lleva los valores y no hay papelera', () => {
+    const tabla = renderToStaticMarkup(<TablaDeValores moneda="USD" rangos={[R100]} modelos={[IPHONE_14]} />)
+    expect(tabla).toContain('text-destructive')
+  })
+
+  it('el vacío lleva el ícono en un cuadro de acento y el título con el rol de card', () => {
+    const vacio = renderToStaticMarkup(<CuerpoValores moneda="USD" rangos={[]} modelos={[]} />)
+    expect(vacio).toMatch(/class="[^"]*bg-accent[^"]*text-primary[^"]*"/)
+    expect(vacio).toMatch(/<p class="[^"]*tituloDeCard[^"]*">Primero, los rangos de batería<\/p>/)
+  })
+})

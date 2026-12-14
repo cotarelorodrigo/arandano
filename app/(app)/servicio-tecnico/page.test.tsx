@@ -802,3 +802,46 @@ describe('las entregadas de un mes: plata y selector', () => {
     expect(etiquetaDelConjunto('ENTREGADO', false, 1, 'octubre 2026')).toBe('orden «Entregado» de octubre 2026')
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_YeXsegZnWqQbFO-k6QNTU8S1`): lo
+// que se tomó, sobre los tokens y sólo en escritorio.
+describe('/servicio-tecnico: la composición de Juice', () => {
+  const FUENTE = readFileSync('app/(app)/servicio-tecnico/page.tsx', 'utf8')
+
+  it('el buscador y el selector de mes comparten una fila en escritorio, el mes a la derecha', () => {
+    const fila = FUENTE.indexOf('lg:flex-row lg:items-center lg:justify-between lg:gap-[18px]')
+    const form = FUENTE.indexOf('<form action="/servicio-tecnico"')
+    const mes = FUENTE.indexOf('<SelectorDeMes mes={mes}')
+    expect(fila).toBeGreaterThan(-1)
+    expect(form).toBeGreaterThan(fila)
+    expect(mes).toBeGreaterThan(form)
+    // El selector vive DENTRO de esa fila: el cierre del envoltorio va después.
+    expect(FUENTE.indexOf('</div>', mes)).toBeLessThan(FUENTE.indexOf('{buscandoEnTodas ? (', mes))
+    // El campo deja de estirarse a todo el ancho en escritorio.
+    expect(FUENTE).toContain('relative lg:w-full lg:max-w-[360px]')
+  })
+
+  it('el selector de mes es un solo grupo con borde en escritorio, y en el teléfono no cambia', () => {
+    const html = renderToStaticMarkup(<SelectorDeMes mes="2026-09" mesActual="2026-11" busqueda="" />)
+    expect(html).toMatch(/<nav[^>]*class="flex items-center gap-\[10px\] lg:shrink-0 lg:gap-0\.5 lg:rounded-lg lg:border lg:bg-card lg:p-\[3px\]"/)
+    expect(html).toContain('lg:border-transparent lg:bg-transparent lg:shadow-none')
+  })
+
+  it('las filas llevan más aire vertical en escritorio, sin tocar los anchos de columna', () => {
+    const html = renderListado()
+    expect(html).toContain('lg:py-[13px]')
+    expect(html).not.toContain('lg:p-[11px]')
+    expect(html).toMatch(/lg:grid-cols-\[78px_1fr_190px_150px_170px\]/)
+  })
+
+  it('el pie es una banda tenue y el rango se lee en el color del texto', () => {
+    const html = renderListado()
+    expect(html).toMatch(/<nav aria-label="Paginación" class="[^"]*lg:bg-muted\/50[^"]*"/)
+    expect(html).toMatch(/class="text-xs text-muted-foreground lg:font-medium lg:text-foreground">1–1 de 1/)
+  })
+
+  it('lo que no se tomó: la antigüedad no se pinta de rojo y la ganancia no va en verde', () => {
+    expect(FUENTE).not.toContain('text-destructive')
+    expect(FUENTE).not.toContain('text-ok')
+  })
+})

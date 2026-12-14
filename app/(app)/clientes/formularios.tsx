@@ -144,7 +144,10 @@ export function CamposDeCliente({
           disabled={pendiente}
         />
       </Campo>
-      <label className="flex items-start gap-2 text-[13px] text-foreground">
+      {/* El consentimiento en su propio recuadro (Juice, 2026-12-14): es el
+          único campo que no es un dato del cliente sino algo que el cliente
+          dijo, y agrupado con su ayuda no se confunde con los de arriba. */}
+      <label className="flex items-start gap-2.5 rounded-lg border bg-muted px-[14px] py-3 text-[13px] text-foreground">
         <input
           type="checkbox"
           name="aceptaOfertas"

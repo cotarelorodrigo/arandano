@@ -114,3 +114,37 @@ describe('/clientes/[id]', () => {
     expect(con).toContain('Tiene 2 compras y 1 orden: no se puede borrar.')
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_lumtHNEb4BKUGRDfJBf4XNyx`): los
+// datos pesan más que la historia, pero el orden sigue siendo historia a la
+// izquierda y datos a la derecha (y datos primero en el teléfono).
+describe('/clientes/[id]: la composición de Juice', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    exigirSesion.mockReset()
+    fichaDeCliente.mockReset()
+    exigirSesion.mockResolvedValue(sesionDe('DUENO'))
+  })
+
+  it('dos columnas 1fr / 1.15fr, historia antes que datos en el fuente y datos primero en el teléfono', async () => {
+    fichaDeCliente.mockResolvedValue(ficha())
+    const html = await render()
+    expect(html).toContain('lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]')
+    expect(html).not.toContain('lg:w-[360px]')
+    expect(html.indexOf('>Compras<')).toBeLessThan(html.indexOf('>Datos<'))
+    expect(html).toMatch(/class="order-2 [^"]*"[\s\S]*>Compras</)
+    expect(html).toMatch(/class="order-1 [^"]*"[\s\S]*>Datos</)
+  })
+
+  it('el chip "Anulada" va al lado del importe tachado, en la misma línea', async () => {
+    fichaDeCliente.mockResolvedValue(ficha())
+    const html = await render()
+    expect(html).toMatch(/<div class="flex shrink-0 items-center gap-2">[^]*?Anulada[^]*?line-through[^"]*">\$ 500,00/)
+  })
+
+  it('el consentimiento va en su propio recuadro', async () => {
+    fichaDeCliente.mockResolvedValue(ficha())
+    const html = await render()
+    expect(html).toMatch(/<label class="[^"]*rounded-lg border bg-muted[^"]*"><input type="checkbox"[^>]*name="aceptaOfertas"/)
+  })
+})

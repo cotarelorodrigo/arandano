@@ -63,15 +63,17 @@ export function GraficoDeMedios({
   const porcentajes = porcentajesQueSuman100(barras.map((b) => Number(b.monto)), Number(total))
 
   return (
-    // Ancho completo en el teléfono —el `.pen` no dibuja un panel angosto ahí,
-    // el panel ocupa todo el ancho del cuerpo apilado— y recién a partir de
-    // `lg:` (donde el contenedor pasa a `flex-row`, ver page.tsx) se fija en
-    // 344px con `lg:shrink-0`, igual que su equivalente de /ventas/[id]
-    // (`lg:w-[324px] lg:shrink-0`): sin esto, un vecino ancho en el mismo row
-    // flex podía angostar este panel por debajo de sus 344px de diseño.
-    <section className="flex w-full flex-col overflow-hidden rounded-2xl border bg-card lg:w-[344px] lg:shrink-0">
-      <div className="flex items-center justify-between gap-2 border-b px-[18px] py-[13px]">
-        <h2 className={`${estilos.tituloDeCard} text-foreground`}>Cómo entró la plata</h2>
+    // Ancho completo en los dos anchos desde la composición de Juice
+    // (2026-12-14): en escritorio ya no es una columna fija de 344px al lado
+    // del listado, sino la mitad izquierda de la fila de análisis, debajo de
+    // él (ver page.tsx). La bajada bajo el título dice qué recorte muestra,
+    // como en los paneles de /dashboard.
+    <section className="flex w-full flex-col overflow-hidden rounded-2xl border bg-card">
+      <div className="flex items-start justify-between gap-2 border-b px-[18px] py-[13px]">
+        <div className="flex min-w-0 flex-col gap-[2px]">
+          <h2 className={`${estilos.tituloDeCard} text-foreground`}>Cómo entró la plata</h2>
+          <p className="text-[11px] text-muted-foreground">por medio de pago</p>
+        </div>
         <SelectorDeMonedaElegida hayDolares={hayDolares} moneda={moneda} href={hrefDeMoneda} />
       </div>
       <div className="flex flex-col gap-[18px] p-[18px]">

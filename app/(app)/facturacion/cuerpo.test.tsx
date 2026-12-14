@@ -237,3 +237,44 @@ describe('sin ARCA en el plan', () => {
     expect(h).not.toContain('data-bloqueo-de-plan')
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_l6V8GvPI2Ne1P3_buW6ly9gQ`): lo que
+// se tomó, sobre los tokens. Nada de esto cambia qué se dibuja ni cuándo.
+describe('/facturacion: la composición de Juice', () => {
+  it('los botones van en un pie: banda tenue a la derecha en escritorio, a todo el ancho en el teléfono', () => {
+    const h = html({ configuracion: config() })
+    // Un pie por card: Guardar, y Ya delegué + Verificar.
+    const pies = h.match(/class="flex flex-col gap-2 px-\[14px\] pb-\[14px\] lg:flex-row lg:justify-end lg:border-t lg:bg-muted\/50[^"]*"/g)
+    expect(pies).toHaveLength(2)
+    // El teléfono no cambia: ni borde ni fondo sin prefijo en el pie.
+    expect(pies![0]).not.toMatch(/\s(?:border-t|bg-muted\/50)\s/)
+  })
+
+  it('cada paso lleva su número en un cuadro de acento, decorativo, y la lista sigue siendo un <ol> de cinco', () => {
+    const h = html({ configuracion: config() })
+    expect(h).toMatch(/<ol[^>]*>/)
+    expect(h.match(/<li/g)).toHaveLength(5)
+    expect(h.match(/<span aria-hidden="true" class="[^"]*numeroDePaso[^"]*bg-accent text-primary">/g)).toHaveLength(5)
+    expect(h).not.toContain('list-decimal')
+  })
+
+  it('el CUIT de Arándano es lo más grande de la card, en Archivo y sin --marca, y se sigue seleccionando entero', () => {
+    const h = html({ configuracion: config() })
+    expect(h).toMatch(/<span class="[^"]*cuit[^"]*select-all">20-12345678-6<\/span>/)
+    expect(h).not.toContain('--marca')
+  })
+
+  it('no se sumó un botón "Copiar": el número se selecciona con un toque', () => {
+    expect(html({ configuracion: config() })).not.toContain('Copiar')
+  })
+
+  it('la aclaración del punto de venta va en una banda tenue con su ícono', () => {
+    const h = html({ configuracion: config() })
+    expect(h).toMatch(/<div class="[^"]*bg-muted\/60[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?Comprobantes en línea/)
+  })
+
+  it('verificada no suma una banda verde: el estado ya lo dice el chip', () => {
+    const h = html({ configuracion: config({ estado: 'VERIFICADA' }) })
+    expect(h.match(/bg-ok-soft/g)).toHaveLength(1)
+  })
+})

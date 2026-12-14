@@ -99,11 +99,34 @@ function avisar(resultado: EstadoBot, clave: string): EstadoBot {
 const TITULO = cn(estilos.tituloDeCard, 'text-foreground')
 const AYUDA = 'text-xs leading-relaxed text-foreground-soft'
 
-function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+/** El paño tenue de las notas que acompañan a un control (Juice, 2026-12-14,
+ *  `gen_eIknMN8K6FuRcpQClnkN84WI`): la aclaración de "El número" y la leyenda
+ *  del modo se leen como un aparte, no como un párrafo más. */
+const PANO = 'lg:rounded-lg lg:bg-muted lg:px-[13px] lg:py-[11px]'
+
+/**
+ * Una card de la pantalla. En escritorio, con más aire entre el título y lo de
+ * adentro (Juice). `icono` es para la invitación a conectar: el ícono en un
+ * cuadro de acento arriba del título, como los vacíos de /clientes y /caja.
+ */
+function Seccion({
+  titulo,
+  icono: Icono,
+  children,
+}: {
+  titulo: string
+  icono?: React.ComponentType<{ className?: string }>
+  children: React.ReactNode
+}) {
   return (
     <Card className="gap-0 p-[14px] lg:p-[18px]">
+      {Icono && (
+        <div aria-hidden="true" className="mb-3 flex size-11 items-center justify-center rounded-lg bg-accent text-primary">
+          <Icono className="size-[22px]" />
+        </div>
+      )}
       <h2 className={TITULO}>{titulo}</h2>
-      <div className="mt-3 flex flex-col gap-3">{children}</div>
+      <div className="mt-3 flex flex-col gap-3 lg:mt-4 lg:gap-4">{children}</div>
     </Card>
   )
 }
@@ -172,7 +195,7 @@ function Conexion({ vista }: { vista: VistaDelBot }) {
 
   if (!vista.kapsoListo) {
     return (
-      <Seccion titulo="Conectá el WhatsApp del local">
+      <Seccion titulo="Conectá el WhatsApp del local" icono={Smartphone}>
         <p className={AYUDA}>
           La integración con WhatsApp todavía no está configurada en este servidor. Cuando lo esté,
           vas a poder conectar el número del local desde acá.
@@ -184,28 +207,37 @@ function Conexion({ vista }: { vista: VistaDelBot }) {
   if (vista.conectado) {
     return (
       <Seccion titulo="El número">
-        <p className="text-base font-semibold text-foreground">{vista.numeroVisible ?? '—'}</p>
-        {vista.conectadoEn && <p className={AYUDA}>Conectado el {vista.conectadoEn}.</p>}
-        <p className={AYUDA}>
+        {/* En escritorio, el número y "Desconectar" en la misma línea, y la
+            aclaración abajo en su paño (Juice): primero qué número es, después
+            qué se puede hacer con él. En el teléfono, el orden de siempre
+            —número, fecha, aclaración, botón—: los dos envoltorios son
+            `contents` y el botón va al final con `order-last`. */}
+        <div className="contents lg:flex lg:items-start lg:justify-between lg:gap-4">
+          <div className="contents lg:flex lg:flex-col lg:gap-1">
+            <p className="text-base font-semibold text-foreground">{vista.numeroVisible ?? '—'}</p>
+            {vista.conectadoEn && <p className={AYUDA}>Conectado el {vista.conectadoEn}.</p>}
+          </div>
+          {vista.esDuenio && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="order-last self-start lg:order-none lg:shrink-0"
+              disabled={enCurso}
+              onClick={() =>
+                empezar(async () => {
+                  avisar(await desconectarNumero(), 'bot-desconectar')
+                })
+              }
+            >
+              Desconectar
+            </Button>
+          )}
+        </div>
+        <p className={cn(AYUDA, PANO)}>
           Seguís usando WhatsApp desde tu celular como siempre: el bot contesta sobre el mismo
           número, sin sacarte la aplicación.
         </p>
-        {vista.esDuenio && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="self-start"
-            disabled={enCurso}
-            onClick={() =>
-              empezar(async () => {
-                avisar(await desconectarNumero(), 'bot-desconectar')
-              })
-            }
-          >
-            Desconectar
-          </Button>
-        )}
       </Seccion>
     )
   }
@@ -252,7 +284,7 @@ function Conexion({ vista }: { vista: VistaDelBot }) {
   }
 
   return (
-    <Seccion titulo="Conectá el WhatsApp del local">
+    <Seccion titulo="Conectá el WhatsApp del local" icono={Smartphone}>
       <p className={AYUDA}>
         El bot contesta sobre el número que ya usás. Seguís atendiendo desde la aplicación de
         WhatsApp Business en tu celular; el bot responde en paralelo cuando vos no estás.
@@ -374,7 +406,7 @@ function ModoDelBot({ vista }: { vista: VistaDelBot }) {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <p className={cn(AYUDA, armadoTodos && 'font-semibold text-foreground')} aria-live="polite">
+      <p className={cn(AYUDA, PANO, armadoTodos && 'font-semibold text-foreground')} aria-live="polite">
         {leyendaDelModo({ modo, cantidadNumeros: vista.numerosDePrueba.length, armadoTodos })}
       </p>
       {!vista.modeloListo && (
@@ -457,11 +489,13 @@ function NumerosDePrueba({ vista }: { vista: VistaDelBot }) {
           : 'Con código de área, sin 0 y sin 15. Ej: 11 2233-4455.'}
       </p>
       {vista.numerosDePrueba.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-md border">
+        // En escritorio, una lista plana separada del alta por un filete
+        // (Juice), sin la caja alrededor: es la continuación de la card.
+        <ul className="flex flex-col divide-y rounded-md border lg:rounded-none lg:border-x-0 lg:border-b-0">
           {vista.numerosDePrueba.map((n) => {
             const visible = mostrarNumeroDePrueba(n.digitos)
             return (
-              <li key={n.id} className="flex flex-col gap-2 p-3 lg:flex-row lg:items-center lg:justify-between">
+              <li key={n.id} className="flex flex-col gap-2 p-3 lg:flex-row lg:items-center lg:justify-between lg:px-0 lg:last:pb-0">
                 <div className="min-w-0">
                   <p className="text-sm font-medium tabular-nums text-foreground">{visible}</p>
                   <p className={AYUDA}>
@@ -614,7 +648,9 @@ function Consumo({ vista }: { vista: VistaDelBot }) {
 function QueContesta() {
   return (
     <Seccion titulo="Qué contesta">
-      <ul className={cn(AYUDA, 'flex flex-col gap-2')}>
+      {/* Lo que sí hace, en el color del texto; lo que no, abajo y aparte, en
+          el secundario (Juice): se lee primero qué contesta. */}
+      <ul className={cn(AYUDA, 'flex flex-col gap-2 lg:gap-[11px] lg:text-foreground')}>
         <li className="flex gap-2">
           <MessageCircle className="mt-0.5 size-3.5 shrink-0" />
           Precios y disponibilidad de los artículos de tu catálogo.
@@ -624,7 +660,7 @@ function QueContesta() {
           La información del local que cargues acá al lado.
         </li>
       </ul>
-      <p className={AYUDA}>
+      <p className={cn(AYUDA, 'lg:border-t lg:pt-4')}>
         No toma pedidos, no reserva, no cobra y no ve tus ventas, tus clientes ni tus costos. Si no
         puede resolver algo, avisa que responde una persona del local.
       </p>

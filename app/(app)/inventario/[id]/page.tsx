@@ -470,102 +470,109 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
   // mandarlo igual al HTML.
   const filasHistorial = movimientos.map((m, i) => filaDeMovimiento(m, saldos[i], puedeCostos))
 
-  const columnaIzquierda = (
-    <>
-      {/* El grupo de tiles se apila en el teléfono (Task 7 del ciclo móvil,
-          frame `T5gME`): "En stock" ocupa su propia fila completa (con su
-          propio quiebre de eje, ver el docblock de `Tile`), y los tres tiles
-          sin marca cierran abajo una grilla de 2×2 con un hueco — una fila de
-          tres los dejaría en ~120 px cada uno. El envoltorio interno es
-          `contents` en escritorio, así que ahí los tres se suman a la fila de
-          "En stock" y queda la fila única de siempre. */}
-      <div className="order-1 flex flex-col gap-3 lg:order-none lg:flex-row lg:gap-4">
-        {esProducto && (
+  // La fila de tiles, a TODO el ancho y arriba de las dos columnas (Juice,
+  // 2026-12-14, `gen_HMXFvH3kEGfHHK94Phmhh6bd`; ver `metricas` en
+  // FichaDeArticulo). Ya no lleva `order-1`: vive fuera del contenedor que se
+  // reordena en el teléfono, y ahí igual queda primero, después del switch.
+  //
+  // El grupo de tiles se apila en el teléfono (Task 7 del ciclo móvil,
+  // frame `T5gME`): "En stock" ocupa su propia fila completa (con su
+  // propio quiebre de eje, ver el docblock de `Tile`), y los tres tiles
+  // sin marca cierran abajo una grilla de 2×2 con un hueco — una fila de
+  // tres los dejaría en ~120 px cada uno. El envoltorio interno es
+  // `contents` en escritorio, así que ahí los tres se suman a la fila de
+  // "En stock" y queda la fila única de siempre.
+  const metricas = (
+    <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">
+      {esProducto && (
+        <Tile
+          marca
+          rotulo="EN STOCK"
+          valor={formatearCantidad(articulo.stock.toString())}
+          pie="unidades disponibles"
+        />
+      )}
+      <div className="grid grid-cols-2 gap-3 lg:contents [&>*:only-child]:col-span-2">
+        <Tile
+          rotulo="PRECIO DE VENTA"
+          valor={precioEnSuMoneda(articulo.precio.toString(), articulo.moneda)}
+          // "≈ $ 1.450.000" para un artículo en dólares, con la fecha del
+          // dólar si no es de hoy; nada para uno en pesos o sin cotización
+          // cargada. Orientativo: el cobro sigue cobrando en dólares con la
+          // cotización de cada pago (ver `equivalenteEnPesos`).
+          equivalente={
+            articulo.moneda === 'USD'
+              ? equivalenteEnPesos(articulo.precio.toString(), cotizacion, new Date())
+              : null
+          }
+          pie={actualizadoHace(articulo.actualizadoEn)}
+        />
+        {/* Sin el permiso COSTOS, el tile no se renderea — no se pone en
+            '—': ese guión afirma que nadie cargó el costo, que es
+            una afirmación distinta y falsa cuando lo que pasa es que a esta
+            persona no se le muestra.
+
+            En el teléfono eso deja a "Precio de venta" solo en la grilla,
+            y está bien: `[&>*:only-child]:col-span-2` le devuelve el ancho
+            entero al hijo único — el mismo resultado que ya se ve para un
+            SERVICIO, que tampoco lleva "Último costo". */}
+        {esProducto && puedeCostos && (
           <Tile
-            marca
-            rotulo="EN STOCK"
-            valor={formatearCantidad(articulo.stock.toString())}
-            pie="unidades disponibles"
+            rotulo="ÚLTIMO COSTO"
+            // El costo en SU moneda —la del ingreso, `monedaCosto`—, que no
+            // tiene por qué ser la del artículo: un equipo en dólares puede
+            // haberse comprado en pesos, y al revés. El VALOR nunca se
+            // convierte —es lo que se pagó, en lo que se pagó—; lo que usa
+            // la cotización del local es el margen del pie.
+            valor={ultimoCosto ? precioEnSuMoneda(ultimoCosto.toString(), monedaDelCosto) : '—'}
+            pie={
+              ultimoCosto
+                ? (textoDeMargen(articulo.precio, articulo.moneda, ultimoCosto, monedaDelCosto, cotizacion) ??
+                    // Dos situaciones distintas detrás del mismo `??`: acá
+                    // SÍ hay costo y precio, pero en monedas distintas y el
+                    // local no cargó ninguna cotización del dólar — no es
+                    // que "no se pueda calcular", es que no hay con qué
+                    // comparar (ver el docblock de textoDeMargen).
+                    (monedaDelCosto !== articulo.moneda
+                      ? textoDeCruceDeMonedas(monedaDelCosto)
+                      : 'el precio no permite calcular el margen'))
+                : 'nadie cargó el costo todavía'
+            }
           />
         )}
-        <div className="grid grid-cols-2 gap-3 lg:contents [&>*:only-child]:col-span-2">
+        {/* La tercera condición NO es redundante con las dos de arriba:
+            `costoTotal` es null exactamente cuando no hay ningún costo
+            cargado, y ahí este tile no tiene nada que decir. Un "$ 0"
+            afirmaría que la mercadería no vale nada y un "—" que no hay
+            mercadería; las dos son falsas. El tile de al lado ya muestra su
+            propia raya, que dice todo lo que hay que decir.
+
+            El pie muestra la CUENTA, y no es decoración: es lo que ata este
+            número a los dos tiles de al lado. Sin él son tres importes sin
+            relación visible entre sí. `ultimoCosto` no puede ser null acá —
+            si lo fuera, `costoTotal` también lo sería— pero TypeScript no lo
+            sabe desde este scope, así que el `?? ''` es el que lo convence.
+
+            El "×" es el signo de multiplicación (U+00D7), no una equis.
+
+            En la moneda del último costo, no en la del artículo (ciclo del
+            costo en dólares): una cantidad no tiene moneda, así que el
+            producto queda en la que traía el costo. */}
+        {esProducto && puedeCostos && costoTotal !== null && (
           <Tile
-            rotulo="PRECIO DE VENTA"
-            valor={precioEnSuMoneda(articulo.precio.toString(), articulo.moneda)}
-            // "≈ $ 1.450.000" para un artículo en dólares, con la fecha del
-            // dólar si no es de hoy; nada para uno en pesos o sin cotización
-            // cargada. Orientativo: el cobro sigue cobrando en dólares con la
-            // cotización de cada pago (ver `equivalenteEnPesos`).
-            equivalente={
-              articulo.moneda === 'USD'
-                ? equivalenteEnPesos(articulo.precio.toString(), cotizacion, new Date())
-                : null
-            }
-            pie={actualizadoHace(articulo.actualizadoEn)}
+            rotulo="COSTO TOTAL"
+            valor={precioEnSuMoneda(costoTotal.toString(), monedaDelCosto)}
+            pie={`${formatearCantidad(articulo.stock.toString())} × ${
+              ultimoCosto ? precioEnSuMoneda(ultimoCosto.toString(), monedaDelCosto) : ''
+            }`}
           />
-          {/* Sin el permiso COSTOS, el tile no se renderea — no se pone en
-              '—': ese guión afirma que nadie cargó el costo, que es
-              una afirmación distinta y falsa cuando lo que pasa es que a esta
-              persona no se le muestra.
-
-              En el teléfono eso deja a "Precio de venta" solo en la grilla,
-              y está bien: `[&>*:only-child]:col-span-2` le devuelve el ancho
-              entero al hijo único — el mismo resultado que ya se ve para un
-              SERVICIO, que tampoco lleva "Último costo". */}
-          {esProducto && puedeCostos && (
-            <Tile
-              rotulo="ÚLTIMO COSTO"
-              // El costo en SU moneda —la del ingreso, `monedaCosto`—, que no
-              // tiene por qué ser la del artículo: un equipo en dólares puede
-              // haberse comprado en pesos, y al revés. El VALOR nunca se
-              // convierte —es lo que se pagó, en lo que se pagó—; lo que usa
-              // la cotización del local es el margen del pie.
-              valor={ultimoCosto ? precioEnSuMoneda(ultimoCosto.toString(), monedaDelCosto) : '—'}
-              pie={
-                ultimoCosto
-                  ? (textoDeMargen(articulo.precio, articulo.moneda, ultimoCosto, monedaDelCosto, cotizacion) ??
-                      // Dos situaciones distintas detrás del mismo `??`: acá
-                      // SÍ hay costo y precio, pero en monedas distintas y el
-                      // local no cargó ninguna cotización del dólar — no es
-                      // que "no se pueda calcular", es que no hay con qué
-                      // comparar (ver el docblock de textoDeMargen).
-                      (monedaDelCosto !== articulo.moneda
-                        ? textoDeCruceDeMonedas(monedaDelCosto)
-                        : 'el precio no permite calcular el margen'))
-                  : 'nadie cargó el costo todavía'
-              }
-            />
-          )}
-          {/* La tercera condición NO es redundante con las dos de arriba:
-              `costoTotal` es null exactamente cuando no hay ningún costo
-              cargado, y ahí este tile no tiene nada que decir. Un "$ 0"
-              afirmaría que la mercadería no vale nada y un "—" que no hay
-              mercadería; las dos son falsas. El tile de al lado ya muestra su
-              propia raya, que dice todo lo que hay que decir.
-
-              El pie muestra la CUENTA, y no es decoración: es lo que ata este
-              número a los dos tiles de al lado. Sin él son tres importes sin
-              relación visible entre sí. `ultimoCosto` no puede ser null acá —
-              si lo fuera, `costoTotal` también lo sería— pero TypeScript no lo
-              sabe desde este scope, así que el `?? ''` es el que lo convence.
-
-              El "×" es el signo de multiplicación (U+00D7), no una equis.
-
-              En la moneda del último costo, no en la del artículo (ciclo del
-              costo en dólares): una cantidad no tiene moneda, así que el
-              producto queda en la que traía el costo. */}
-          {esProducto && puedeCostos && costoTotal !== null && (
-            <Tile
-              rotulo="COSTO TOTAL"
-              valor={precioEnSuMoneda(costoTotal.toString(), monedaDelCosto)}
-              pie={`${formatearCantidad(articulo.stock.toString())} × ${
-                ultimoCosto ? precioEnSuMoneda(ultimoCosto.toString(), monedaDelCosto) : ''
-              }`}
-            />
-          )}
-        </div>
+        )}
       </div>
+    </div>
+  )
 
+  const columnaIzquierda = (
+    <>
       {/* Debajo de los tiles, que es donde se lee el costo que esto cambia.
           Va también en un producto desactivado: corregir el costo de algo que
           ya no se vende sigue teniendo sentido, el historial lo lee. */}
@@ -647,6 +654,7 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
       moneda={articulo.moneda}
       arbol={arbol}
       categoriaId={articulo.categoriaId}
+      metricas={metricas}
       columnaIzquierda={columnaIzquierda}
       columnaDerechaExtra={columnaDerechaExtra}
     >

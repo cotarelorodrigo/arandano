@@ -4553,6 +4553,35 @@ Y del producto:
   Gastronomía es un sillón de barbería con una cafetería al fondo, que mezcla
   dos rubros — si molesta, pedirle a Juice otra con `reference_ids`; (3) seis
   de los doce rubros tienen tarjeta con foto (los que eligió Juice).
+- ~~**Rediseñar la aplicación con Juice como dirección.**~~ **Hecho
+  (2026-12-14)**, rama `worktree-dashboard-juice`. Decisión del dueño de ese
+  mismo día: Juice da composición, jerarquía y ritmo, y los tokens mandan en
+  color, fuente y radio (`docs/sistema-de-diseno.md`, *En la aplicación, Juice
+  da dirección y este sistema manda*). Cada pantalla se le pidió a Juice con
+  su contenido real y la paleta de la app, con la landing
+  (`gen_GuF9ImNzSSKsLZdTtD0CRjqf`) y después el dashboard
+  (`gen_kTxAilKanCiQMYSfaQpY9ffC`) como referencia. El dueño aprobó la
+  composición del dashboard viendo la página corregida; las demás las pidió
+  en tanda ("seguí con las otras pantallas"). Un commit por grupo: `/dashboard`,
+  `/ventas` (+ detalle), `/clientes` (+ ficha), `/inventario` (+ ficha y
+  alta), `/caja`, `/servicio-tecnico` (+ orden y alta), `/facturacion`,
+  `/formas-de-pago`, `/plan-canje` (+ valores), `/usuarios` y `/bot`. Qué se
+  tomó y qué no de cada una —sobre todo lo que Juice inventó y se descartó,
+  y lo que chocaba con decisiones escritas— está al final de las
+  **Decisiones** de cada pantalla en `docs/pantallas.md`. Sin cambios de
+  datos, consultas, permisos ni teclado. En el mismo ciclo se **retiró la
+  maqueta de Pencil** (`design/`, `test/maqueta.test.ts`; ver
+  `docs/contexto/opciones-descartadas.md`).
+  **Pendiente**: (1) verificación a ojo en dev, escritorio y teléfono —no se
+  sacaron capturas—; (2) `/vender`, el login, el marco (barra lateral y
+  encabezado) y el ticket impreso, que se dejaron afuera a propósito por
+  riesgo; (3) qué hacer con `docs/correcciones-pendientes-del-pen.md`, que
+  nació para la maqueta pero guarda el porqué de decisiones citadas desde 76
+  archivos; (4) puntos abiertos que dejó la tanda: el reparto de cards de la
+  orden de `/servicio-tecnico` que propuso Juice (cambia el orden del
+  teléfono), "cuadra" sin color en `/caja`, la excepción tipográfica de
+  `/usuarios` que sólo sostenía la maqueta, y la enmienda de espaciado de
+  `docs/sistema-de-diseno.md` reescrita sin la maqueta.
 
 ### Bloqueantes antes del primer tenant real
 

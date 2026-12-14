@@ -153,10 +153,11 @@ describe('tipografía mobile-first del paño y del formulario (Task 11, ciclo m�
  * aproximación anterior (`color-mix(in srgb, var(--marca-foreground) 30%,
  * var(--primary))`, un color-mix ANIDADO adentro del radial-gradient) daba
  * `#806AC0` contra el `#6B45D9` del `.pen`. Se declaró como token propio
- * (`--marca-halo`, app/globals.css) para que `test/maqueta.test.ts` pueda
- * atarlo —un color enterrado en un color-mix anidado es invisible para ese
- * mecanismo, que sólo mira el bloque de variables—, y para que este archivo
- * pueda confirmar que `.pano` de verdad lo usa.
+ * (`--marca-halo`, app/globals.css) para que `test/maqueta.test.ts` (borrado
+ * con la maqueta el 2026-12-14) pudiera atarlo —un color enterrado en un
+ * color-mix anidado era invisible para ese mecanismo, que sólo miraba el bloque
+ * de variables—, y para que este archivo pueda confirmar que `.pano` de verdad
+ * lo usa. Desde entonces el token lo ata `test/sistema-de-diseno.test.ts`.
  */
 describe('el halo de .pano usa el token --marca-halo, no un color-mix anidado a mano', () => {
   const css = readFileSync('app/login/persiana.module.css', 'utf8')

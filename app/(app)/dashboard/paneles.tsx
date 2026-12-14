@@ -27,15 +27,24 @@ import estilos from './tipografia.module.css'
 
 /**
  * El encabezado de card que comparten los cuatro paneles (design/arandano.pen,
- * nodos `Y1sSh`/`Db1MT`): título en `.tituloDeCard` y, opcionalmente, algo a
- * la derecha — un dato ("Ventas por día", "últimos 14 días") o una acción
- * ("Lo que más se vendió", el link "Ver inventario →"), por eso `nota` acepta
- * cualquier nodo y no sólo texto.
+ * nodos `Y1sSh`/`Db1MT`): título en `.tituloDeCard`, opcionalmente una
+ * `bajada` debajo —qué recorte del dato muestra el panel, como "últimos 14
+ * días"—, y opcionalmente algo a la derecha: una acción ("Lo que más se
+ * vendió", el link "Ver inventario →"), por eso `nota` acepta cualquier nodo.
+ *
+ * La bajada bajo el título, y no a la derecha, sale de Juice (2026-12-14):
+ * el recorte se lee junto con el nombre del panel, como una sola frase, en
+ * vez de competir con la acción del otro lado.
  */
-function EncabezadoDePanel({ titulo, nota }: { titulo: string; nota?: React.ReactNode }) {
+function EncabezadoDePanel({
+  titulo, bajada, nota,
+}: { titulo: string; bajada?: string; nota?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b px-[14px] py-[12px] lg:px-[18px] lg:py-[13px]">
-      <h2 className={`${estilos.tituloDeCard} text-foreground`}>{titulo}</h2>
+    <div className="flex items-start justify-between gap-2 border-b px-[14px] py-[12px] lg:px-[18px] lg:py-[13px]">
+      <div className="flex min-w-0 flex-col gap-[2px]">
+        <h2 className={`${estilos.tituloDeCard} text-foreground`}>{titulo}</h2>
+        {bajada && <p className="text-[11px] text-muted-foreground">{bajada}</p>}
+      </div>
       {nota}
     </div>
   )
@@ -59,12 +68,9 @@ export function VentasPorDia({
 
   return (
     <section className="flex flex-col overflow-hidden rounded-2xl border bg-card">
-      <EncabezadoDePanel
-        titulo="Ventas por día"
-        nota={<span className="text-[11px] text-muted-foreground">últimos 14 días</span>}
-      />
-      <div className="flex flex-col gap-3 p-[14px] lg:p-[18px]">
-        <div className="flex h-[165px] items-end gap-1 lg:h-[190px] lg:gap-[7px]">
+      <EncabezadoDePanel titulo="Ventas por día" bajada="últimos 14 días" />
+      <div className="flex flex-1 flex-col justify-end gap-3 p-[14px] lg:p-[18px]">
+        <div className="flex h-[165px] items-end gap-1 lg:h-[210px] lg:gap-2">
           {barras.map((b) => {
             const alto = maximo > 0 ? (Number(b.monto) / maximo) * 100 : 0
             return (
@@ -74,12 +80,12 @@ export function VentasPorDia({
                     `height: N%` sea un porcentaje de verdad, dejándole a la
                     etiqueta su alto propio debajo — sin este track, un
                     `height` en porcentaje no tendría contra qué resolverse. */}
-                <div className="flex w-full flex-1 items-end">
+                <div className="flex w-full flex-1 items-end justify-center">
                   <div
                     className={
                       b.esMejor
-                        ? 'w-full rounded-t-[5px] bg-primary lg:rounded-t-md'
-                        : 'w-full rounded-t-[5px] bg-accent lg:rounded-t-md'
+                        ? 'w-full max-w-[28px] rounded-t-[5px] bg-primary lg:rounded-t-md'
+                        : 'w-full max-w-[28px] rounded-t-[5px] bg-accent lg:rounded-t-md'
                     }
                     style={{ height: `${alto}%` }}
                   />
@@ -124,20 +130,22 @@ function AnilloResponsivo({
       <div className="lg:hidden">
         <Anillo gajos={gajos} centro={centro} diametro={movil} />
       </div>
-      <div className="hidden lg:block">
+      <div className="hidden shrink-0 lg:block">
         <Anillo gajos={gajos} centro={centro} diametro={escritorio} />
       </div>
     </>
   )
 }
 
-/** La leyenda vertical de gajos, compartida por los dos paneles que dibujan
- *  un anillo. El punto de color repite `COLORES_DEL_ANILLO` en el mismo
+/** La leyenda vertical de gajos del anillo de medios —era compartida con
+ *  "Ventas por categoría" hasta que ese panel pasó a lista de barras
+ *  (2026-12-14)—. A la derecha del anillo en escritorio, por eso ocupa el
+ *  ancho que sobra (`lg:flex-1`) y no todo. El punto de color repite `COLORES_DEL_ANILLO` en el mismo
  *  orden que `arcosDe` —el gajo `i` del anillo y la fila `i` de la leyenda
  *  son el mismo color. */
 function Leyenda({ gajos }: { gajos: Gajo[] }) {
   return (
-    <ul className="flex w-full flex-col gap-[10px]">
+    <ul className="flex w-full min-w-0 flex-col gap-[10px] lg:w-auto lg:flex-1">
       {gajos.map((g, i) => (
         <li key={g.rotulo} className="flex items-center justify-between gap-3 text-[12px]">
           <span className="flex min-w-0 items-center gap-[7px] text-foreground">
@@ -178,9 +186,12 @@ export function AnilloDeMedios({
   }))
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-2xl border bg-card lg:w-[344px] lg:shrink-0">
+    <section className="flex flex-col overflow-hidden rounded-2xl border bg-card">
       <EncabezadoDePanel titulo="Cómo entró la plata" />
-      <div className="flex flex-col items-center gap-[18px] p-[14px] lg:p-[18px]">
+      {/* Anillo y leyenda lado a lado en escritorio (Juice, 2026-12-14): el
+          panel ya no es una columna angosta de ancho fijo sino 5/12 de la
+          fila, y apilados dejaban la mitad del ancho vacía. */}
+      <div className="flex flex-1 flex-col items-center gap-[18px] p-[14px] lg:flex-row lg:gap-6 lg:p-[18px]">
         {gajos.length > 0 ? (
           <>
             <AnilloResponsivo
@@ -190,7 +201,7 @@ export function AnilloDeMedios({
               // sobre los gajos.
               centro={{ valor: abreviarImporte(total, moneda === 'usd' ? 'USD' : 'ARS'), rotulo: 'cobrado' }}
               movil={148}
-              escritorio={132}
+              escritorio={168}
             />
             <Leyenda gajos={gajos} />
           </>
@@ -205,15 +216,19 @@ export function AnilloDeMedios({
 }
 
 /**
- * Ventas por categoría (design/arandano.pen): un anillo por rama del árbol
- * —ya recortado a cinco gajos por `repartirEnGajos`, que corre en `page.tsx`
- * porque necesita sumar `Decimal` para agregar la cola—. `porCategoria` llega
- * ya en la moneda elegida y con los importes como `string` (la misma
- * convención que `FilaDeTop.importe`): este componente sólo formatea.
+ * Ventas por categoría: una fila por rama del árbol —ya recortada a cinco por
+ * `repartirEnGajos`, que corre en `page.tsx` porque necesita sumar `Decimal`
+ * para agregar la cola "Otros"—, cada una con su importe, su porcentaje y una
+ * barra de ese porcentaje. `porCategoria` llega ya en la moneda elegida y con
+ * los importes como `string` (la misma convención que `FilaDeTop.importe`):
+ * este componente sólo formatea.
  *
- * El centro muestra el gajo más grande DE VERDAD —no el primero de la
- * lista—: la cola "Otros" que agrega `repartirEnGajos` puede terminar
- * pesando más que la rama que quedó primera, si hay muchas ramas chicas.
+ * Era un anillo hasta el rediseño con Juice (2026-12-14). Lo reemplazó una
+ * lista de barras porque al lado de "Cómo entró la plata" había dos anillos
+ * en la misma pantalla, y porque los nombres de rama son largos ("Fundas y
+ * protectores") y en la leyenda de un anillo se truncaban. La barra mide el
+ * porcentaje sobre el total —es una composición, suma 100—, a diferencia de
+ * la de "Lo que más se vendió", que mide contra el primero.
  */
 export function VentasPorCategoria({
   porCategoria, total, mayor, moneda,
@@ -227,109 +242,65 @@ export function VentasPorCategoria({
    *  task). `AnilloDeMedios`, al lado, ya seguía esta regla con
    *  `composicion.total`. */
   total: string
-  /** El gajo más grande DE VERDAD, resuelto en `page.tsx` con
-   *  `gajoMasGrande` sobre los `Decimal` originales —no acá, comparando
-   *  `Number(...)` sobre strings ya redondeados (Minor 1)—. `null` sin
-   *  ventas. */
+  /** El gajo más grande, resuelto en `page.tsx` con `gajoMasGrande` sobre los
+   *  `Decimal` originales. Desde que el panel es una lista ya no se dibuja en
+   *  ningún centro: decide sólo si hubo ventas (`null` sin ventas). */
   mayor: { rotulo: string; importe: string } | null
   moneda: MonedaElegida
 }) {
   const formatear = formateadorDe(moneda)
   const porcentajes = porcentajesQueSuman100(porCategoria.map((c) => Number(c.importe)), Number(total))
-  const gajos: Gajo[] = porCategoria.map((c, i) => ({
-    rotulo: c.rotulo,
-    monto: formatear(c.importe),
-    porcentaje: porcentajes[i],
-  }))
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-2xl border bg-card lg:w-[400px] lg:shrink-0">
+    <section className="flex flex-col overflow-hidden rounded-2xl border bg-card">
       <EncabezadoDePanel titulo="Ventas por categoría" />
-      <div className="flex flex-col items-center gap-[18px] p-[14px] lg:p-[18px]">
-        {mayor ? (
-          <>
-            <AnilloResponsivo
-              gajos={gajos}
-              // El PORCENTAJE y no el importe: es lo que dibuja la maqueta
-              // (nodo `HPuw5`: "44%" sobre el rótulo "Celulares"), y además es
-              // lo único que entra siempre en el hueco. El importe de esa rama
-              // ya está en la leyenda, a un renglón de distancia.
-              centro={{ valor: `${gajos[0]?.porcentaje ?? 0}%`, rotulo: mayor.rotulo }}
-              movil={140}
-              escritorio={128}
-            />
-            <Leyenda gajos={gajos} />
-          </>
-        ) : (
-          <p className="py-4 text-center text-[12px] text-muted-foreground">
-            Todavía no se vendió nada.
-          </p>
-        )}
-      </div>
+      {mayor ? (
+        <ul className="flex flex-col gap-[15px] p-[14px] lg:p-[18px]">
+          {porCategoria.map((c, i) => (
+            <li key={c.rotulo} className="flex flex-col gap-[6px]">
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="truncate font-medium text-foreground">{c.rotulo}</span>
+                <span className="flex shrink-0 items-baseline gap-2">
+                  <span className={`${estilos.archivo} font-semibold text-foreground`}>
+                    {formatear(c.importe)}
+                  </span>
+                  <span className="w-[34px] text-right text-[12px] text-muted-foreground">
+                    {porcentajes[i]}%
+                  </span>
+                </span>
+              </div>
+              <div aria-hidden="true" className="h-[7px] rounded-full bg-accent">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${porcentajes[i]}%` }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="p-[14px] text-center text-[12px] text-muted-foreground lg:p-[18px]">
+          Todavía no se vendió nada.
+        </p>
+      )}
     </section>
   )
 }
 
 /**
- * Una fila de "Lo que más se vendió": puesto, nombre, barra proporcional al
- * PRIMERO (no al total — `topDeArticulos` ya lo documenta: es un ranking, no
- * una composición), unidades e importe.
+ * "Lo que más se vendió" como tabla —Artículo, Cant., Total—, la composición
+ * de Juice (2026-12-14): las tres magnitudes quedan alineadas en columnas y
+ * se comparan de un vistazo hacia abajo, cosa que la fila suelta de antes no
+ * permitía.
  *
- * En el teléfono se parte en dos líneas —nombre/importe arriba,
- * barra/unidades abajo—; en escritorio, una sola fila con la barra ocupando
- * el medio (`lg:flex-1`).
+ * La barra proporcional al PRIMERO (no al total — `topDeArticulos` ya lo
+ * documenta: es un ranking, no una composición) se queda, debajo del nombre:
+ * Juice no la dibujaba, y es lo único que deja ver de un golpe cuánto le saca
+ * el primero al resto.
  */
-function FilaDeTopFila({
-  puesto, fila, formatear,
-}: { puesto: number; fila: FilaDeTop; formatear: (v: string) => string }) {
-  const esPrimero = puesto === 1
-  return (
-    <div className="flex flex-col gap-[6px] lg:flex-row lg:items-center lg:gap-3">
-      <div className="flex items-center justify-between gap-2 lg:flex-1 lg:justify-normal">
-        <div className="flex min-w-0 items-center gap-2 lg:w-[170px] lg:shrink-0">
-          <span className="w-[14px] shrink-0 text-[12px] font-semibold text-muted-foreground">
-            {puesto}
-          </span>
-          <span className="truncate text-[13px] font-medium text-foreground">{fila.nombre}</span>
-        </div>
-        {/* El importe se repite en escritorio (más abajo, a la derecha de la
-            barra): son dos posiciones de un mismo dato, cada una visible en
-            SU ancho — no dos datos distintos. */}
-        <span className={`${estilos.archivo} shrink-0 text-[13px] font-semibold text-foreground lg:hidden`}>
-          {formatear(fila.importe)}
-        </span>
-      </div>
-      <div className="flex items-center gap-2 lg:flex-1">
-        <div className="h-[10px] flex-1 rounded-full bg-muted">
-          <div
-            className={esPrimero ? 'h-full rounded-full bg-primary' : 'h-full rounded-full'}
-            style={
-              esPrimero
-                ? { width: `${fila.ancho}%` }
-                : { width: `${fila.ancho}%`, backgroundColor: 'var(--marca-soft)' }
-            }
-          />
-        </div>
-        <span className="w-[46px] shrink-0 text-[11px] text-muted-foreground">{fila.unidades} u.</span>
-      </div>
-      <span
-        className={
-          `${estilos.archivo} hidden shrink-0 text-[13px] font-semibold text-foreground ` +
-          'lg:block lg:w-[96px] lg:text-right'
-        }
-      >
-        {formatear(fila.importe)}
-      </span>
-    </div>
-  )
-}
-
 export function TopDeArticulos({
   filas, moneda,
 }: { filas: FilaDeTop[]; moneda: MonedaElegida }) {
   const formatear = formateadorDe(moneda)
   return (
-    <section className="flex flex-col overflow-hidden rounded-2xl border bg-card lg:flex-1">
+    <section className="flex flex-col overflow-hidden rounded-2xl border bg-card">
       <EncabezadoDePanel
         titulo="Lo que más se vendió"
         // "Ver inventario →" (Pieza 4 del spec, design/arandano.pen): faltaba
@@ -339,16 +310,62 @@ export function TopDeArticulos({
         // precedente de un link de acción con flecha en el repo—, no una
         // decisión nueva de estilo.
         nota={
-          <Link href="/inventario" className="text-[12px] font-semibold text-primary hover:underline">
+          <Link href="/inventario" className="shrink-0 text-[12px] font-semibold text-primary hover:underline">
             Ver inventario →
           </Link>
         }
       />
       {filas.length > 0 ? (
-        <div className="flex flex-col gap-3 p-[14px] lg:gap-4 lg:p-[18px]">
-          {filas.map((f, i) => (
-            <FilaDeTopFila key={i} puesto={i + 1} fila={f} formatear={formatear} />
-          ))}
+        <div className="p-[14px] lg:p-[18px]">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="text-[10px] font-bold tracking-[0.8px] text-muted-foreground uppercase">
+                <th className="border-b pb-[10px] text-left font-bold">Artículo</th>
+                <th className="w-[64px] border-b pb-[10px] text-right font-bold">Cant.</th>
+                <th className="w-[112px] border-b pb-[10px] text-right font-bold">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((f, i) => {
+                const esPrimero = i === 0
+                return (
+                  <tr key={i} className="border-b last:border-b-0">
+                    <td className="py-[11px] pr-3">
+                      <div className="flex items-center gap-[10px]">
+                        <span
+                          className={
+                            'flex size-[22px] shrink-0 items-center justify-center rounded-md text-[11px] font-semibold ' +
+                            (esPrimero ? 'bg-accent text-primary' : 'bg-muted text-muted-foreground')
+                          }
+                        >
+                          {i + 1}
+                        </span>
+                        <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
+                          <span className="truncate text-[13px] font-medium text-foreground">{f.nombre}</span>
+                          <div aria-hidden="true" className="h-[5px] rounded-full bg-muted">
+                            <div
+                              className={esPrimero ? 'h-full rounded-full bg-primary' : 'h-full rounded-full'}
+                              style={
+                                esPrimero
+                                  ? { width: `${f.ancho}%` }
+                                  : { width: `${f.ancho}%`, backgroundColor: 'var(--marca-soft)' }
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-[11px] text-right text-[12px] text-muted-foreground tabular-nums">
+                      {f.unidades} u.
+                    </td>
+                    <td className={`${estilos.archivo} py-[11px] text-right text-[13px] font-semibold text-foreground tabular-nums`}>
+                      {formatear(f.importe)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
       ) : (
         <p className="p-[14px] text-center text-[12px] text-muted-foreground lg:p-[18px]">
