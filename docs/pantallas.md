@@ -3349,6 +3349,45 @@ que es la aplicación de WhatsApp Business en su celular.
 - **`activo` se sigue escribiendo como `modo === 'TODOS'`** aunque la pantalla
   ya no lo lea: la imagen anterior sólo lee esa columna, y así un rollback
   durante una prueba deja al bot callado. Se borra en un deploy posterior.
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_eIknMN8K6FuRcpQClnkN84WI`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —cuatro cards a la izquierda,
+  "Este mes" y "Qué contesta" a la derecha—, así que se tomó ritmo y
+  agrupación, sin tocar el modo, las acciones, el gate ni quién ve qué:
+  - **"El número"**: en escritorio, el número con su fecha a la izquierda y
+    "Desconectar" a la derecha, en la misma línea, y la aclaración abajo en un
+    paño tenue (`lg:bg-muted`). En el teléfono, el orden de siempre (los
+    envoltorios son `contents` y el botón va con `order-last`).
+  - **La leyenda del modo en el mismo paño tenue**, en escritorio; armada para
+    «Todos» sigue en semibold sobre ese paño.
+  - **Los números de prueba como lista plana** separada del alta por un
+    filete, sin la caja alrededor, en escritorio.
+  - **"Qué contesta"**: lo que sí hace en el color del texto y lo que no,
+    abajo y aparte, separado por un filete (escritorio).
+  - **La invitación a conectar** con el ícono en un cuadro de acento arriba
+    del título, como los vacíos de `/clientes` y `/caja` (los dos anchos).
+  - Más aire entre el título de cada card y su contenido (16 px, escritorio).
+
+  Lo que **no** se tomó: **un botón "Conectar mi WhatsApp" dentro de la card
+  de invitación** — el disparador vive en el encabezado, en dos copias con la
+  misma guarda (`test/permisos-en-las-dos-copias.test.ts`), y una tercera
+  sería otra puerta que vigilar; la proporción 1,65 a 1 entre columnas (la
+  derecha sigue en 360 px, que a ese ancho es casi lo mismo); el número y el
+  consumo en Archivo, grandes y en `--marca` (la única superficie de marca de
+  una pantalla es su ancla, y ésta no tiene una); la pastilla verde
+  "Conectado" junto al título (lo dice la bajada del encabezado);
+  "Desconectar" en rojo; la leyenda armada en un paño ámbar (el ámbar ya lo
+  lleva la pastilla de «Todos»); «Todos» elegido en lila; los íconos de "Qué
+  contesta" en círculos verdes; el ancho máximo de 1120 px centrado. Como
+  copy inventado: "Escaneás un QR desde WhatsApp Business…" (se conecta con
+  la cuenta de Facebook del negocio, no con un QR), la ayuda "En una frase
+  corta. Le da contexto al bot…" y "Incluí horarios, dirección, envíos y
+  formas de pago." (siguen las de la pantalla), el contador en rojo cerca del
+  tope, un toast propio y el marco. **No hay bandeja en tiempo real en esta
+  pantalla** (ver el primer párrafo): no había socket que cuidar. Lo fija
+  `formularios.test.tsx` (*la composición de Juice*).
 
 ## `/dashboard`
 
