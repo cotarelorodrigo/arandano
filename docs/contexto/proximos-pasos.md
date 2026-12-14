@@ -4591,6 +4591,42 @@ Y del producto:
   teléfono), "cuadra" sin color en `/caja`, la excepción tipográfica de
   `/usuarios` que sólo sostenía la maqueta, y la enmienda de espaciado de
   `docs/sistema-de-diseno.md` reescrita sin la maqueta.
+- ~~**El bot con DeepSeek por OpenRouter, en vez de Haiku por la API de
+  Anthropic.**~~ **Hecho (2026-12-14)**, rama
+  `worktree-bot-deepseek-openrouter`. Decisión del dueño, por costo: el bot
+  pasa a `deepseek/deepseek-v4.1-flash` (~US$0,05 / 0,48 por millón de tokens
+  de entrada / salida, contra US$1 / 5 de Haiku 4.5) y la única credencial del
+  modelo es `OPENROUTER_API_KEY`; `ANTHROPIC_API_KEY` deja de leerse. Cambió
+  sólo `lib/bot/agente.ts`: `ChatOpenAI` (`@langchain/openai`, que reemplaza a
+  `@langchain/anthropic`) apuntado a `https://openrouter.ai/api/v1`. El prompt,
+  la herramienta, los topes y los cortes del webhook no se tocaron.
+
+  Lo que vale releer:
+
+  - **El ruteo de OpenRouter va fijado en cada pedido** (`RUTEO_OPENROUTER`,
+    afirmado en `lib/bot/agente.test.ts`). OpenRouter sirve este modelo desde
+    ~35 proveedores y por default elige por precio. `data_collection: 'deny'`
+    deja afuera a los que guardan o entrenan con lo que reciben —viajan los
+    mensajes de los clientes de cada local—; `require_parameters: true` deja
+    afuera a los que ignoran `tools`, que contestarían sin buscar en el
+    catálogo, o sea inventando precios.
+  - **Razonamiento apagado** (`reasoning.enabled: false`): el modelo razona si
+    se lo deja, y eso cuenta contra el tope de 400 tokens de salida; con un
+    razonamiento largo la respuesta llega vacía.
+  - **El modelo sigue siendo una constante y no una variable de entorno**, por
+    el mismo motivo que antes: lo que corre en producción es lo que se probó.
+  - **`@langchain/openai` fijado en `~1.5.11`**: desde la 1.6 pide un
+    `@langchain/core` más nuevo que el 1.2.9 del repo. Subir LangChain entero
+    es otro cambio.
+
+  **Pendiente**: (1) correr `scripts/probar-bot.mts` con una clave real antes
+  del deploy —no había ninguna en dev, así que DeepSeek no contestó todavía ni
+  una vez: precio del catálogo, uso de la herramienta, castellano
+  rioplatense, tres renglones—; (2) cargar `OPENROUTER_API_KEY` en el `.env`
+  de `/srv/arandano/prod` **antes** del deploy y copiar el
+  `docker/compose.prod.yml` (cambió un comentario), que el gate exige
+  idéntico; sin la clave el bot de Waffles Pro queda mudo (`SIN_MODELO`), no
+  roto; (3) revocar la clave de Anthropic una vez deployado.
 
 ### Bloqueantes antes del primer tenant real
 

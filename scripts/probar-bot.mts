@@ -10,7 +10,7 @@
  *
  * **Corta el circuito antes de WhatsApp, a propósito.** Llama a `responder()`
  * directo, así que NO hace falta ni cuenta de Kapso, ni número conectado, ni
- * túnel público, ni firma: alcanza con `ANTHROPIC_API_KEY`. Lo que se ejercita
+ * túnel público, ni firma: alcanza con `OPENROUTER_API_KEY`. Lo que se ejercita
  * de verdad es lo que sólo se puede ver corriéndolo: si el modelo llama a la
  * herramienta cuando tiene que llamarla, si el precio que dice es el del
  * catálogo, si inventa disponibilidad, y si contesta en tres renglones o en un
@@ -56,10 +56,10 @@ if ('error' in parsed) {
 
 if (!modeloConfigurado()) {
   console.error(
-    'error: falta ANTHROPIC_API_KEY.\n\n' +
+    'error: falta OPENROUTER_API_KEY.\n\n' +
       'Es la única credencial que este comando necesita — no hace falta Kapso ni\n' +
       'un número conectado. Exportala y volvé a correrlo:\n\n' +
-      '  export ANTHROPIC_API_KEY=sk-ant-...\n',
+      '  export OPENROUTER_API_KEY=sk-or-...\n',
   )
   process.exit(1)
 }

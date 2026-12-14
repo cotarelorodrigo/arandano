@@ -1,6 +1,6 @@
 import { createAgent } from 'langchain'
 import { tool } from '@langchain/core/tools'
-import { ChatAnthropic } from '@langchain/anthropic'
+import { ChatOpenAI } from '@langchain/openai'
 import { z } from 'zod'
 import { buscarParaElBot } from '@/lib/bot/catalogo'
 import { construirPrompt } from '@/lib/bot/prompt'
@@ -11,19 +11,50 @@ import { construirPrompt } from '@/lib/bot/prompt'
  */
 
 /**
- * El id EXACTO, sin sufijo de fecha.
+ * El modelo, por OpenRouter. Reemplazó a `claude-haiku-4-5` (API de Anthropic)
+ * el 2026-12-14, por costo: ~US$0,05 / 0,48 por millón de tokens de entrada /
+ * salida contra US$1 / 5 de Haiku. El bot busca en un catálogo y redacta tres
+ * renglones, y su costo escala con cada local que tiene un plan con bot.
  *
- * `claude-haiku-4-5` y no `claude-haiku-4-5-20251001`: el snapshot fechado
- * queda viejo solo y nadie se entera hasta que deja de existir. Va como
- * constante y NO como variable de entorno a propósito: un modelo configurable
- * por entorno es la forma de correr en producción uno distinto del que se probó.
+ * Va como constante y NO como variable de entorno a propósito: un modelo
+ * configurable por entorno es la forma de correr en producción uno distinto
+ * del que se probó. Cambiarlo es un deploy, con `scripts/probar-bot.mts` antes.
  *
- * Haiku y no Opus: esto es buscar en un catálogo y redactar tres renglones. La
- * diferencia es ~US$0,007 contra ~US$0,032 por mensaje, o sea US$7 contra US$32
- * por local por mes con el tope en 1000 — y el costo escala con cada cliente que
- * suma el plan que incluye el bot.
+ * El id sin fecha (`-1017`, `-1214`) por lo mismo que antes se usaba
+ * `claude-haiku-4-5` y no el snapshot fechado: el fechado queda viejo solo y
+ * nadie se entera hasta que deja de existir.
  */
-export const MODELO = 'claude-haiku-4-5'
+export const MODELO = 'deepseek/deepseek-v4.1-flash'
+
+/** OpenRouter habla la API de chat de OpenAI; por eso el cliente es `ChatOpenAI`
+ *  apuntado acá y no un SDK propio. */
+export const URL_OPENROUTER = 'https://openrouter.ai/api/v1'
+
+/**
+ * Lo que va en el cuerpo de cada pedido además de lo estándar de OpenAI: las
+ * reglas de ruteo de OpenRouter, que reparte este modelo entre decenas de
+ * proveedores. Exportado para que `agente.test.ts` las afirme sin red.
+ *
+ * - `data_collection: 'deny'`: sólo proveedores que no guardan ni entrenan con
+ *   lo que reciben. Lo que viaja son los mensajes de los clientes de un local
+ *   —texto libre, puede traer nombres y teléfonos— y el catálogo; sin esto,
+ *   OpenRouter elige por precio y el más barato puede ser uno que los retiene.
+ * - `require_parameters: true`: sólo proveedores que soportan TODO lo que se
+ *   pide —herramientas, `temperature`, `reasoning`—. Sin esto, un proveedor
+ *   que ignora `tools` contestaría sin buscar, que es exactamente inventar un
+ *   precio.
+ * - `reasoning.enabled: false`: el modelo razona si se lo deja, y lo que razona
+ *   cuenta contra `TOPE_DE_SALIDA`. Con 400 tokens, un razonamiento largo deja
+ *   la respuesta vacía. Buscar y redactar tres renglones no necesita pensar.
+ */
+export const RUTEO_OPENROUTER = {
+  provider: { data_collection: 'deny', require_parameters: true },
+  reasoning: { enabled: false },
+} as const
+
+export function modeloConfigurado(): boolean {
+  return Boolean(process.env.OPENROUTER_API_KEY)
+}
 
 /** Una respuesta de WhatsApp son tres renglones. El techo es para que un modelo
  *  que se entusiasma no mande un ensayo, y para que el costo no dependa de eso. */
@@ -45,8 +76,18 @@ const PASOS_MAXIMOS = 6
  *  memoria del proceso indefinidamente. */
 const TIMEOUT_MS = 30_000
 
-export function modeloConfigurado(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY)
+/** El cliente del modelo, aparte de `responder` para que `agente.test.ts`
+ *  pueda leer el cuerpo exacto que se manda (`invocationParams`) sin red. */
+export function crearModelo(): ChatOpenAI {
+  return new ChatOpenAI({
+    model: MODELO,
+    apiKey: process.env.OPENROUTER_API_KEY,
+    configuration: { baseURL: URL_OPENROUTER },
+    maxTokens: TOPE_DE_SALIDA,
+    // Un precio no es una oportunidad de ser creativo.
+    temperature: 0,
+    modelKwargs: RUTEO_OPENROUTER,
+  })
 }
 
 export type TurnoDelHistorial = { rol: 'cliente' | 'bot'; texto: string }
@@ -92,14 +133,7 @@ export async function responder(entrada: {
   )
 
   const agente = createAgent({
-    model: new ChatAnthropic({
-      model: MODELO,
-      maxTokens: TOPE_DE_SALIDA,
-      // Un precio no es una oportunidad de ser creativo. Vale saber que este
-      // parámetro ata el código a esta generación de modelos: los posteriores a
-      // la línea 4.5/4.6 rechazan `temperature`.
-      temperature: 0,
-    }),
+    model: crearModelo(),
     tools: [buscarArticulos],
     systemPrompt: construirPrompt({
       nombreLocal: entrada.nombreLocal,
