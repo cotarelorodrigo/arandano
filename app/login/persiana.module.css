@@ -70,8 +70,9 @@
      mezclaba --marca-foreground 30% con --primary, y eso da #806AC0 contra el
      #6B45D9 del .pen (+21 R, +25 G, −25 B). El token nuevo (--primary 70% +
      --marca-soft 30% = #6A4FB9) queda bastante más cerca, y al ser un token
-     lo ata test/maqueta.test.ts — un color enterrado en un color-mix anidado
-     dentro de un radial-gradient era invisible para ese mecanismo entero. */
+     lo ataba test/maqueta.test.ts (hoy lo ata test/sistema-de-diseno.test.ts;
+     la maqueta se retiró el 2026-12-14) — un color enterrado en un color-mix
+     anidado dentro de un radial-gradient era invisible para ese mecanismo. */
   background-image: radial-gradient(
     circle at 15% 88%,
     color-mix(in srgb, var(--marca-halo) 55%, transparent) 0%,

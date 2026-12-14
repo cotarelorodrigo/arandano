@@ -142,10 +142,11 @@
      cercanos — --primary al 70% + --marca-soft al 30% — en vez de escribir
      un hex suelto. Token propio (I2/(b) de la review final del cierre) y no
      un color-mix anidado adentro del radial-gradient, que era invisible para
-     test/maqueta.test.ts: ese test sólo ata el bloque de variables, y un
+     test/maqueta.test.ts: ese test sólo ataba el bloque de variables, y un
      color que vive sólo dentro de un color-mix dentro de un fill nunca se
-     comparaba contra nada. Con el token, si diverge de la maqueta el test lo
-     nota. Va en SOLO_EN_CSS (test/maqueta.test.ts): el .pen no lo nombra. */
+     comparaba contra nada. Iba en su SOLO_EN_CSS: el .pen no lo nombraba.
+     Maqueta y test se retiraron el 2026-12-14; desde entonces lo ata
+     test/sistema-de-diseno.test.ts, como a cualquier token. */
   --marca-halo: #6A4FB9;
 
   /* Los tres estados, cada uno con su fondo tenue. Existen como tokens —y no
@@ -168,9 +169,9 @@
   /* El sidebar de shadcn los referencia por nombre en sus clases, así que no
      alcanza con que los colores existan bajo otro token: tienen que existir con
      ESTOS nombres o `bg-sidebar` no resuelve a nada.
-     Ninguno inventa un color. Cada uno toma el de la variable de
-     design/arandano.pen que la maqueta ya usa en ese lugar del paño, y
-     test/maqueta.test.ts los ata a esa variable.
+     Ninguno inventa un color. Cada uno tomó el de la variable que la maqueta
+     de Pencil (retirada el 2026-12-14) usaba en ese lugar del paño; desde
+     entonces los fija docs/sistema-de-diseno.md, como a todo token.
      Son siete y no ocho: `shadcn add sidebar` trae también
      --sidebar-primary-foreground, pero acá no queda ningún fondo pintado con
      --sidebar-primary —el único uso de --sidebar-primary es texto, en el

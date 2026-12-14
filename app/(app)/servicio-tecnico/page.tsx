@@ -316,8 +316,9 @@ export function ChipDeFiltroMovil({
               mismo token que ya pinta el conteo de la pastilla de escritorio:
               la maqueta escribe acá un hex propio (#D6C9F5), apenas distinto
               de #B6A6E8, pero sin variable dedicada — mismo caso que
-              test/maqueta.test.ts ya documenta para `--marca-soft` ("el
-              color que más se repite sin variable"), así que se trata como
+              documentaba test/maqueta.test.ts (retirado el 2026-12-14) para
+              `--marca-soft` ("el color que más se repite sin variable"), así
+              que se trata como
               el mismo token y no como un tercer literal suelto. */}
           <span className="text-[10px] leading-[1.2] font-medium text-[var(--marca-soft)]">{rotulo}</span>
         </Link>
