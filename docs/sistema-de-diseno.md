@@ -421,9 +421,8 @@ página que diseñó Juice con un solo cambio mecánico: el alcance (todo cuelga
 de la raíz `.sitio`, así que nada se filtra a la aplicación).
 
 **Por qué**: el dueño del producto decidió que todo diseño visual salga primero
-de Juice y se construya desde ahí sin restilar. Para las pantallas de la
-aplicación eso choca con este documento y es una decisión abierta; para la
-landing no hay choque, porque es material de marketing que se mira una vez y
+de Juice y se construya desde ahí sin restilar. Para la landing no hay choque
+con este documento, porque es material de marketing que se mira una vez y
 no una pantalla que se opera ocho horas — la razón de casi todas las reglas de
 arriba no aplica.
 
@@ -434,8 +433,44 @@ corrigió el texto y nada más; cada corrección está escrita al lado del dato 
 `app/sitio/landing.test.tsx` la fija.
 
 **Qué la haría caducar**: un rediseño de la landing que vuelva a salir de este
-sistema, o que la decisión abierta sobre Juice y la aplicación se resuelva en
-sentido de que Juice manda también sobre los tokens.
+sistema, o que se revise la decisión de abajo y Juice pase a mandar también
+sobre los tokens de la aplicación.
+
+### En la aplicación, Juice da dirección y este sistema manda
+
+Decidido por el dueño del producto el 2026-12-14, entre tres caminos: éste,
+repintar la aplicación con la paleta de Juice, o repintar la landing con la de
+la aplicación. Quedan **dos sistemas a propósito**: el de Juice para lo que se
+mira (la landing, mails, slides, posteos) y éste para lo que se opera.
+
+**Cómo se trabaja una pantalla de la aplicación**:
+
+1. Se le pide a Juice con `reference_ids: ["gen_GuF9ImNzSSKsLZdTtD0CRjqf"]`
+   (la generación de la landing), para que la dirección salga de la misma
+   familia y no de una estética nueva cada vez.
+2. De la página que devuelve se toma **composición, jerarquía, ritmo y
+   densidad**: qué es lo más grande, cómo se agrupa, cuánto aire hay, en qué
+   orden se lee.
+3. **No se toman colores, fuentes, radios ni sombras.** Todo eso se baja a los
+   tokens de `app/globals.css` y a las reglas de este documento —el violeta,
+   Archivo en sus tres roles, la escala, el contraste verificado—, y sigue
+   valiendo que el diseño sale del objeto real del rubro.
+
+**Por qué no 1:1, como la landing**: las reglas de este documento existen por
+la pantalla que se opera ocho horas —contraste, densidad, teclado, el mismo
+importe con la misma cara en todas partes— y están atadas al código por tests
+(`test/sistema-de-diseno.test.ts`, `test/tipografia.test.ts`,
+`test/marca.test.ts`). Una paleta por pantalla rompería esa unidad, y repintar
+la aplicación entera con la de Juice dejaba al logo violeta sin lugar.
+
+**El costo, dicho en voz alta**: la landing (crema y coral) y la aplicación
+(violeta) no se parecen, y quien pasa de una a la otra cambia de color. Lo que
+las une es la marca (el `Personaje`) y el ritmo que comparten por venir de la
+misma dirección de Juice.
+
+**Qué la haría caducar**: que el dueño quiera una sola marca visual entre sitio
+y aplicación; ahí se elige entre repintar una de las dos, que son los dos
+caminos que esta decisión descartó.
 
 ## Tipografía
 
