@@ -263,41 +263,42 @@ model Tenant {
   creadoEn           DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn      DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  plan                PlanComercial?        @relation(fields: [planId], references: [id], onDelete: Restrict)
-  modulos             TenantModule[]
-  users               User[]
-  clientes            Cliente[]
-  articulos           Articulo[]
-  ventas              Venta[]
-  ventaItems          VentaItem[]
-  pagos               Pago[]
-  movimientos         MovimientoStock[]
-  sesiones            Session[]
-  cuentas             Account[]
-  verificaciones      Verification[]
-  ordenes             OrdenDeTrabajo[]
-  eventosOrden        EventoOrden[]
-  cajas               Caja[]
-  categorias          Categoria[]
-  usuarioPermisos     UsuarioPermiso[]
-  planesDePago        PlanDePago[]
-  bot                 BotDeWhatsapp?
-  conversaciones      ConversacionBot[]
-  mensajesBot         MensajeBot[]
-  numerosDePruebaBot  NumeroDePruebaBot[]
-  unidades            UnidadDeArticulo[]
-  edicionesDeVenta    EdicionDeVenta[]
-  pagosArchivados     PagoArchivado[]
-  rangosDeBateria     RangoDeBateria[]
-  modelosDeCanje      ModeloDeCanje[]
-  valoresDeCanje      ValorDeCanje[]
-  configuracionCanje  ConfiguracionDeCanje?
-  cotizaciones        CotizacionDelDolar[]
-  movimientosDeCaja   MovimientoDeCaja[]
-  configuracionFiscal ConfiguracionFiscal?
-  suscripciones       Suscripcion[]
-  cobrosDeSuscripcion CobroDeSuscripcion[]
-  excepciones         ExcepcionDeFuncion[]
+  plan                 PlanComercial?        @relation(fields: [planId], references: [id], onDelete: Restrict)
+  modulos              TenantModule[]
+  users                User[]
+  clientes             Cliente[]
+  articulos            Articulo[]
+  ventas               Venta[]
+  ventaItems           VentaItem[]
+  pagos                Pago[]
+  movimientos          MovimientoStock[]
+  sesiones             Session[]
+  cuentas              Account[]
+  verificaciones       Verification[]
+  ordenes              OrdenDeTrabajo[]
+  eventosOrden         EventoOrden[]
+  cajas                Caja[]
+  categorias           Categoria[]
+  usuarioPermisos      UsuarioPermiso[]
+  planesDePago         PlanDePago[]
+  bot                  BotDeWhatsapp?
+  conversaciones       ConversacionBot[]
+  mensajesBot          MensajeBot[]
+  numerosDePruebaBot   NumeroDePruebaBot[]
+  unidades             UnidadDeArticulo[]
+  edicionesDeVenta     EdicionDeVenta[]
+  pagosArchivados      PagoArchivado[]
+  rangosDeBateria      RangoDeBateria[]
+  modelosDeCanje       ModeloDeCanje[]
+  valoresDeCanje       ValorDeCanje[]
+  configuracionCanje   ConfiguracionDeCanje?
+  cotizaciones         CotizacionDelDolar[]
+  movimientosDeCaja    MovimientoDeCaja[]
+  configuracionFiscal  ConfiguracionFiscal?
+  comprobantesFiscales ComprobanteFiscal[]
+  suscripciones        Suscripcion[]
+  cobrosDeSuscripcion  CobroDeSuscripcion[]
+  excepciones          ExcepcionDeFuncion[]
 
   @@map("tenants")
 }
@@ -358,6 +359,7 @@ model User {
   ventasEditadas       EdicionDeVenta[]     @relation("VentasEditadas")
   cotizacionesCargadas CotizacionDelDolar[]
   movimientosDeCaja    MovimientoDeCaja[]
+  comprobantesPedidos  ComprobanteFiscal[]  @relation("ComprobantesPedidos")
 
   // Por tenant y no global: la misma persona puede trabajar en dos negocios.
   @@unique([tenantId, email])
@@ -395,8 +397,8 @@ model UsuarioPermiso {
 /// corregirlo y exportarlo. Spec:
 /// docs/superpowers/specs/2026-10-18-clientes-design.md.
 model Cliente {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  tenantId      String   @map("tenant_id") @db.Uuid
+  id            String             @id @default(uuid(7)) @db.Uuid
+  tenantId      String             @map("tenant_id") @db.Uuid
   nombre        String
   // Tal cual se tipeó: "11 2233-4455" se muestra así. La comparación de
   // repetidos usa `telefonoClave`, no esta columna.
@@ -409,14 +411,23 @@ model Cliente {
   // aceptó nada por haber sido cargado antes de que el campo existiera, y
   // escribirle a esa gente sin consentimiento es justo lo que el campo existe
   // para evitar. Lo marca quien carga al cliente, preguntándole.
-  aceptaOfertas Boolean  @default(false) @map("acepta_ofertas")
+  aceptaOfertas Boolean            @default(false) @map("acepta_ofertas")
   // Los últimos 10 dígitos del teléfono (`claveDeTelefono`,
   // lib/clientes/telefono.ts), o NULL con menos de 10. La escribe la
   // aplicación en cada alta y edición; la migración la rellenó para las filas
   // que ya existían. Es la clave de duplicados.
-  telefonoClave String?  @map("telefono_clave")
-  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  telefonoClave String?            @map("telefono_clave")
+  // Los datos del receptor para facturarle (docs/superpowers/specs/
+  // 2026-11-29-facturacion-arca-design.md). Los tres nullable: un cliente de
+  // mostrador no los tiene, y NULL en `condicionIva` significa "consumidor
+  // final". Sin CHECK de formato a propósito: la aplicación los valida al
+  // cargarlos y el comprobante guarda una COPIA congelada (receptor_*), que es
+  // la que manda cuando el cliente cambia después.
+  cuit          String?
+  dni           String?
+  condicionIva  CondicionReceptor? @map("condicion_iva")
+  creadoEn      DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime           @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -462,6 +473,10 @@ model Articulo {
   // Decimal y nunca Float: un flotante binario no representa 0,10 y el error
   // se acumula en cada suma de una caja.
   precio        Decimal      @db.Decimal(12, 2)
+  // La alícuota de IVA de este artículo, en %. NULL = no declara la suya y se
+  // usa `ConfiguracionFiscal.alicuotaPorDefecto`. Lista cerrada por CHECK en la
+  // migración (la misma de lib/facturacion/alicuotas.ts).
+  alicuotaIva   Decimal?     @map("alicuota_iva") @db.Decimal(4, 2)
   // En qué moneda está cargado `precio`. Con USD, `precio` NO son pesos: son
   // dólares, y la conversión se hace recién al vender, con la cotización que
   // se tipea en ese momento. El default cubre todo lo cargado antes de este
@@ -870,6 +885,88 @@ model ConfiguracionFiscal {
   @@map("configuraciones_fiscales")
 }
 
+enum TipoComprobanteFiscal {
+  FACTURA
+  // La usa el plan 3 (anulación); entra ahora para no migrar dos veces.
+  NOTA_DE_CREDITO
+
+  @@map("tipo_comprobante_fiscal")
+}
+
+enum EstadoComprobante {
+  PENDIENTE
+  AUTORIZADO
+  RECHAZADO
+  INDETERMINADO
+  EN_CONFLICTO
+  CERRADO_SIN_EMITIR
+
+  @@map("estado_comprobante")
+}
+
+// La condición frente al IVA del RECEPTOR. No es `CondicionFiscal` (la del
+// emisor): acá existe CONSUMIDOR_FINAL y no puede ser emisor.
+enum CondicionReceptor {
+  CONSUMIDOR_FINAL
+  MONOTRIBUTO
+  RESPONSABLE_INSCRIPTO
+  EXENTO
+  NO_ALCANZADO
+
+  @@map("condicion_receptor")
+}
+
+// Un intento de facturar una venta ante ARCA. `id` ES la idempotencyKey de
+// `facturas`: un reintento con el mismo id nunca emite dos veces.
+//
+// Los datos del emisor y del receptor son COPIAS congeladas: una factura
+// emitida no cambia si después cambia la configuración o el cliente.
+//
+// A lo sumo UNA factura viva (PENDIENTE, INDETERMINADO o AUTORIZADO) por venta:
+// lo garantiza el índice único PARCIAL `comprobantes_fiscales_una_factura_viva`
+// de la migración, que Prisma no sabe expresar (mismo patrón que
+// `suscripciones`: el índice vive sólo en el SQL a mano). Una RECHAZADA o
+// CERRADA_SIN_EMITIR no cuenta, así que se puede volver a intentar.
+model ComprobanteFiscal {
+  id                String                @id @default(uuid(7)) @db.Uuid
+  tenantId          String                @map("tenant_id") @db.Uuid
+  ventaId           String                @map("venta_id") @db.Uuid
+  tipo              TipoComprobanteFiscal
+  estado            EstadoComprobante     @default(PENDIENTE)
+  cuitEmisor        String                @map("cuit_emisor")
+  puntoDeVenta      Int                   @map("punto_de_venta")
+  clase             String
+  // El código de ARCA (11 = Factura C).
+  tipoComprobante   Int                   @map("tipo_comprobante")
+  numero            Int?
+  cae               String?
+  caeVencimiento    DateTime?             @map("cae_vencimiento") @db.Date
+  // La del input, fija: un reintento no la corre.
+  fecha             DateTime              @db.Date
+  importe           Decimal               @db.Decimal(12, 2)
+  receptorCondicion CondicionReceptor     @map("receptor_condicion")
+  receptorCuit      String?               @map("receptor_cuit")
+  receptorDni       String?               @map("receptor_dni")
+  // El `EntradaFiscal` congelado.
+  entrada           Json
+  qrUrl             String?               @map("qr_url")
+  // Ya traducido para la persona.
+  detalleError      String?               @map("detalle_error")
+  originalId        String?               @map("original_id") @db.Uuid
+  pedidoPorId       String                @map("pedido_por_id") @db.Uuid
+  creadoEn          DateTime              @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime              @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  venta     Venta               @relation(fields: [ventaId], references: [id], onDelete: Restrict)
+  pedidoPor User                @relation("ComprobantesPedidos", fields: [pedidoPorId], references: [id], onDelete: Restrict)
+  original  ComprobanteFiscal?  @relation("NotaDeCreditoDeOriginal", fields: [originalId], references: [id], onDelete: Restrict)
+  notas     ComprobanteFiscal[] @relation("NotaDeCreditoDeOriginal")
+
+  @@index([tenantId, ventaId])
+  @@map("comprobantes_fiscales")
+}
+
 // El store de la librería `facturas`: reservas de número, tickets de acceso a
 // ARCA y el bloqueo de cada secuencia. La forma de la tabla la fija la
 // librería (node_modules/facturas/docs/guides/avoid-duplicates.md).
@@ -1229,11 +1326,12 @@ model Venta {
   usuario    User     @relation("VentasHechas", fields: [usuarioId], references: [id], onDelete: Restrict)
   anuladaPor User?    @relation("VentasAnuladas", fields: [anuladaPorId], references: [id], onDelete: Restrict)
 
-  items       VentaItem[]
-  pagos       Pago[]
-  movimientos MovimientoStock[]
-  unidades    UnidadDeArticulo[]
-  ediciones   EdicionDeVenta[]
+  items        VentaItem[]
+  pagos        Pago[]
+  movimientos  MovimientoStock[]
+  unidades     UnidadDeArticulo[]
+  ediciones    EdicionDeVenta[]
+  comprobantes ComprobanteFiscal[]
 
   @@unique([tenantId, numero])
   @@unique([tenantId, claveIdempotencia])
