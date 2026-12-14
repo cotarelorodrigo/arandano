@@ -2799,7 +2799,10 @@ que abrió el ciclo ("crédito en 1 pago 10 %, crédito en cuotas 40 %").
   Queda anotado en `docs/correcciones-pendientes-del-pen.md`, entrada 22. El
   layout, la card y el título reusan los roles que las otras cinco pantallas de
   tabla ya comparten.
-- **Y es la única pantalla de la aplicación sin su rediseño de teléfono.** En el
+- ~~**Y es la única pantalla de la aplicación sin su rediseño de teléfono.**~~
+  **Ya no es cierto**: el teléfono muestra los planes como tarjetas
+  (`TarjetasDePlanes`, `formularios.tsx`), así que la deuda de abajo quedó
+  saldada en algún ciclo posterior. Se conserva el texto como historia. En el
   teléfono las dos cards se apilan y la tabla scrollea adentro de la suya, en vez
   de volverse tarjetas con el patrón `lg:contents` que las otras cinco tablas
   comparten desde el ciclo del teléfono: es legible y operable, no es el
