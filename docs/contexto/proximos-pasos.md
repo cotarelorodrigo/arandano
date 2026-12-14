@@ -4227,9 +4227,11 @@ Y del producto:
   unos 10 minutos (2 en producción), que es por lo que el ticket vive en
   `arca_store` y no en memoria.
 
-  **Lo que quedó pendiente.** El ensayo de representación con un segundo CUIT
-  (necesita al dueño en WSASS): hasta entonces la representación está probada
-  sólo en su mitad negativa. Decidir con qué CUIT opera Arándano en producción.
+  **Lo que quedó pendiente.** ~~El ensayo de representación con un segundo
+  CUIT~~ **hecho el 2026-12-14**, sólo lectura: con la autorización de WSASS
+  para un CUIT ajeno, ARCA contestó representándolo (detalle en *Lo primero que
+  hay que verificar* del spec); emitir representando queda para el plan 2.
+  Decidir con qué CUIT opera Arándano en producción.
   Vigilar el vencimiento del certificado. Que el contador revise la regla de
   reparto del importe entre alícuotas antes del plan 2.
 

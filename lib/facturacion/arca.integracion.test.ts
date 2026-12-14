@@ -12,7 +12,17 @@ import { describe, it, expect } from 'vitest'
  *
  * Sólo LEE: `ultimoAutorizado` no reserva número ni emite. Necesita
  * `DATABASE_URL` apuntando a una base que ya tenga `arca_store` (ahí guarda el
- * ticket de acceso).
+ * ticket de acceso). La de `.env.dev` dice `@postgres:5432`, el nombre del
+ * contenedor, que desde el host no resuelve —el síntoma es "WSAA session store
+ * get failed", no un error de ARCA—: desde afuera se pasa con el puerto que el
+ * stack dev publica en Tailscale, `@100.64.81.63:5433`, y como `--env-file` no
+ * pisa lo que ya está en el entorno, alcanza con ponerla adelante:
+ *
+ *   DATABASE_URL=<la de .env.dev con @100.64.81.63:5433> ARCA_INTEGRACION=1 …
+ *
+ * El caso del CUIT representado se enciende con
+ * `ARCA_CUIT_REPRESENTADO_DE_PRUEBA`: pasó el 2026-12-14 con el …3001 que el
+ * dueño autorizó en WSASS (ver *Lo primero que hay que verificar* del spec).
  */
 const encendido = process.env.ARCA_INTEGRACION === '1'
 
