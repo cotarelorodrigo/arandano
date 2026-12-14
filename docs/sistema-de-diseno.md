@@ -86,14 +86,11 @@ sistema— y no el dato que cada pantalla en particular existe para mostrar.
 | Superficie | Qué ancla |
 |---|---|
 | Paño del login (`app/login/persiana.module.css`) | El nombre del local |
-| Franja de cierre del sitio (`app/sitio/cierre.module.css`) | La conversión |
 | Avatar del pie del sidebar (`components/shell/sidebar-arandano.tsx`) | Quién está adentro — en las diez pantallas, no en una sola |
 | Banda del total en `/vender` | El importe que se dice en voz alta |
 | Tile "Total del período" en `/ventas` | Lo que entró en el período |
 | Bloque de stock en la ficha de un artículo | Cuánto hay |
 | Estado actual en la ficha de una orden | En qué anda el equipo |
-| Banda del total del carrito del héroe, landing (`app/sitio/retrato.tsx`) | El importe que se dice en voz alta, otra vez — es el mismo dato y el mismo rol que en `/vender` |
-| Franja del video, landing (`app/sitio/video.module.css`) | El video de presentación — la sección existe para él, y una imagen en movimiento se mira en una sala oscura |
 | Banda de la diferencia en `/plan-canje` (`app/(app)/plan-canje/calculadora.tsx`) | Lo que el cliente pone encima de su usado — otro importe que se dice en voz alta en el mostrador, con el mismo markup y el mismo rol tipográfico que la banda del total de `/vender` |
 
 **Y eso reescribe "no se usa dos veces en la misma vista", sin aflojarlo.** La
@@ -107,6 +104,12 @@ del total de `/vender` esa pantalla va a mostrar **dos** superficies de
 una regresión de esta regla: una ancla quién sos, la otra ancla qué estás
 mirando. `--marca` **sigue sin ser** un fondo de pantalla y **sigue sin**
 entrar en nada que no sea una identidad o un dato principal — eso no cambió.
+
+> **Historia (2026-12-14).** Lo que sigue sobre la landing describe la que se
+> reemplazó ese día por el diseño de Juice, y ninguna de sus tres superficies
+> de `--marca` existe más: la landing nueva no usa los tokens de la aplicación
+> (ver *La landing sale de Juice*, más abajo). Queda escrito por el
+> razonamiento, que sigue valiendo para las anclas de la aplicación.
 
 **Y la landing del ápex volvió a tener DOS superficies, no tres (rediseño de
 la landing).** Vale registrar el recorrido, porque la corrección la disparó la
@@ -292,7 +295,7 @@ compara contra los tokens reales, y revisa que los SVG de `public/marca` y
 
 | Pieza | Dónde vive | Cuándo se usa |
 |---|---|---|
-| Logo con nombre | `public/marca/arandano-logo-horizontal.svg` | Donde la marca se presenta sola y hay 24 px de alto o más: la Nav de la landing |
+| Logo con nombre | `public/marca/arandano-logo-horizontal.svg` | Donde la marca se presenta sola y hay 24 px de alto o más. La landing ya no lo usa desde el 2026-12-14: lleva el `Personaje` con el nombre escrito en la letra de Juice |
 | `Personaje` | `components/marca/personaje.tsx` | El logo sin nombre, quieto. Por debajo de 24 px, o al lado de un texto que ya dice "Arándano": pie de la landing, paño del login, tarjeta social. `variante="oscuro"` sobre `--marca` |
 | `Mascota` | `components/marca/mascota.tsx` | El personaje animado. Para pantallas que se miran un momento y no tienen otra cosa que mostrar: 404 y sin conexión |
 | Favicon | `app/favicon.ico`, `app/icon.svg` | La pestaña del navegador, en el ápex y en cada local |
@@ -408,6 +411,32 @@ térmica no puede quemar.
 **Qué la haría caducar**: que el ticket deje de imprimirse y pase a ser sólo una
 pantalla, o que aparezca una impresora a color. Ninguna de las dos está prevista.
 
+### La landing sale de Juice
+
+Desde el 2026-12-14 la landing del ápex (`app/sitio/`) **no usa este sistema**:
+ni los tokens de color, ni Archivo, ni la escala, ni el radio. Tiene el suyo
+—DM Sans, crema `#f8f4ec`, coral `#e45d4a`, paneles oscuros sobre fotos— y
+vive entero en `app/sitio/landing.module.css`, que es el `<style>` de la
+página que diseñó Juice con un solo cambio mecánico: el alcance (todo cuelga
+de la raíz `.sitio`, así que nada se filtra a la aplicación).
+
+**Por qué**: el dueño del producto decidió que todo diseño visual salga primero
+de Juice y se construya desde ahí sin restilar. Para las pantallas de la
+aplicación eso choca con este documento y es una decisión abierta; para la
+landing no hay choque, porque es material de marketing que se mira una vez y
+no una pantalla que se opera ocho horas — la razón de casi todas las reglas de
+arriba no aplica.
+
+**Qué sí sigue mandando ahí**: los hechos. Los precios y lo que incluye cada
+plan salen de la base, el estado de los módulos de `app/sitio/datos.ts`, y la
+marca es el `Personaje`. Donde Juice afirmó algo que el producto no hace, se
+corrigió el texto y nada más; cada corrección está escrita al lado del dato y
+`app/sitio/landing.test.tsx` la fija.
+
+**Qué la haría caducar**: un rediseño de la landing que vuelva a salir de este
+sistema, o que la decisión abierta sobre Juice y la aplicación se resuelva en
+sentido de que Juice manda también sobre los tokens.
+
 ## Tipografía
 
 **La pila del sistema**, que es la que Tailwind define para `font-sans`:
@@ -484,6 +513,10 @@ esta tabla. Lo que sí es nuevo es el H1 "Entrar" del login (28 px/600, sin
 `font-stretch` propio, en `app/login/persiana.module.css`). Con este último
 son **quince** los roles que Archivo cubre en total.
 
+> **Historia (2026-12-14).** Los roles de la landing de este párrafo y del
+> siguiente salieron de la tabla de la escala: la landing de Juice no usa
+> Archivo (ver *La landing sale de Juice*).
+
 **La landing (Tasks 3-5 del cierre del rediseño) sumó siete roles más**,
 todos en `app/sitio/secciones.tsx` salvo donde se aclara. Seis de los siete no
 le piden nada al eje `wdth` (mismo motivo que Cobro y los roles de /ventas).
@@ -549,13 +582,6 @@ roles es señal de que falta una decisión, no de que falte un tamaño.
 | **Conteo de chip** — chips de filtro del tablero de /servicio-tecnico | Archivo | 12 px en la pastilla de escritorio; 17 px en la card de la grilla del teléfono, donde el conteo pasa a ser el dato principal y el rótulo baja a 10 px | 700 en escritorio; 600 en el teléfono |
 | **Número de paso** — los tres pasos del diálogo "Instalar en tu iPhone", adentro de su círculo de 22 px en `--accent` | Archivo | 12 px en los dos anchos | 700, `--primary` |
 | **H1 de login** — título "Entrar" del formulario | Archivo | 26 px en el teléfono, 28 px en escritorio | 600 |
-| **H1 del Hero** — "Todo el local en un solo lugar", landing | Archivo | 36 px en el teléfono, 62 px en escritorio | 600 sin tracking en el teléfono; 700 y tracking -2 px en escritorio; `font-stretch: 78%` |
-| **Título de sección** — H2 compartido por Módulos, Rubros y Planes, landing | Archivo | 26 px en el teléfono, 38 px en escritorio | 600 sin tracking en el teléfono; 700 y tracking -1 px en escritorio |
-| **H2 del Cierre** — "El alta es instantánea", landing | Archivo | 28 px en el teléfono, 44 px en escritorio | 600 sin tracking en el teléfono; 700 y tracking -1.4 px en escritorio |
-| **H2 del Video** — "Mirá cómo funciona, en 36 segundos", landing, sobre la franja de `--marca` | Archivo | 26 px en el teléfono, 38 px en escritorio | 700 en los dos anchos, sin tracking — no es el Título de sección: la maqueta (`KgQXc`, `wWWmm`) no le da el -1 px ni baja a 600 en el teléfono |
-| **Título de la card Núcleo** — landing | Archivo | 17 px en el teléfono, 20 px (`text-xl`) en escritorio | 600 |
-| **Título de card de módulo** — Órdenes de trabajo / Turnos / Gastronomía, landing | Archivo | 19 px | 600 |
-| **Monto del plan** — precio de cada card en Planes, landing | Archivo | 32 px | 700, tracking -1 px |
 
 <!-- escala:fin -->
 

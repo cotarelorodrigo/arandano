@@ -32,23 +32,24 @@ Rediseñada entera en el ciclo de la landing (2026-09-04). El ciclo anterior
 landing). El motivo son tres problemas nombrados: se veía genérica, no
 convertía, y describía un producto de hace un mes.
 
-Las ocho secciones viven ahora en cinco archivos —`app/sitio/nav.tsx` (el
-marco), `hero.tsx`, `video.tsx` (con el reproductor en `reproductor.tsx`),
-`secciones.tsx` (Módulos, Rubros, Planes, Cierre) y `base.tsx` (lo
-compartido)— y el contenido en `datos.ts`, aparte del marcado.
+**Rediseñada otra vez el 2026-12-14, desde Juice**, por pedido del dueño del
+producto (todo diseño visual sale primero de Juice). Lo de arriba y buena parte
+de lo de abajo describe la landing anterior y queda como historia; la vigente es
+la de este párrafo. El marcado y el CSS son los de la página de Juice
+(`app/sitio/landing.tsx` y `landing.module.css`), sin restilar; las islas de
+cliente en `interacciones.tsx` (diálogos, pestañas del panel de ventas,
+entrada del hero, revelado por scroll, parallax de Precios); los hechos en
+`datos.ts` y los números de ejemplo en `muestra.ts`. Se fueron el punto de
+venta operable del héroe y el video: Juice no los dibuja.
 
 **Qué se puede hacer**
 
-- En `arandano.app`: leer qué es el producto —ocho secciones: Nav, Hero,
-  Video, Módulos, Rubros, Planes, Cierre, Pie—, **operar el punto de venta del
-  héroe**, **mirar el video de presentación** (36 segundos, sin audio, con
-  cuatro capítulos que saltan adentro del mismo reproductor), y dejar un contacto (WhatsApp o mail, un solo campo). "Entrar a mi
-  local" (Nav) revela un campo de subdominio para quien ya es cliente y se
-  olvidó de su dirección.
-- **Operar el carrito** quiere decir operarlo: subir y bajar cantidades, sacar
-  una línea, verlo avisar cuando la cantidad pedida supera el stock, y reponer
-  la venta para volver al estado inicial. El total se rehace con el mismo
-  formateo de plata que corre en `/vender`.
+- En `arandano.app`: leer qué es el producto —hero, los doce rubros, ventas,
+  stock y caja sobre fotos, módulos, rubros con foto, catálogo/ARCA/bot,
+  precios y cierre—, cambiar de pestaña en el panel "Ventas de hoy", y dejar
+  un contacto (WhatsApp o mail, un solo campo) en el diálogo "Probá Arándano
+  5 días gratis", que abren todos los botones de prueba. "Ya tengo cuenta"
+  abre un diálogo que lleva a la dirección del local.
 - En `flor.arandano.app`: nada — redirige según el rol de la sesión (o a
   `/login` si no hay una): un `DUENO` a `/dashboard`, un `EMPLEADO` a
   `/vender`. `destinoAlEntrar` (`lib/auth/destino.ts`) es la única fuente de

@@ -1,27 +1,17 @@
-import {
-  Bot, CalendarClock, Car, Coffee, Dog, Hammer, HeartPulse, Leaf, Scissors,
-  Shirt, ShoppingCart, Smartphone, Stethoscope, Store, Utensils, Wallet, Wrench, Zap,
-} from 'lucide-react'
 import type { ClavePlan } from '@/generated/prisma/enums'
 
 /**
- * El contenido de la landing: qué hace el producto, para qué rubros y a qué
- * precio.
+ * Los HECHOS de la landing: qué hace el producto, para qué rubros y a qué
+ * precio. Lo inventado para ilustrar (los números de los paneles, los
+ * productos del stock) vive aparte, en `./muestra`, para que nadie confunda un
+ * ejemplo con una promesa.
  *
- * VIVE APARTE DE LAS SECCIONES a propósito. `secciones.tsx` llegó a 764 líneas
- * con ocho secciones y tres arrays adentro, que es justo lo que CLAUDE.md
- * describe como señal de que un archivo hace demasiado. Separar el DATO del
- * MARCADO además deja que un test afirme sobre el contenido —cuántos rubros
- * hay, qué módulos esperan— sin renderizar nada.
+ * El diseño y el copy salen de Juice (2026-12-14, ver landing.module.css).
+ * Acá queda lo que el copy de Juice no puede decidir solo: el estado de cada
+ * módulo, qué rubro espera qué, qué planes se ofrecen. Donde Juice afirmó algo
+ * que el producto no hace, el texto de este archivo es la corrección — cada
+ * una con su porqué al lado.
  */
-
-/**
- * Las ocho piezas del núcleo, en el orden del `.pen` (nodo `J29KtQ`).
- */
-export const NUCLEO = [
-  'Clientes', 'Catálogo', 'Inventario', 'Ventas', 'Caja ARS/USD',
-  'Facturación ARCA', 'Catálogo público', 'Bot',
-]
 
 export type ClaveDeModulo = 'ordenes' | 'turnos' | 'gastronomia'
 type EstadoModulo = 'Disponible' | 'En camino'
@@ -30,69 +20,121 @@ type EstadoModulo = 'Disponible' | 'En camino'
  * Los tres módulos activables, con su ESTADO como dato y no como texto fijo
  * repetido: hoy Órdenes de trabajo está construido y Turnos y Gastronomía no
  * (CLAUDE.md, "Roadmap de producto"). El día que Turnos se entregue, cambia
- * acá y en ningún otro lado.
+ * acá y en ningún otro lado: la insignia de la sección Módulos y el aviso de
+ * los rubros que lo esperan se derivan de este campo.
+ *
+ * El `detalle` de Órdenes de trabajo NO es el de Juice. Juice escribió que el
+ * presupuesto "se le manda al cliente por WhatsApp para que lo apruebe" y que
+ * el trabajo "cierra con la factura": la app registra la aprobación a mano
+ * (una nota, como "el cliente aceptó por WhatsApp") y cierra con el cobro.
+ * Una landing que promete un envío automático que no existe es la clase de
+ * promesa que este archivo existe para impedir.
  */
 export const MODULOS: {
   clave: ClaveDeModulo
-  icono: typeof Wrench
   titulo: string
   detalle: string
-  rubros: string
   estado: EstadoModulo
 }[] = [
   {
     clave: 'ordenes',
-    icono: Wrench,
     titulo: 'Órdenes de trabajo',
-    detalle: 'Ingreso, diagnóstico, presupuesto, aprobación del cliente, repuestos y cierre.',
-    rubros: 'Servicio técnico · Electricista · Plomería · Refrigeración',
+    detalle:
+      'Ingresá el equipo o el problema, cargá el diagnóstico y el presupuesto, y registrá la aprobación del cliente. Después seguís el trabajo paso a paso, con sus repuestos, y cerrás con el cobro.',
     estado: 'Disponible',
   },
   {
     clave: 'turnos',
-    icono: CalendarClock,
     titulo: 'Turnos',
-    detalle: 'Agenda, disponibilidad, profesionales y recordatorio automático por bot.',
-    rubros: 'Peluquería · Estética · Consultorio · Taller · Veterinaria',
+    detalle: 'Agendá turnos, manejá la disponibilidad y recordá automáticamente por bot.',
     estado: 'En camino',
   },
   {
     clave: 'gastronomia',
-    icono: Utensils,
     titulo: 'Gastronomía',
-    detalle: 'Mesas, comandas, pantalla de cocina y recetas que descuentan insumos.',
-    rubros: 'Bar · Cafetería · Restó · Delivery',
+    detalle: 'Manejá mesas, comandas y recetas. Lo que sale a la mesa descuenta el stock.',
     estado: 'En camino',
   },
 ]
 
 /**
- * Los doce rubros, en el orden del `.pen` (nodo `tr8lP`).
+ * Los doce rubros: la fila de íconos de arriba de la página.
  *
- * QUÉ CAMBIÓ Y POR QUÉ. Cada rubro declara ahora QUÉ MÓDULOS activa, como
- * lista de claves, en vez de traer escrita la frase "Núcleo + Turnos". El
- * texto y la disponibilidad se derivan de `MODULOS`, que es el único lugar
- * donde vive el estado de cada módulo.
+ * Cada rubro declara QUÉ MÓDULOS activa, como lista de claves, y lo que le
+ * falta se deriva de `MODULOS` (`loQueFalta`). El dibujo de cada ícono vive
+ * en landing.tsx, al lado del marcado, porque es SVG y no dato.
  *
- * No es prolijidad: hasta el rediseño, cuatro rubros anunciaban "Núcleo +
- * Turnos" bajo un título que dice "Tu rubro ya está adentro", mientras la
- * sección de arriba decía que Turnos está En camino. Un dueño de peluquería
- * leía que su rubro ya estaba y no estaba. Con el texto derivado, esa
- * contradicción no se puede volver a escribir.
+ * Juice dibujó doce discos con "Gastronomía" y sin "Electricista y
+ * plomería". Gastronomía es un módulo, no un rubro (el rubro es "Bar y
+ * cafetería", que ya estaba), así que el disco pasa a ser el de electricista,
+ * dibujado con el mismo trazo de 1.2 que los otros once.
  */
-export const RUBROS: { icono: typeof Smartphone; titulo: string; modulos: ClaveDeModulo[] }[] = [
-  { icono: Smartphone, titulo: 'Celulares y servicio técnico', modulos: ['ordenes'] },
-  { icono: Store, titulo: 'Kiosco y autoservicio', modulos: [] },
-  { icono: Shirt, titulo: 'Ropa e indumentaria', modulos: [] },
-  { icono: Hammer, titulo: 'Ferretería', modulos: [] },
-  { icono: Dog, titulo: 'Pet shop', modulos: [] },
-  { icono: Leaf, titulo: 'Dietética', modulos: [] },
-  { icono: Scissors, titulo: 'Peluquería y estética', modulos: ['turnos'] },
-  { icono: Stethoscope, titulo: 'Veterinaria', modulos: ['turnos'] },
-  { icono: Car, titulo: 'Taller mecánico', modulos: ['turnos', 'ordenes'] },
-  { icono: Zap, titulo: 'Electricista y plomería', modulos: ['ordenes'] },
-  { icono: HeartPulse, titulo: 'Consultorio', modulos: ['turnos'] },
-  { icono: Coffee, titulo: 'Bar y cafetería', modulos: ['gastronomia'] },
+export const RUBROS: { titulo: string; modulos: ClaveDeModulo[] }[] = [
+  { titulo: 'Celulares y servicio técnico', modulos: ['ordenes'] },
+  { titulo: 'Kiosco y autoservicio', modulos: [] },
+  { titulo: 'Ropa e indumentaria', modulos: [] },
+  { titulo: 'Ferretería', modulos: [] },
+  { titulo: 'Pet shop', modulos: [] },
+  { titulo: 'Dietética', modulos: [] },
+  { titulo: 'Peluquería y estética', modulos: ['turnos'] },
+  { titulo: 'Veterinaria', modulos: ['turnos'] },
+  { titulo: 'Taller mecánico', modulos: ['turnos', 'ordenes'] },
+  { titulo: 'Electricista y plomería', modulos: ['ordenes'] },
+  { titulo: 'Consultorio', modulos: ['turnos'] },
+  { titulo: 'Bar y cafetería', modulos: ['gastronomia'] },
+]
+
+/**
+ * Las seis tarjetas con foto de "Arándano se adapta a tu negocio".
+ *
+ * Dos de las seis (Veterinaria y Gastronomía) son rubros que hoy esperan un
+ * módulo En camino. Juice las presentaba igual que las demás, bajo un título
+ * que dice que Arándano "se adapta": un dueño de veterinaria leía que su rubro
+ * ya estaba. Por eso cada tarjeta declara sus módulos y la página le cuelga el
+ * aviso ("Turnos en camino") a la que le falta alguno — la misma
+ * contradicción que el rediseño anterior había cerrado y que no puede volver.
+ *
+ * La foto de Gastronomía es un sillón de barbería con una cafetería al fondo:
+ * mezcla dos rubros. Queda hasta que haya otra (ver el reporte del ciclo en
+ * docs/contexto/proximos-pasos.md).
+ */
+export const SECTORES: { titulo: string; imagen: string; alt: string; modulos: ClaveDeModulo[] }[] = [
+  {
+    titulo: 'Servicio técnico',
+    imagen: '/sitio/rubro-servicio-tecnico.jpg',
+    alt: 'Mesa de servicio técnico de celulares',
+    modulos: ['ordenes'],
+  },
+  {
+    titulo: 'Kiosco / Autoservicio',
+    imagen: '/sitio/rubro-kiosco.jpg',
+    alt: 'Pasillo de kiosco y autoservicio',
+    modulos: [],
+  },
+  {
+    titulo: 'Indumentaria',
+    imagen: '/sitio/rubro-indumentaria.jpg',
+    alt: 'Perchero de local de indumentaria luminoso',
+    modulos: [],
+  },
+  {
+    titulo: 'Ferretería',
+    imagen: '/sitio/rubro-ferreteria.jpg',
+    alt: 'Pasillo de ferretería',
+    modulos: [],
+  },
+  {
+    titulo: 'Veterinaria',
+    imagen: '/sitio/rubro-veterinaria.jpg',
+    alt: 'Camilla blanca de consultorio veterinario',
+    modulos: ['turnos'],
+  },
+  {
+    titulo: 'Gastronomía',
+    imagen: '/sitio/rubro-gastronomia.jpg',
+    alt: 'Sillón de barbería en un local con cafetería al fondo',
+    modulos: ['gastronomia'],
+  },
 ]
 
 export function moduloPorClave(clave: ClaveDeModulo) {
@@ -101,169 +143,75 @@ export function moduloPorClave(clave: ClaveDeModulo) {
   return modulo
 }
 
-/** Qué activa un rubro, escrito: "Núcleo" solo, o "Núcleo + X + Y". */
-export function queActiva(modulos: ClaveDeModulo[]): string {
-  if (modulos.length === 0) return 'Núcleo'
-  return `Núcleo + ${modulos.map((clave) => moduloPorClave(clave).titulo).join(' + ')}`
-}
-
 /** Los módulos de un rubro que todavía no están construidos. Vacío quiere
  *  decir que ese rubro funciona hoy, entero. */
 export function loQueFalta(modulos: ClaveDeModulo[]) {
   return modulos.map(moduloPorClave).filter((modulo) => modulo.estado === 'En camino')
 }
 
+/** El aviso de una tarjeta de rubro, o null si funciona hoy: "Turnos en
+ *  camino", "Gastronomía en camino". */
+export function avisoDeRubro(modulos: ClaveDeModulo[]): string | null {
+  const faltan = loQueFalta(modulos)
+  if (faltan.length === 0) return null
+  return `${faltan.map((modulo) => modulo.titulo).join(' y ')} en camino`
+}
+
 /** Los vigentes por clave, como los lee la página de `precios_de_plan`. Un
- *  plan que falta acá no se ofrece (ver `Planes`). */
+ *  plan que falta acá no se ofrece (ver `Planes` en landing.tsx). */
 export type PreciosDeLista = Partial<Record<ClavePlan, number>>
 
 /** Lo que da cada plan, como lo arma `incluyeDePlanes` del catálogo. */
 export type IncluyeDePlanes = Partial<Record<ClavePlan, string[]>>
 
-export type Plan = {
-  nombre: string
-  /** Con qué fila de `planes_comerciales` se cruza para sacar el precio.
-   *
-   *  EL NÚMERO NO VIVE ACÁ desde el ciclo de suscripción (spec
-   *  2026-12-02-suscripcion-mercado-pago, "Subir un precio"): vive en
-   *  `precios_de_plan`, que es lo que se cobra. Con el precio escrito también
-   *  acá, una suba dejaba a la landing cotizando el viejo sin que nada avise.
-   *  Los textos (`detalle`, `incluye`) sí se quedan: no son plata.
-   *
-   *  null en Premium: no está en las tablas, no hay número que escribir, y un
-   *  "$" suelto delante de "A medida" se lee como un precio roto. */
-  clave: ClavePlan | null
-  textoSinPrecio?: string
-  periodo: string
-  detalle: string
-  /** Sólo en Premium, que no tiene filas en el catálogo. Los otros tres
-   *  salen de `incluyeDePlanes` (ver el comentario de `PLANES`). */
-  incluye?: string[]
-  accion: string
-  destacado?: boolean
-}
-
 const LISTA = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
 
 /**
- * El importe sin signo, ya agrupado: el `$` se dibuja aparte, con su propio
- * rol tipográfico, igual que en la banda del total del punto de venta.
- *
- * SIN DECIMALES, y no es una inconsistencia con `formatearPrecio`: una venta
- * se cobra al centavo y una lista de precios se cotiza en pesos enteros (por
- * eso `planes:precio` sólo acepta enteros). Lo que el rediseño sí unificó es la
- * TIPOGRAFÍA de la plata — acá y en el carrito el número se escribe con la
- * misma cara angosta y cifras tabulares de `components/importe.module.css`.
+ * El importe sin signo, ya agrupado ("24.900"). En pesos enteros, porque una
+ * lista de precios se cotiza en pesos enteros (`planes:precio` sólo acepta
+ * enteros). El `$ ` lo pone la tarjeta, como lo escribió Juice.
  */
 export function montoDeLista(monto: number): string {
   return LISTA.format(monto)
 }
 
 /**
- * Los cuatro planes de la maqueta (design/arandano.pen, nodo `ZEntb`), sin el
- * precio: ése lo pone la base (ver `Plan.clave`).
+ * Los tres planes con precio, en el orden de la escalera.
  *
- * QUÉ INCLUYE CADA PLAN NO SE ESCRIBE ACÁ (BASICO, NEGOCIO, PROFESIONAL): sale
- * del catálogo de la base —`funciones` y `funciones_de_plan`— por
- * `incluyeDePlanes` (lib/planes/para-precios.ts), la misma fuente de la que el
- * servidor decide qué puede hacer cada local. Con la lista escrita también acá,
- * mover una función de plan dejaba la tarjeta prometiendo lo viejo (spec
- * 2026-12-03-funciones-por-plan, decisión 8). Quedan a mano el nombre, el
- * período, el detalle, la acción y la tarjeta Premium entera, que es a medida
- * y no tiene filas.
+ * EL PRECIO NO VIVE ACÁ: sale de `precios_de_plan`, que es lo que se cobra
+ * (spec 2026-12-02-suscripcion-mercado-pago, "Subir un precio"). Tampoco la
+ * lista de lo que incluye cada uno: sale del catálogo de funciones
+ * (`incluyeDePlanes`, spec 2026-12-03-funciones-por-plan, decisión 8), la
+ * misma fuente de la que el servidor decide qué puede hacer cada local. Juice
+ * había escrito sus propias listas; la tarjeta muestra la de la base.
  *
- * LA ESCALERA ES ACUMULATIVA, y por eso cada plan sólo lista lo que AGREGA:
- * "Todo lo del Básico" y "Todo lo del Negocio" hacen el resto. La arma
- * `incluyeDePlanes`: cantidades, "Todo lo del <anterior>" y los interruptores
- * que el anterior no tenía.
- *
- * QUÉ SE MOVIÓ (pedido del dueño del producto): el bot de WhatsApp bajó de
- * Profesional a Negocio, y la facturación ARCA subió de Negocio a Profesional.
- * Vale tener presente la consecuencia comercial, porque no es chica en este
- * mercado: emitir factura es obligatorio para buena parte de los comercios
- * argentinos, así que ARCA en Profesional significa que un local que necesita
- * facturar arranca en el plan de arriba.
- *
- * SE FUERON DE LA PÁGINA lo que la app todavía no hace: Instagram (el ciclo del
- * bot construyó WhatsApp y dejó Instagram para más adelante), las sucursales,
- * el seguimiento de ventas frías y el pedido de reseñas. Es la regla "la página
- * no promete lo que la app no hace" (spec 2026-12-03-funciones-por-plan,
- * decisión 8), la misma que este rediseño aplicó en el Hero y en el Cierre: el
- * día que existan, entran como funciones del catálogo y aparecen solas. Vale
- * también para Premium, la única tarjeta escrita a mano: perdió "Sucursales
- * ilimitadas" por lo mismo (`landing.test.tsx` verifica que la página no diga
- * "sucursal" en ningún lado).
+ * EL DESTACADO ES PROFESIONAL, no Negocio como lo dibujó Juice: "Más elegido"
+ * es un dato comercial (CLAUDE.md, "Planes comerciales"), no una elección de
+ * diseño. El tratamiento —la tarjeta crema con la insignia abajo— es el de
+ * Juice, aplicado al plan que corresponde.
  */
+export type Plan = {
+  nombre: string
+  clave: ClavePlan
+  /** La bajada bajo el nombre, sin punto final, como la escribió Juice. */
+  detalle: string
+  destacado?: boolean
+}
+
 export const PLANES: Plan[] = [
-  {
-    nombre: 'Básico',
-    clave: 'BASICO',
-    periodo: 'por mes, IVA incluido',
-    detalle: 'El local chico.',
-    accion: 'Probar 5 días',
-  },
-  {
-    nombre: 'Negocio',
-    clave: 'NEGOCIO',
-    periodo: 'por mes, IVA incluido',
-    detalle: 'El local con equipo.',
-    accion: 'Probar 5 días',
-  },
-  {
-    nombre: 'Profesional',
-    clave: 'PROFESIONAL',
-    periodo: 'por mes, IVA incluido',
-    detalle: 'El más elegido.',
-    accion: 'Probar 5 días',
-    destacado: true,
-  },
-  {
-    nombre: 'Premium',
-    clave: null,
-    textoSinPrecio: 'A medida',
-    periodo: 'hablemos',
-    detalle: 'Infraestructura dedicada.',
-    incluye: ['Usuarios ilimitados', 'VPC propia', 'Soporte prioritario'],
-    accion: 'Hablemos',
-  },
+  { nombre: 'Básico', clave: 'BASICO', detalle: 'El local chico' },
+  { nombre: 'Negocio', clave: 'NEGOCIO', detalle: 'El local con equipo' },
+  { nombre: 'Profesional', clave: 'PROFESIONAL', detalle: 'Para el negocio grande', destacado: true },
 ]
 
-
 /**
- * El video de presentación de la sección Video (`f3fZZ` en escritorio,
- * `EcZt5` en el teléfono).
- *
- * `segundos` no es decorativo: lo usan el H2, el chip de duración y el
- * `aria-label` del botón, y `app/sitio/video.test.tsx` lo compara con la
- * duración que trae el propio archivo. Si el video cambia, el test avisa
- * antes de que el copy prometa un largo que no tiene.
- *
- * El archivo se sirve desde `public/` y no desde YouTube o Vimeo: un embed
- * mete scripts de terceros en la única página que indexamos, y con
- * `preload="none"` el `.mp4` propio no baja un byte hasta el click.
+ * Premium, que no tiene precio ni filas en las tablas: Juice lo convirtió de
+ * tarjeta en las dos líneas de abajo de los planes, y queda así. La pregunta
+ * enumera lo que Premium da de verdad (usuarios ilimitados, VPC propia,
+ * soporte prioritario); la de Juice decía "integraciones", que no es algo
+ * que Premium ofrezca hoy.
  */
-export const VIDEO = {
-  src: '/video/presentacion.mp4',
-  poster: '/video/poster.png',
-  segundos: 36,
+export const A_MEDIDA = {
+  pregunta: '¿Necesitan usuarios ilimitados, infraestructura propia o soporte prioritario?',
+  invitacion: 'Escribinos y lo armamos a medida',
 } as const
-
-/**
- * Los cuatro tramos del video, con el segundo donde empieza cada uno.
- *
- * NO SON LOS DE LA MAQUETA. El `.pen` dibuja "Vender · 0:12", "Servicio
- * técnico · 0:48", "Cierre de caja · 1:30" y "Bot de WhatsApp · 1:42" para un
- * video de 2:04 que no existe: el que hay dura 36 segundos y no muestra ni
- * servicio técnico ni cierre de caja. Estos son los tramos que el video sí
- * tiene, medidos cuadro a cuadro.
- *
- * `desde` es el arranque de la transición de entrada, no el segundo redondo
- * que dice la etiqueta: saltar a 8.0 muestra medio segundo de la placa
- * anterior. La etiqueta redondea (`etiquetaDeTiempo`).
- */
-export const CAPITULOS: { icono: typeof Wrench; titulo: string; desde: number }[] = [
-  { icono: ShoppingCart, titulo: 'Vender', desde: 8.4 },
-  { icono: Wallet, titulo: 'Cobrar y facturar', desde: 14.9 },
-  { icono: Bot, titulo: 'Bot de WhatsApp', desde: 19.9 },
-  { icono: Store, titulo: 'Tu rubro', desde: 25.9 },
-]

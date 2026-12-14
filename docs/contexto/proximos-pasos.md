@@ -4514,6 +4514,46 @@ Y del producto:
   contacto a PostHog; mandarlo por mail al dueño es el propósito del aviso.
   Lo ata `lib/leads/notificar.test.ts`.
 
+- ~~**Rediseñar la landing con Juice.**~~ **Hecho (2026-12-14)**. Pedido del
+  dueño: "usá el MCP de Juice para rediseñar la landing". Juice (generación
+  `gen_GuF9ImNzSSKsLZdTtD0CRjqf`) recibió el contenido real de la landing de
+  entonces —titular, módulos con su estado, doce rubros, planes con los
+  precios de producción— y devolvió una página entera: DM Sans, crema, coral,
+  fotos de locales con paneles oscuros encima. Se portó 1:1 a `app/sitio/`
+  (`landing.tsx` + `landing.module.css`, que es su `<style>` con el alcance
+  colgado de `.sitio` y nada más), y el dueño la aprobó antes del port viendo
+  la página corregida. **Lo único que se cambió son hechos**, cada uno escrito
+  al lado del dato y atado por `app/sitio/landing.test.tsx`: los precios y lo
+  que incluye cada plan salen de la base (como antes); el destacado es
+  Profesional y no Negocio; Premium enumera lo que da y no "integraciones";
+  el menú perdió "Historias" y "Blog" y el pie Instagram/Facebook/LinkedIn,
+  que no existen; un módulo "Ventas B2B" inventado se fue; "AFIP" pasó a
+  ARCA; el bot no promete turnos; Órdenes de trabajo no promete mandar el
+  presupuesto por WhatsApp (la aprobación se registra a mano) ni el stock "a
+  qué proveedor pedirle" (no hay proveedores); los productos de ejemplo
+  perdieron la marca "Nike"; el alta no es "en el momento"; el diálogo perdió
+  el segundo campo ("Nombre o rubro"), que `enviarLead` no guarda; la marca es
+  el `Personaje` y no el ícono que dibujó Juice; el disco "Gastronomía" de la
+  fila de rubros pasó a "Electricista y plomería" (Gastronomía es un módulo).
+  Las tarjetas con foto de Veterinaria y Gastronomía llevan "Turnos/Gastronomía
+  en camino" (`avisoDeRubro`), con la `.plan-badge` de Juice: es la única
+  clase que no dibujó Juice (`.sector-badge`, sólo posición).
+  **Qué se fue**: el punto de venta operable del héroe (`retrato.tsx`,
+  `carrito.ts`), el video (`video.tsx`, `public/video/`), el titular tipeado y
+  los revelados de `movimiento.tsx`, el índice filtrable de rubros, la Nav con
+  Sheet y las tres superficies de `--marca` de la landing. La landing no usa
+  los tokens de la app: `docs/sistema-de-diseno.md`, *La landing sale de
+  Juice*. DM Sans se sirve desde `app/fuentes/` (62 KB, sólo la landing).
+  `next/font/local` no existe bajo vitest: un stub en `vitest.config.mts`
+  (`test/stubs/next-font-local.ts`).
+  **Pendiente**: (1) **verificación a ojo** del port contra la página de Juice
+  —no se pudo sacar capturas en el ciclo—, que va después del merge, en dev,
+  antes del deploy (el stack de dev monta `/root/arandano`, no el worktree): hero (entrada animada, panel anclado abajo a la derecha), pestañas,
+  revelados, parallax, los dos diálogos y el ancho de 800 px; (2) la foto de
+  Gastronomía es un sillón de barbería con una cafetería al fondo, que mezcla
+  dos rubros — si molesta, pedirle a Juice otra con `reference_ids`; (3) seis
+  de los doce rubros tienen tarjeta con foto (los que eligió Juice).
+
 ### Bloqueantes antes del primer tenant real
 
 1. **Completar el healthcheck.** El check de identidad del rol de conexión ya
