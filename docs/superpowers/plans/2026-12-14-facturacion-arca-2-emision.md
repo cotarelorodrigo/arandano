@@ -355,6 +355,7 @@ Comportamiento:
 - `cobrar`: después de `crearVenta` (fuera de su transacción), si `facturar === '1'`: volver a verificar `facturacionDisponible` en el servidor (no confiar en el form), `facturarVenta`, y con su resultado `factura`; un `ErrorFiscal` o `ErrorDeInputFiscal` va a `avisoFactura` (la venta igual se devuelve). Cualquier otro error se loguea con `log.error` y va a `avisoFactura` = "La venta se cobró, pero no pudimos facturarla. Probá desde el detalle." — **nunca** a `error`: la venta ya está cobrada.
 - `AvisosDelCobro` muestra, debajo de "Venta #N cobrada", `textoDelComprobante(factura)` o `avisoFactura`.
 
+- [ ] **Step 0: El diseño del control** — antes de escribir UI, pedirle el diseño a Juice (skill `juice`; preferencia del dueño del 2026-12-14) para el control "Facturar" del panel de cobro y la fila "Comprobante" del detalle (Task 7). Cómo se baja ese resultado a los tokens de `docs/sistema-de-diseno.md` lo decide el dueño antes de ejecutar este plan (ver *Execution*, abajo). Sin el MCP de Juice conectado, frenar y pedir el login, no diseñar a mano.
 - [ ] **Step 1: Write the failing tests** — en `app/(app)/vender/acciones.test.ts` (que ya mockea la sesión; mockear `@/lib/facturacion/arca` y `@/lib/facturacion/disponible`):
   - `cobrar sin facturar no llama a ARCA`: `facturarVenta` no llamado; `factura null`.
   - `cobrar con facturar emite después de crear la venta`: `factura.estado 'AUTORIZADO'`; la venta existe en la base antes de que corra el doble de `emitir` (el doble lo verifica con una consulta).
@@ -422,3 +423,10 @@ Comportamiento:
 - [ ] **Step 5: Commit** — `docs(facturacion): el cierre del plan 2`
 
 Producción sigue apagada al terminar este plan (sin `ARCA_*` en `/srv/arandano/prod/.env`): deployarlo es seguro y no cambia nada para los locales. Encenderla es el paso aparte del spec, decisión 15.
+
+## Execution
+
+Pendiente del dueño antes de arrancar: si en pantallas **dentro** de la app el
+diseño de Juice manda sobre los tokens de `docs/sistema-de-diseno.md`, o sólo da
+la dirección y se construye con los tokens existentes. Afecta sólo a los Tasks 6
+y 7; los Tasks 0–5 y 8 no tienen diseño nuevo y pueden arrancar antes.
