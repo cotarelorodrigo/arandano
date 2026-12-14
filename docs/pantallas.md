@@ -2807,6 +2807,35 @@ que abrió el ciclo ("crédito en 1 pago 10 %, crédito en cuotas 40 %").
   tiene un frame `Móvil / …` del que derivarlo. Deuda declarada, no un olvido —
   misma entrada 22, que además cuenta el defecto de colapso que el merge sí tuvo
   que arreglar (la tabla quedaba en cero de ancho abajo de ~424 px).
+- **La composición sale de Juice; los colores, las fuentes y los radios, de
+  los tokens** (2026-12-14, método de `docs/sistema-de-diseno.md`, *En la
+  aplicación, Juice da dirección y este sistema manda*; generación
+  `gen_uW6GRT8D061r45-1zu4qUMOg`, con la landing y el dashboard como
+  referencia). Juice propuso la misma estructura —tabla ancha a la izquierda,
+  la ayuda en una columna de 360 px a la derecha, las mismas seis columnas—,
+  así que se tomó ritmo y agrupación:
+  - **"Cómo se usa esto" con el mismo encabezado que "Los planes del local"
+    también en escritorio** (borde abajo, rol *Título de card*), en vez del
+    rótulo en negrita adentro del padding que dibuja `E3iYW`: las dos cards se
+    leen como pares, y el título deja de estar escrito dos veces en el DOM.
+  - **Cada ayuda en su propio paño tenue** (`lg:bg-muted`, `rounded-lg`), sólo
+    en escritorio.
+  - **Más aire por fila** en la tabla (14 px, antes 11); la tabla sólo se
+    monta en escritorio, así que el teléfono no cambia.
+  - **El vacío** con el ícono en un cuadro de acento y el título con el rol
+    *Título de card*, como en `/clientes` y `/caja`.
+
+  Lo que **no** se tomó: el recargo como pastilla de color —verde el
+  descuento, lila el recargo— (un descuento no es un estado "ok", y el
+  porcentaje ya lleva su signo); "Baja" en rojo (la baja es lógica y se
+  deshace con "Reactivar" en la misma celda: no es destructiva); las cuotas
+  centradas; el título de la card en 16 px y 700 (sigue el rol *Título de
+  card*); la tabla sin fondo en el encabezado; el ancho máximo de 1280 px
+  centrado. Como features inventadas: una vista previa en vivo del precio de
+  ejemplo dentro del diálogo, el título "Editar plan" (sigue siendo
+  `Editar "<nombre>"`), un toast propio y el marco (barra lateral con
+  "Reportes" y el plan del local). Lo fija `formularios.test.tsx` (*la
+  composición de Juice*).
 
 ## `/plan-canje`
 

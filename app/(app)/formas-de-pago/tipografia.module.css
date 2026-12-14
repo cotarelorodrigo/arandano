@@ -11,8 +11,9 @@
  * `Móvil / Formas de pago` (`NL4Vo`, nodo `yqbGE`: 14 px). Ese 14 del teléfono
  * se repite en todos los frames `Móvil /` y ningún módulo lo sigue: es una
  * diferencia de toda la escala, no de esta pantalla.
- * La card "Cómo se usa esto" reusa esta clase en el teléfono, donde la maqueta
- * le da el mismo encabezado que a "Los planes del local".
+ * La card "Cómo se usa esto" reusa esta clase en los dos anchos (en el
+ * escritorio, desde la composición de Juice del 2026-12-14), y el vacío
+ * "Todavía no hay planes" también, como los vacíos de /clientes y /caja.
  *
  * POR QUÉ UN MÓDULO CSS Y NO `style={{ fontFamily: 'var(--font-archivo)' }}`
  * A MANO: evadiría la vigilancia de test/tipografia.test.ts, que sólo
