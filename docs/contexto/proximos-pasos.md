@@ -4237,6 +4237,53 @@ Y del producto:
   Vigilar el vencimiento del certificado. Que el contador revise la regla de
   reparto del importe entre alícuotas antes del plan 2.
 
+- **Facturación ARCA, plan 2: la emisión.** **Del lado del servidor, hecho;
+  las dos mitades de UI (6b y 7b) esperan la generación de Juice del dueño.**
+  Plan en `docs/superpowers/plans/2026-12-14-facturacion-arca-2-emision.md`.
+  Hecho: Tasks 0 a 5, 6a (actions de /vender y `disponible.ts`), 7a (acciones
+  del detalle, `buscar.ts`, `filasDeResumen`, textos) y 8, más el caso opt-in
+  de `arca.integracion.test.ts` (emite una Factura C de ARS 1 y la reintenta
+  con la misma clave; el controller lo corre a mano contra homologación). El
+  runbook (*Facturación ARCA*) tiene qué hacer con un comprobante
+  `INDETERMINADO` o `EN_CONFLICTO`, y la numeración fiscal quedó cerrada en
+  `riesgos-y-decisiones-abiertas.md`. Producción sigue apagada (sin `ARCA_*`):
+  deployarlo es seguro y no cambia nada para los locales; encenderla es el paso
+  aparte de la decisión 15 del spec.
+
+  **Las decisiones.** *(spec)* La emisión ocurre después del commit de la
+  venta, nunca dentro de la transacción: si ARCA se cae, la venta ya está
+  cobrada. La `idempotencyKey` es `comprobantes_fiscales.id`, no la venta ni un
+  CUIT. El CUIT emisor sale de `configuraciones_fiscales` del tenant de la
+  sesión, nunca del `FormData`. Comprobantes vivos (`PENDIENTE`,
+  `INDETERMINADO`, `AUTORIZADO`): uno por venta, garantizado por índice único
+  parcial.
+
+  **Las llamadas propias.** *(llamada propia)* **Anular una venta con
+  comprobante autorizado queda bloqueado hasta el plan 3** (nota de crédito):
+  anular sin la nota deja a la venta cancelada y a la factura viva ante ARCA.
+  *(llamada propia)* **Reintentar o conciliar un comprobante existente no exige
+  `arca` en el plan**, sólo que el puerto exista: resolver una operación ya
+  empezada no es "emitir uno nuevo", y dejarla colgada es peor. Emitir uno
+  nuevo sí exige las tres (puerto, `arca` en el plan y configuración
+  `VERIFICADA`). *(llamada propia)* **Los ítems de importe 0 se omiten** del
+  comprobante, porque ARCA no acepta renglones en cero. *(de la ejecución)*
+  Facturar, anular y corregir pagos toman primero la fila de la venta
+  `FOR UPDATE`: cierra la carrera entre dos de ellos sobre la misma venta. El
+  parser del receptor vive en `lib/facturacion/receptor.ts`. La alícuota por
+  artículo sólo se ofrece a locales Responsables Inscriptos, y al editar un
+  artículo de un local que no lo es se conserva el valor que ya tenía.
+
+  **Lo que quedó pendiente.** **6b y 7b**, a la espera de Juice (con
+  `reference_ids: ["gen_GuF9ImNzSSKsLZdTtD0CRjqf"]`, y de su página sólo
+  composición, jerarquía, ritmo y densidad; colores, fuentes y radios salen de
+  `app/globals.css`): el switch "Facturar" del cobro en /vender
+  (`FacturarEnElCobro`), y en el detalle de la venta Facturar, Reintentar y Ver
+  QR, el prefill del receptor, el chip del listado y `docs/pantallas.md`. Que el
+  contador revise la regla de reparto del importe entre alícuotas de `armar.ts`.
+  El plan 3 (nota de crédito, que también destraba anular). El certificado de
+  producción con el CUIT del dueño. Y los pasos posteriores al merge:
+  `prisma migrate dev` en main, `setup-db-roles` y `prisma generate`.
+
 - **Cobrarle el plan a cada local con una suscripción de Mercado Pago.**
   **Deployado apagado en `v1.39.0` (2026-12-02, sin credenciales y con todos
   los locales exentos) y verificado contra Mercado Pago el 2026-12-03; la

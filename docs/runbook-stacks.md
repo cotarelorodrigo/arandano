@@ -805,6 +805,26 @@ que ya delegaron y esperan. Por cada uno, con clave fiscal: Administrador de
 Relaciones → aceptar la designación → autorizar el computador fiscal para
 Facturación Electrónica. Después el local toca "Verificar".
 
+**Un comprobante que no se resolvió.** Un `comprobantes_fiscales` queda en
+`INDETERMINADO` cuando ARCA no nos dejó saber si autorizó (se cortó la red, ARCA
+contestó a medias) y en `EN_CONFLICTO` cuando lo que ARCA tiene no coincide con
+lo que mandamos. En los dos casos **no se emite otro comprobante para esa venta
+hasta saber qué pasó con el primero**: el número pudo haberse consumido, y
+emitir de nuevo es el camino a facturar dos veces la misma venta. Lo habitual es
+que "Reintentar" lo resuelva solo. Si queda trabado —sobre todo un
+`INDETERMINADO` con consulta `INCOMPLETO`—, se consulta a mano en ARCA el
+comprobante por **punto de venta y número**, con el CUIT del local (no el de
+Arándano): si existe, se carga lo que ARCA tiene; si no existe, recién ahí el
+local puede volver a facturar. Sin `ARCA_*` no hay cómo consultar, y por eso el
+reintento exige sólo que el puerto exista, no que el plan tenga `arca`.
+
+**`comprobantes_fiscales` es dato fiscal: nunca se borra**, ni a mano ni en un
+saneamiento de datos ni al dar de baja un local. Es el único registro del
+número, el CAE y la clave de idempotencia de lo que ARCA autorizó; borrar una
+fila deja a un comprobante válido ante ARCA sin rastro de nuestro lado, y la
+próxima emisión puede pisar su número. Un error se corrige con una nota de
+crédito (plan 3), no borrando.
+
 ## Tenants y subdominios
 
 Desde el 2026-08-08 la aplicación resuelve el tenant del header `Host` contra

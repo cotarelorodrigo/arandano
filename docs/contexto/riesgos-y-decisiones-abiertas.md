@@ -105,7 +105,10 @@ cobrar dos veces y descontar el stock dos veces. Se cerró en el ciclo que
 construyó el botón, y con la tabla todavía vacía, que es cuando la migración
 era más barata.
 
-Sigue abierta la otra: **`Venta.numero` es el correlativo interno y no sirve
-como número fiscal** — ARCA va a necesitar punto de venta y tipo de
-comprobante, y eso es su propio ciclo.
+~~Sigue abierta la otra: **`Venta.numero` es el correlativo interno y no sirve
+como número fiscal**.~~ **Cerrada** (2026-12-14, plan 2 de facturación): la
+numeración fiscal la lleva ARCA y vive en `comprobantes_fiscales` (punto de
+venta, tipo y número, con su CAE), no en `Venta.numero`, que sigue siendo el
+correlativo interno. Una venta tiene a lo sumo un comprobante vivo (índice único
+parcial) y esa tabla no se borra nunca.
 
