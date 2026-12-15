@@ -111,16 +111,40 @@ export function modeloConfigurado(): boolean {
 const TOPE_DE_SALIDA = 400
 
 /**
- * Cuántos pasos puede dar el bucle.
+ * Cuántas veces puede buscar el modelo en una respuesta.
  *
- * Seis permiten dos búsquedas y una respuesta, y ésta es la razón honesta por
- * la que acá hay un agente y no una sola llamada con una tool: la búsqueda es un
- * `contains` sobre nombre y SKU, así que "funda de iphone" puede no matchear
- * "Funda iPhone 13 Pro". El bucle le deja al modelo reintentar con otros
- * términos, que es lo que haría una persona. Más de seis no es más servicial:
- * es un bucle patológico gastando plata.
+ * El bucle existe para que el modelo reintente con otros términos —la
+ * búsqueda es un `contains`, "funda de iphone" puede no matchear "Funda iPhone
+ * 13 Pro"—, y el prompt se lo pide. Pero si lo que pide el cliente no está,
+ * nada lo hace parar: el 2026-12-15, en Waffles Pro, "wsffles proteicos" contra
+ * un catálogo sin waffles agotó los pasos del agente y el cliente no recibió
+ * nada. El tope lo impone la herramienta, no el prompt: pasadas estas, no
+ * consulta la base y le dice al modelo que conteste con lo que tiene.
  */
-const PASOS_MAXIMOS = 6
+export const BUSQUEDAS_MAXIMAS = 3
+
+/**
+ * Cuántos pasos puede dar el bucle. Cada llamada al modelo es un paso, y cada
+ * búsqueda otro.
+ *
+ * Diez: tres búsquedas y la respuesta son siete, y queda margen para un modelo
+ * que intente una cuarta y reciba la negativa de la herramienta. Era seis
+ * —dos búsquedas y la respuesta, justo—, y una tercera búsqueda alcanzaba para
+ * perder la respuesta entera. Si aun así se agota, `responder` no tira el
+ * error: devuelve `TRASPASO_SIN_RESOLVER`.
+ */
+const PASOS_MAXIMOS = 10
+
+/** Lo que contesta el bot si el agente agota sus pasos sin llegar a una
+ *  respuesta. Verdad por la coexistencia: la conversación ya está en el
+ *  WhatsApp del local. */
+export const TRASPASO_SIN_RESOLVER = 'No lo encontré por acá. Sigue una persona del local para ayudarte.'
+
+/** El error de langgraph cuando el grafo agota `recursionLimit`. Por su código
+ *  y no con `instanceof`: `@langchain/langgraph` no es dependencia directa. */
+function agotoLosPasos(e: unknown): boolean {
+  return (e as { lc_error_code?: unknown })?.lc_error_code === 'GRAPH_RECURSION_LIMIT'
+}
 
 /** Techo de pared para toda la corrida. Sin esto, una llamada colgada retiene
  *  memoria del proceso indefinidamente. */
@@ -186,6 +210,8 @@ export type RespuestaDelAgente = {
   busquedas: number
   /** No null si contestó `MODELO_DE_RESPALDO`: cuesta plata, se registra. */
   respaldo: UsoDelRespaldo | null
+  /** El agente agotó `PASOS_MAXIMOS` y `texto` es `TRASPASO_SIN_RESOLVER`. */
+  agotoLosPasos: boolean
 }
 
 export type TurnoDelHistorial = { rol: 'cliente' | 'bot'; texto: string }
@@ -215,6 +241,13 @@ export async function responder(entrada: {
   let busquedas = 0
   const buscarArticulos = tool(
     async ({ texto }: { texto: string }) => {
+      if (busquedas >= BUSQUEDAS_MAXIMAS) {
+        return (
+          `Ya buscaste ${BUSQUEDAS_MAXIMAS} veces: no busques más. Contestá con lo que ` +
+          'encontraste; si no encontraste nada, decí que no lo encontrás y que en el ' +
+          'local te lo confirman.'
+        )
+      }
       busquedas++
       const encontrados = await buscarParaElBot(entrada.tenantId, texto)
       articulos.push(...encontrados)
@@ -259,18 +292,24 @@ export async function responder(entrada: {
     }),
   })
 
-  const salida = await agente.invoke(
-    {
-      messages: [
-        ...entrada.historial.map((t) => ({
-          role: t.rol === 'cliente' ? ('user' as const) : ('assistant' as const),
-          content: t.texto,
-        })),
-        { role: 'user' as const, content: entrada.mensaje },
-      ],
-    },
-    { recursionLimit: PASOS_MAXIMOS, signal: corte },
-  )
+  let salida: Awaited<ReturnType<typeof agente.invoke>>
+  try {
+    salida = await agente.invoke(
+      {
+        messages: [
+          ...entrada.historial.map((t) => ({
+            role: t.rol === 'cliente' ? ('user' as const) : ('assistant' as const),
+            content: t.texto,
+          })),
+          { role: 'user' as const, content: entrada.mensaje },
+        ],
+      },
+      { recursionLimit: PASOS_MAXIMOS, signal: corte },
+    )
+  } catch (e) {
+    if (!agotoLosPasos(e)) throw e
+    return { texto: TRASPASO_SIN_RESOLVER, articulos, busquedas, respaldo: respaldo.usado(), agotoLosPasos: true }
+  }
 
   const ultimo = salida.messages.at(-1)
   const texto = typeof ultimo?.content === 'string'
@@ -281,5 +320,5 @@ export async function responder(entrada: {
         )
         .join('')
 
-  return { texto: texto.trim(), articulos, busquedas, respaldo: respaldo.usado() }
+  return { texto: texto.trim(), articulos, busquedas, respaldo: respaldo.usado(), agotoLosPasos: false }
 }
