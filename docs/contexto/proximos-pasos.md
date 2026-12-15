@@ -4727,6 +4727,30 @@ Y del producto:
     inexistente: contestó DeepSeek, con precio y stock exactos y la negativa
     ante código. Confirma también que la cuenta tiene crédito: sin saldo, el
     pago da 402 y el cliente no recibe respuesta, como antes.
+- ~~**El bot se quedaba mudo cuando no encontraba lo que pedían.**~~ **Hecho
+  (2026-12-15)**, rama `worktree-bot-limite-de-pasos`. La primera prueba en
+  producción (Waffles Pro, `v1.44.2`) contestó el "Hola" y no el segundo
+  mensaje, "Queria hacer un pedido de wsffles proteicos": la fila saliente
+  quedó con `Recursion limit of 6 reached`. Waffles Pro tiene 3 artículos,
+  ninguno "waffle"; cada búsqueda volvía vacía, el prompt le pide al modelo
+  reintentar con otras palabras, y la tercera búsqueda agotaba los 6 pasos
+  (cada llamada al modelo es un paso y cada búsqueda otro: 6 alcanzaba justo
+  para dos búsquedas y la respuesta). El cliente no recibía nada.
+
+  Arreglo, reproducido primero en `lib/bot/agente-bucle.test.ts` con un modelo
+  falso que busca en todos sus turnos (`FakeToolCallingModel`):
+  - **El tope de búsquedas lo pone la herramienta** (`BUSQUEDAS_MAXIMAS = 3`):
+    pasadas tres, no consulta la base y le dice al modelo que conteste con lo
+    que tiene. El prompt no alcanza para frenar el bucle.
+  - **`PASOS_MAXIMOS` pasa de 6 a 10**: tres búsquedas y la respuesta son
+    siete, con margen para un modelo que intente una cuarta.
+  - **Si igual se agota, el cliente recibe algo**: `responder` atrapa el error
+    de langgraph (por `lc_error_code`, no por `instanceof`: langgraph no es
+    dependencia directa) y devuelve `TRASPASO_SIN_RESOLVER`; `procesarMensaje`
+    lo avisa con un `warn`.
+  - Verificado contra el modelo real en dev: el mismo mensaje y "alfajores de
+    maicena sin tacc" hicieron 3 búsquedas cada uno y contestaron "no lo
+    encontré, en el local te confirman".
 
 ### Bloqueantes antes del primer tenant real
 

@@ -115,6 +115,7 @@ beforeEach(() => {
     articulos: [{ nombre: 'Funda', precio: '$\u00a015.000,00', disponibilidad: 'hay' }],
     busquedas: 1,
     respaldo: null,
+    agotoLosPasos: false,
   })
   enviarTexto.mockResolvedValue('wamid.SALIENTE')
 })
