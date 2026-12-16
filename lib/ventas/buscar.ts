@@ -14,6 +14,8 @@ export type ArticuloVendible = {
   id: string
   sku: string
   nombre: string
+  /** Vacía si el dueño no la cargó. La lee el bot; el mostrador no la muestra. */
+  descripcion: string
   precio: string
   moneda: 'ARS' | 'USD'
   stock: string
@@ -120,12 +122,18 @@ function condicionesPorPalabra(texto: string): Prisma.ArticuloWhereInput[] {
     .filter((p) => p.length >= 2 && !VACIAS.has(sinTildes(p)))
     .map((p) => (p.length > 3 && p.endsWith('s') ? p.slice(0, -1) : p))
 
+  // La descripción entra acá y en ningún otro lado: esta función es sólo de la
+  // rama `porPalabras`, la del bot. Un cliente nombra las cosas como las
+  // describe el dueño ("waffles proteicos"), no como las etiqueta en el
+  // mostrador ("Chocolate Pro x6"); el vendedor busca por nombre y código.
+  // Spec 2026-12-15-descripcion-de-articulo.
   if (palabras.length === 0) {
     return [
       {
         OR: [
           { nombre: { contains: texto, mode: 'insensitive' } },
           { sku: { contains: texto, mode: 'insensitive' } },
+          { descripcion: { contains: texto, mode: 'insensitive' } },
         ],
       },
     ]
@@ -135,6 +143,7 @@ function condicionesPorPalabra(texto: string): Prisma.ArticuloWhereInput[] {
     OR: variantes(p).flatMap((v) => [
       { nombre: { contains: v, mode: 'insensitive' as const } },
       { sku: { contains: v, mode: 'insensitive' as const } },
+      { descripcion: { contains: v, mode: 'insensitive' as const } },
     ]),
   }))
 }
@@ -174,7 +183,7 @@ export async function buscarArticulosVendibles(
   const take = opciones.limite ?? RESULTADOS
   const SELECT = {
     id: true, sku: true, nombre: true, precio: true, moneda: true, stock: true, tipo: true,
-    llevaSerie: true,
+    llevaSerie: true, descripcion: true,
   } as const
 
   /** La conversión de una fila de `articulo` (con el `SELECT` de arriba) a lo
@@ -190,11 +199,13 @@ export async function buscarArticulosVendibles(
     stock: Prisma.Decimal
     tipo: string
     llevaSerie: boolean
+    descripcion: string
   }): ArticuloVendible {
     return {
       id: a.id,
       sku: a.sku,
       nombre: a.nombre,
+      descripcion: a.descripcion,
       precio: a.precio.toString(),
       moneda: a.moneda,
       stock: a.stock.toString(),

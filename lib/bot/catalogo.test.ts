@@ -11,6 +11,8 @@ import type { ArticuloParaElBot } from '@/lib/bot/catalogo'
 let owner: Client
 let tenantA: string
 let tenantB: string
+let tenantWaffles: string
+let buscarArticulosVendibles: typeof import('@/lib/ventas/buscar').buscarArticulosVendibles
 let buscarParaElBot: typeof import('@/lib/bot/catalogo').buscarParaElBot
 let RESULTADOS_DEL_BOT: number
 let enSingular: typeof import('@/lib/bot/catalogo').enSingular
@@ -32,12 +34,13 @@ async function crearArticulo(
     tipo?: 'PRODUCTO' | 'SERVICIO'
     moneda?: 'ARS' | 'USD'
     desactivado?: boolean
+    descripcion?: string
   },
 ) {
   await owner.query(
     `INSERT INTO articulos
-       (id, tenant_id, sku, nombre, tipo, precio, moneda, stock, desactivado_en, creado_en, actualizado_en)
-     VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, now(), now())`,
+       (id, tenant_id, sku, nombre, tipo, precio, moneda, stock, desactivado_en, descripcion, creado_en, actualizado_en)
+     VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, now(), now())`,
     [
       tenantId,
       campos.sku,
@@ -47,6 +50,7 @@ async function crearArticulo(
       campos.moneda ?? 'ARS',
       campos.stock ?? '0',
       campos.desactivado ? new Date() : null,
+      campos.descripcion ?? '',
     ],
   )
 }
@@ -56,9 +60,11 @@ beforeAll(async () => {
   await owner.connect()
   tenantA = await crearTenant(owner, 'bot-catalogo-a')
   tenantB = await crearTenant(owner, 'bot-catalogo-b')
+  tenantWaffles = await crearTenant(owner, 'bot-catalogo-waffles')
 
   process.env.DATABASE_URL = urlApp()
   ;({ buscarParaElBot, RESULTADOS_DEL_BOT, enSingular } = await import('@/lib/bot/catalogo'))
+  ;({ buscarArticulosVendibles } = await import('@/lib/ventas/buscar'))
 
   await crearArticulo(tenantA, { sku: 'BOT-001', nombre: 'Funda iPhone 13', precio: '12000.00', stock: '20' })
   await crearArticulo(tenantA, { sku: 'BOT-002', nombre: 'Funda iPhone 14', precio: '13000.00', stock: '3' })
@@ -93,6 +99,15 @@ beforeAll(async () => {
   await crearArticulo(tenantA, { sku: 'BOT-009', nombre: 'Cargador 20W USB-C', precio: '23750.00', stock: '9' })
   // Del otro local, con un nombre que matchea la misma búsqueda.
   await crearArticulo(tenantB, { sku: 'C-001', nombre: 'Funda del otro local', precio: '1.00', stock: '99' })
+  // El catálogo de Waffles Pro del 2026-12-15, con la descripción que le faltaba.
+  await crearArticulo(tenantWaffles, {
+    sku: 'BOT-W01',
+    nombre: 'Chocolate Pro x6',
+    precio: '18000.00',
+    stock: '10',
+    descripcion: 'Caja de 6 waffles proteicos de chocolate. 2 cajas por $30.000',
+  })
+  await crearArticulo(tenantWaffles, { sku: 'BOT-W02', nombre: 'Vainilla Pro x6', precio: '18000.00', stock: '29' })
 })
 
 afterAll(async () => {
@@ -263,5 +278,38 @@ describe('enSingular', () => {
     ['gps', 'gps'],
   ])('%s → %s', (de, a) => {
     expect(enSingular(de)).toBe(a)
+  })
+})
+
+describe('la descripción del artículo', () => {
+  /**
+   * El caso que la motivó: "waffles proteicos" contra un catálogo cuyos
+   * nombres no dicen "waffle" ni "proteico". Con la descripción cargada, el
+   * bot lo encuentra.
+   */
+  it('el bot encuentra por la descripción lo que el nombre no dice', async () => {
+    const nombres = (await buscarParaElBot(tenantWaffles, 'queria hacer un pedido de waffles proteicos')).map(
+      (a) => a.nombre,
+    )
+    expect(nombres).toEqual(['Chocolate Pro x6'])
+  })
+
+  it('viaja con el artículo, y sólo si no está vacía', async () => {
+    const [chocolate] = await buscarParaElBot(tenantWaffles, 'chocolate')
+    expect(Object.keys(chocolate).sort()).toEqual(['descripcion', 'disponibilidad', 'nombre', 'precio'])
+    expect(chocolate.descripcion).toBe('Caja de 6 waffles proteicos de chocolate. 2 cajas por $30.000')
+
+    const [vainilla] = await buscarParaElBot(tenantWaffles, 'vainilla')
+    expect(Object.keys(vainilla).sort()).toEqual(['disponibilidad', 'nombre', 'precio'])
+  })
+
+  /**
+   * La búsqueda del mostrador NO mira la descripción: el vendedor busca por
+   * nombre y código, y que "waffle" le trajera artículos por un texto que no
+   * ve en la lista sería ruido. Spec, *No objetivo*.
+   */
+  it('el punto de venta no busca en la descripción', async () => {
+    expect(await buscarArticulosVendibles(tenantWaffles, 'proteicos')).toEqual([])
+    expect(await buscarArticulosVendibles(tenantWaffles, 'waffles')).toEqual([])
   })
 })

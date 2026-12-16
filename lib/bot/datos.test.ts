@@ -57,6 +57,22 @@ describe('datoInventado', () => {
       ).toBeNull()
     })
 
+    it('un monto escrito en la descripción de un artículo que la búsqueda devolvió', () => {
+      const conPromo: ArticuloParaElBot = {
+        nombre: 'Chocolate Pro x6',
+        precio: '$ 18.000,00',
+        disponibilidad: 'hay',
+        descripcion: 'Caja de 6 waffles proteicos. 2 cajas por $30.000',
+      }
+      expect(
+        datoInventado({ ...base, respuesta: 'Llevando 2 cajas te sale $30.000.', articulos: [conPromo] }),
+      ).toBeNull()
+      // Y un monto que no está ni en el precio ni en la descripción sigue frenado.
+      expect(
+        datoInventado({ ...base, respuesta: 'Llevando 3 cajas te sale $40.000.', articulos: [conPromo] }),
+      ).toBe('PRECIO')
+    })
+
     it('un precio que el bot ya dijo antes en la conversación', () => {
       expect(
         datoInventado({ ...base, respuesta: 'Sí, era $15.000.', dichosAntes: ['La funda sale $15.000.'] }),

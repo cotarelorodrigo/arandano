@@ -38,6 +38,9 @@ export type ArticuloParaElBot = {
   precio: string
   /** Ausente en los servicios, que no tienen stock. */
   disponibilidad?: 'hay' | 'quedan pocas' | 'no hay'
+  /** Qué es, en palabras del dueño. Ausente si no la cargó: una clave vacía
+   *  es contexto que el modelo paga por nada. */
+  descripcion?: string
 }
 
 /**
@@ -104,5 +107,6 @@ export async function buscarParaElBot(
     nombre: a.nombre,
     precio: precioEnSuMoneda(a.precio, a.moneda),
     ...(a.esProducto ? { disponibilidad: disponibilidadDe(a.stock) } : {}),
+    ...(a.descripcion ? { descripcion: a.descripcion } : {}),
   }))
 }

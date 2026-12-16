@@ -115,6 +115,9 @@ export function datoInventado(entrada: {
 }): 'PRECIO' | 'DISPONIBILIDAD' | null {
   const permitidos = [
     ...entrada.articulos.flatMap((a) => montosEn(a.precio)),
+    // Lo que el dueño escribió en la descripción vale igual que su información
+    // del local: es suyo, y el bot sólo lo ve si la búsqueda trajo el artículo.
+    ...entrada.articulos.flatMap((a) => montosEn(a.descripcion ?? '')),
     ...montosEn(entrada.instrucciones),
     ...entrada.dichosAntes.flatMap(montosEn),
   ]

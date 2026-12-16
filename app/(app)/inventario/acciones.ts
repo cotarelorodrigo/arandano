@@ -45,6 +45,7 @@ import { filaCsv } from '@/lib/formato/csv'
 export type ValoresDelAlta = {
   tipo: 'PRODUCTO' | 'SERVICIO'
   nombre: string
+  descripcion: string
   sku: string
   precio: string
   stockInicial: string
@@ -175,6 +176,7 @@ export async function altaArticulo(
         tenantId,
         usuarioId,
         nombre: texto(datos, 'nombre'),
+        descripcion: texto(datos, 'descripcion'),
         tipo,
         precio: aDecimal(texto(datos, 'precio'), 'el precio'),
         moneda: monedaDe(datos),
@@ -226,6 +228,7 @@ function valoresDelAlta(datos: FormData): ValoresDelAlta {
   return {
     tipo: datos.get('tipo') === 'SERVICIO' ? 'SERVICIO' : 'PRODUCTO',
     nombre: texto(datos, 'nombre'),
+    descripcion: texto(datos, 'descripcion'),
     sku: texto(datos, 'sku'),
     precio: texto(datos, 'precio'),
     stockInicial: texto(datos, 'stockInicial'),
@@ -252,6 +255,7 @@ export async function guardarArticulo(
         tenantId,
         articuloId,
         nombre: texto(datos, 'nombre'),
+        descripcion: texto(datos, 'descripcion'),
         sku: texto(datos, 'sku'),
         precio: aDecimal(texto(datos, 'precio'), 'el precio'),
         // La marca gana sobre el rubro cuando hay las dos: la rama más

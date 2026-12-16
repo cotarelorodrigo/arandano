@@ -70,6 +70,7 @@ async function renderFicha(
         subtitulo="SKU 000412 · Producto"
         articuloId="a1"
         nombre="Vidrio templado 9H"
+        descripcion="Vidrio de 9H para pantallas de 6,1 pulgadas"
         sku="000412"
         precio="12000"
         moneda={extra.moneda ?? 'ARS'}
@@ -93,6 +94,17 @@ describe('FormularioDeAlta', () => {
     const html = await renderAlta()
     expect(html).toContain('name="categoriaId"')
     expect(html).not.toMatch(/name="categoriaId"[^>]*required/)
+  })
+
+  // Spec 2026-12-15-descripcion-de-articulo: opcional, con el tope del
+  // servidor también en el control, y una ayuda que dice para qué sirve.
+  it('ofrece la descripción, opcional, con el tope de 500 y la ayuda', async () => {
+    const html = await renderAlta()
+    const control = html.match(/<textarea[^>]*name="descripcion"[^>]*>/)?.[0]
+    expect(control, 'no hay textarea de descripción').toBeDefined()
+    expect(control).toContain('maxLength="500"')
+    expect(control).not.toContain('required')
+    expect(html).toContain('El bot la usa para encontrarlo.')
   })
 
   // Task 3 del rediseño: las tres cards del relevamiento.
@@ -251,6 +263,13 @@ describe('FichaDeArticulo', () => {
     expect(html).toContain('name="categoriaId"')
     expect(html).toContain('name="marcaId"')
     expect(html).not.toContain('name="categoria"')
+  })
+
+  it('precarga la descripción del artículo para editarla', async () => {
+    const html = await renderFicha('id-apple')
+    expect(html).toMatch(
+      /<textarea[^>]*name="descripcion"[^>]*>Vidrio de 9H para pantallas de 6,1 pulgadas<\/textarea>/,
+    )
   })
 
   it('precarga la rama del artículo, rubro y marca', async () => {
@@ -892,6 +911,7 @@ describe('/inventario/[id]: la composición de Juice', () => {
           subtitulo="SKU 1"
           articuloId="a1"
           nombre="X"
+          descripcion=""
           sku="1"
           precio="1"
           moneda="ARS"

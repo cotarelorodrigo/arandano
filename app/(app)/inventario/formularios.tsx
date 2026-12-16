@@ -19,6 +19,7 @@ import {
 import { Encabezado } from '@/components/shell/encabezado'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -28,6 +29,7 @@ import { SelectorDeCategoria } from './selector-categoria'
 import { SelectorDeMoneda } from '@/components/selector-de-moneda'
 import { ListaDeImeis } from './lista-de-imeis'
 import { DialogoDeBorrado } from './borrar-dialogo'
+import { DESCRIPCION_MAXIMA } from '@/lib/inventario/descripcion'
 import type { ResumenDeBorrado } from '@/lib/inventario/articulos'
 import estilos from './tipografia.module.css'
 
@@ -158,6 +160,34 @@ export function monedaDelCostoEnElAlta(
   elegida: 'ARS' | 'USD' | null,
 ): 'ARS' | 'USD' {
   return elegida ?? monedaPrecio
+}
+
+/**
+ * La descripción del artículo, el mismo control en el alta y en la ficha.
+ *
+ * Opcional y para el cliente: qué es, como se lo diría el dueño a quien
+ * pregunta. Hoy la lee y la busca el bot —"waffles proteicos" no encuentra
+ * "Chocolate Pro x6" por el nombre—, y la ayuda lo dice, porque sin saber para
+ * qué está nadie la llena. Spec 2026-12-15-descripcion-de-articulo.
+ */
+function CampoDescripcion({ id, valorInicial }: { id: string; valorInicial: string }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>Descripción (opcional)</Label>
+      <Textarea
+        id={id}
+        name="descripcion"
+        defaultValue={valorInicial}
+        maxLength={DESCRIPCION_MAXIMA}
+        rows={3}
+        aria-describedby={`${id}-ayuda`}
+        className="rounded-[9px]"
+      />
+      <p id={`${id}-ayuda`} className="text-[11px] leading-[1.4] text-muted-foreground">
+        Qué es, como se lo dirías a un cliente. El bot la usa para encontrarlo.
+      </p>
+    </div>
+  )
 }
 
 export function FormularioDeAlta({
@@ -319,6 +349,7 @@ export function FormularioDeAlta({
                 className="h-10 rounded-[9px]"
               />
             </div>
+            <CampoDescripcion id="descripcion" valorInicial={valores?.descripcion ?? ''} />
             {/* El par de selectores vive en su propio componente desde el ciclo
                 de la categoría en la ficha: la ficha usa el MISMO, que es lo
                 que impide que las dos pantallas vuelvan a divergir. */}
@@ -521,6 +552,7 @@ export function FichaDeArticulo({
   puedeBorrar,
   resumenBorrado,
   nombre,
+  descripcion,
   sku,
   precio,
   moneda,
@@ -539,6 +571,7 @@ export function FichaDeArticulo({
   puedeBorrar: boolean
   resumenBorrado: ResumenDeBorrado | null
   nombre: string
+  descripcion: string
   sku: string
   precio: string
   moneda: 'ARS' | 'USD'
@@ -678,6 +711,7 @@ export function FichaDeArticulo({
                         <Label htmlFor="e-nombre">Nombre</Label>
                         <Input id="e-nombre" name="nombre" defaultValue={nombre} required className="h-10 rounded-[9px]" />
                       </div>
+                      <CampoDescripcion id="e-descripcion" valorInicial={descripcion} />
                       <div className="flex flex-col gap-2">
                         <Label htmlFor="e-precio">Precio de venta</Label>
                         {/* Mismo componente que el alta, no una segunda
