@@ -106,7 +106,10 @@ const INTENTOS_SKU = 5
 export { DESCRIPCION_MAXIMA }
 
 function limpiarDescripcion(descripcion: string | undefined): string {
-  const limpia = (descripcion ?? '').trim()
+  // El navegador cuenta cada salto de línea como UN carácter para el
+  // `maxLength`, pero el formulario lo postea como `\r\n`: sin normalizar, una
+  // descripción que el control aceptó con 500 la rechazaría el servidor.
+  const limpia = (descripcion ?? '').replace(/\r\n?/g, '\n').trim()
   if (limpia.length > DESCRIPCION_MAXIMA) {
     throw new ErrorDeInventario(
       'DESCRIPCION_LARGA',

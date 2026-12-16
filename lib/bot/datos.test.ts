@@ -73,6 +73,18 @@ describe('datoInventado', () => {
       ).toBe('PRECIO')
     })
 
+    it('de la descripción no cuenta un número sin moneda: "10.000 mAh" no es un precio', () => {
+      const bateria: ArticuloParaElBot = {
+        nombre: 'Power bank',
+        precio: '$ 25.000,00',
+        disponibilidad: 'hay',
+        descripcion: 'Batería externa de 10.000 mAh',
+      }
+      expect(
+        datoInventado({ ...base, respuesta: 'Sale $10.000.', articulos: [bateria] }),
+      ).toBe('PRECIO')
+    })
+
     it('un precio que el bot ya dijo antes en la conversación', () => {
       expect(
         datoInventado({ ...base, respuesta: 'Sí, era $15.000.', dichosAntes: ['La funda sale $15.000.'] }),

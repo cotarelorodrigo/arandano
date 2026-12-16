@@ -1072,6 +1072,16 @@ describe('descripción del artículo', () => {
     ).rejects.toMatchObject({ codigo: 'DESCRIPCION_LARGA' })
   })
 
+  it('un salto de línea cuenta como uno, como en el control: el \\r\\n del POST se normaliza', async () => {
+    const conSaltos = 'c'.repeat(DESCRIPCION_MAXIMA - 2) + '\r\n' + 'd'
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Con saltos', tipo: 'PRODUCTO', precio: d('1'), descripcion: conSaltos,
+    })
+    const guardada = (await leerArticulo(a.id)).descripcion
+    expect(guardada).toHaveLength(DESCRIPCION_MAXIMA)
+    expect(guardada).not.toContain('\r')
+  })
+
   it('el tope cuenta después del recorte: espacios de más no la hacen larga', async () => {
     const a = await crearArticulo({
       tenantId, usuarioId, nombre: 'Con espacios', tipo: 'PRODUCTO', precio: d('1'),
