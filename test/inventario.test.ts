@@ -16,6 +16,7 @@ let ingresarStock: typeof import('@/lib/inventario/stock').ingresarStock
 let cargarCosto: typeof import('@/lib/inventario/stock').cargarCosto
 let corregirStock: typeof import('@/lib/inventario/stock').corregirStock
 let crearArticulo: typeof import('@/lib/inventario/articulos').crearArticulo
+let DESCRIPCION_MAXIMA: typeof import('@/lib/inventario/articulos').DESCRIPCION_MAXIMA
 let editarArticulo: typeof import('@/lib/inventario/articulos').editarArticulo
 let desactivarArticulo: typeof import('@/lib/inventario/articulos').desactivarArticulo
 let reactivarArticulo: typeof import('@/lib/inventario/articulos').reactivarArticulo
@@ -76,15 +77,16 @@ async function categoriaIdDe(articuloId: string): Promise<string> {
  *  igual que en el resto del archivo. */
 async function leerArticulo(
   articuloId: string,
-): Promise<{ moneda: string; precio: Prisma.Decimal; stock: Prisma.Decimal }> {
+): Promise<{ moneda: string; precio: Prisma.Decimal; stock: Prisma.Decimal; descripcion: string }> {
   const { rows } = await owner.query(
-    `SELECT moneda, precio, stock FROM articulos WHERE id = $1`,
+    `SELECT moneda, precio, stock, descripcion FROM articulos WHERE id = $1`,
     [articuloId],
   )
   return {
     moneda: rows[0].moneda,
     precio: new Prisma.Decimal(rows[0].precio),
     stock: new Prisma.Decimal(rows[0].stock),
+    descripcion: rows[0].descripcion,
   }
 }
 
@@ -121,7 +123,7 @@ beforeAll(async () => {
   ))
   ;({
     crearArticulo, editarArticulo, desactivarArticulo, reactivarArticulo,
-    borrarArticulo, resumenDeBorrado,
+    borrarArticulo, resumenDeBorrado, DESCRIPCION_MAXIMA,
   } = await import('@/lib/inventario/articulos'))
   ;({ unidadesLibres } = await import('@/lib/inventario/unidades'))
   ;({ ultimosCostos } = await import('@/lib/inventario/ultimo-costo'))
@@ -1021,6 +1023,74 @@ describe('el alta y el costo sin stock', () => {
   })
 })
 
+describe('descripción del artículo', () => {
+  it('el alta la guarda recortada, y sin ella queda vacía', async () => {
+    const con = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Chocolate Pro x6', tipo: 'PRODUCTO', precio: d('18000'),
+      descripcion: '  Caja de 6 waffles proteicos de chocolate  ',
+    })
+    const sin = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Vainilla Pro x6', tipo: 'PRODUCTO', precio: d('18000'),
+    })
+    expect((await leerArticulo(con.id)).descripcion).toBe('Caja de 6 waffles proteicos de chocolate')
+    expect((await leerArticulo(sin.id)).descripcion).toBe('')
+  })
+
+  it('la edición la cambia y la puede vaciar', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Clasico Salado x6', tipo: 'PRODUCTO', precio: d('8400'),
+      descripcion: 'Waffles salados',
+    })
+    await editarArticulo({
+      tenantId, articuloId: a.id, nombre: 'Clasico Salado x6', sku: a.sku, precio: d('8400'),
+      descripcion: 'Caja de 6 waffles salados, sin azúcar', categoriaId: null, moneda: 'ARS',
+    })
+    expect((await leerArticulo(a.id)).descripcion).toBe('Caja de 6 waffles salados, sin azúcar')
+    await editarArticulo({
+      tenantId, articuloId: a.id, nombre: 'Clasico Salado x6', sku: a.sku, precio: d('8400'),
+      descripcion: '   ', categoriaId: null, moneda: 'ARS',
+    })
+    expect((await leerArticulo(a.id)).descripcion).toBe('')
+  })
+
+  it('acepta exactamente 500 caracteres y rechaza 501, en el alta y en la edición', async () => {
+    const justa = 'a'.repeat(DESCRIPCION_MAXIMA)
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Con tope', tipo: 'PRODUCTO', precio: d('1'), descripcion: justa,
+    })
+    expect((await leerArticulo(a.id)).descripcion).toHaveLength(500)
+    await expect(
+      crearArticulo({
+        tenantId, usuarioId, nombre: 'Pasado', tipo: 'PRODUCTO', precio: d('1'), descripcion: justa + 'a',
+      }),
+    ).rejects.toMatchObject({ codigo: 'DESCRIPCION_LARGA' })
+    await expect(
+      editarArticulo({
+        tenantId, articuloId: a.id, nombre: 'Con tope', sku: a.sku, precio: d('1'),
+        descripcion: justa + 'a', categoriaId: null, moneda: 'ARS',
+      }),
+    ).rejects.toMatchObject({ codigo: 'DESCRIPCION_LARGA' })
+  })
+
+  it('un salto de línea cuenta como uno, como en el control: el \\r\\n del POST se normaliza', async () => {
+    const conSaltos = 'c'.repeat(DESCRIPCION_MAXIMA - 2) + '\r\n' + 'd'
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Con saltos', tipo: 'PRODUCTO', precio: d('1'), descripcion: conSaltos,
+    })
+    const guardada = (await leerArticulo(a.id)).descripcion
+    expect(guardada).toHaveLength(DESCRIPCION_MAXIMA)
+    expect(guardada).not.toContain('\r')
+  })
+
+  it('el tope cuenta después del recorte: espacios de más no la hacen larga', async () => {
+    const a = await crearArticulo({
+      tenantId, usuarioId, nombre: 'Con espacios', tipo: 'PRODUCTO', precio: d('1'),
+      descripcion: '   ' + 'b'.repeat(DESCRIPCION_MAXIMA) + '   ',
+    })
+    expect((await leerArticulo(a.id)).descripcion).toHaveLength(500)
+  })
+})
+
 describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
   it('cambia nombre, SKU y precio', async () => {
     const a = await crearArticulo({
@@ -1028,6 +1098,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
     })
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Nombre nuevo', sku: 'NUE-1', precio: d('250.75'),
+      descripcion: '',
       categoriaId: null,
       moneda: 'ARS',
     })
@@ -1049,6 +1120,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
     })
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'iPhone', sku: a.sku, precio: d('300'),
+      descripcion: '',
       categoriaId: null, moneda: 'USD',
     })
     const leido = await leerArticulo(a.id)
@@ -1070,6 +1142,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
 
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Con categoría', sku: a.sku, precio: d('100'),
+      descripcion: '',
       categoriaId: await categoriaIdDe(destino.id),
       moneda: 'ARS',
     })
@@ -1078,6 +1151,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
 
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Con categoría', sku: a.sku, precio: d('100'),
+      descripcion: '',
       categoriaId: null,
       moneda: 'ARS',
     })
@@ -1095,6 +1169,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
     await expect(
       editarArticulo({
         tenantId, articuloId: otro.id, nombre: 'Quiere ocupar', sku: 'OCU-1', precio: d('100'),
+        descripcion: '',
         categoriaId: null,
         moneda: 'ARS',
       }),
@@ -1108,6 +1183,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
     await expect(
       editarArticulo({
         tenantId, articuloId: a.id, nombre: 'Con sku', sku: '  ', precio: d('100'),
+        descripcion: '',
         categoriaId: null,
         moneda: 'ARS',
       }),
@@ -1140,6 +1216,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
         tenantId,
         articuloId: '00000000-0000-7000-8000-000000000000',
         nombre: 'X', sku: 'X-1', precio: d('1'),
+        descripcion: '',
         categoriaId: null,
         moneda: 'ARS',
       }),
@@ -1155,6 +1232,7 @@ describe('editarArticulo, desactivarArticulo y reactivarArticulo', () => {
     await expect(
       editarArticulo({
         tenantId, articuloId: 'no-es-uuid', nombre: 'X', sku: 'X-1', precio: d('1'),
+        descripcion: '',
         categoriaId: null,
         moneda: 'ARS',
       }),
@@ -1279,6 +1357,7 @@ describe('el árbol de categorías', () => {
 
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Cargador 33W', sku: a.sku, precio: d('12000'),
+      descripcion: '',
       categoriaId: await categoriaIdDe(destino.id),
       moneda: 'ARS',
     })
@@ -1301,6 +1380,7 @@ describe('el árbol de categorías', () => {
     })
     await editarArticulo({
       tenantId, articuloId: a.id, nombre: 'Se despeja', sku: a.sku, precio: d('1000'),
+      descripcion: '',
       categoriaId: null,
       moneda: 'ARS',
     })
@@ -1333,6 +1413,7 @@ describe('el árbol de categorías', () => {
     await expect(
       editarArticulo({
         tenantId, articuloId: a.id, nombre: 'No se mueve', sku: a.sku, precio: d('100'),
+        descripcion: '',
         categoriaId: ajena.id,
         moneda: 'ARS',
       }),

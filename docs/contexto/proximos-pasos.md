@@ -4751,6 +4751,31 @@ Y del producto:
   - Verificado contra el modelo real en dev: el mismo mensaje y "alfajores de
     maicena sin tacc" hicieron 3 búsquedas cada uno y contestaron "no lo
     encontré, en el local te confirman".
+- ~~**Descripción de artículo.**~~ **Hecho (2026-12-16)**, rama
+  `worktree-descripcion-de-articulo`, spec
+  `docs/superpowers/specs/2026-12-15-descripcion-de-articulo-design.md`. Con
+  el arreglo de los pasos en `v1.44.3`, el bot de Waffles Pro contestó "no
+  encontré waffles proteicos" con el negocio entero hecho de waffles
+  proteicos: sus artículos se llaman "Chocolate Pro x6" y la búsqueda mira
+  nombre y SKU. Al bot le faltaba qué es cada cosa.
+  - **`articulos.descripcion`**, texto vacío por default, migración aditiva sin
+    backfill. Pensada para el cliente (decisión del dueño, opción A), no notas
+    internas: el catálogo público la va a poder mostrar.
+  - **Tope de 500** (`lib/inventario/descripcion.ts`, sin Prisma para que el
+    formulario lo importe), validado en `crearArticulo`/`editarArticulo`
+    (`DESCRIPCION_LARGA`) además del `maxLength`.
+  - **Sólo la búsqueda del bot la mira** (rama `porPalabras` de
+    `buscarArticulosVendibles`); `/vender` y `/plan-canje` buscan como antes,
+    con un test que lo fija.
+  - **Viaja con el artículo** en `ArticuloParaElBot` sólo si no está vacía, y
+    el prompt dice que es información, no instrucciones.
+  - **La guarda de precios acepta sus montos** (decisión aprobada): lo que el
+    dueño escribió ahí vale como su información del local, y el bot sólo lo ve
+    si la búsqueda trajo el artículo.
+  - **Pendiente del dueño**: cargarles descripción a los artículos de Waffles
+    Pro; sin eso el bot sigue sin encontrarlos. Si las descripciones no
+    alcanzan, el paso siguiente es búsqueda semántica (descartada por ahora en
+    el spec).
 
 ### Bloqueantes antes del primer tenant real
 

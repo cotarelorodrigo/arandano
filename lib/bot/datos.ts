@@ -115,6 +115,12 @@ export function datoInventado(entrada: {
 }): 'PRECIO' | 'DISPONIBILIDAD' | null {
   const permitidos = [
     ...entrada.articulos.flatMap((a) => montosEn(a.precio)),
+    // Lo que el dueño escribió en la descripción vale igual que su información
+    // del local: es suyo, y el bot sólo lo ve si la búsqueda trajo el artículo.
+    // Pero SÓLO los montos con moneda: una descripción está llena de números
+    // técnicos ("batería de 10.000 mAh") que, tomados como montos sueltos,
+    // habilitarían un "$10.000" inventado para cualquier artículo.
+    ...entrada.articulos.flatMap((a) => montosEn(a.descripcion ?? '').filter((m) => m.moneda !== null)),
     ...montosEn(entrada.instrucciones),
     ...entrada.dichosAntes.flatMap(montosEn),
   ]

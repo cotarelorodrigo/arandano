@@ -649,6 +649,7 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
       puedeBorrar={puedeBorrar}
       resumenBorrado={resumenBorrado}
       nombre={articulo.nombre}
+      descripcion={articulo.descripcion}
       sku={articulo.sku}
       precio={articulo.precio.toString()}
       moneda={articulo.moneda}

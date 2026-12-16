@@ -54,6 +54,7 @@ erDiagram
     uuid tenant_id FK "único junto a sku"
     text sku "único junto a tenant_id"
     text nombre
+    text descripcion
     tipo_articulo tipo
     text categoria "opcional"
     uuid categoria_id FK "opcional"

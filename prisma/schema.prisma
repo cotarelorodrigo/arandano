@@ -442,6 +442,11 @@ model Articulo {
   tenantId      String       @map("tenant_id") @db.Uuid
   sku           String
   nombre        String
+  // Qué es el artículo, dicho como se lo diría a un cliente. La lee y la busca
+  // el bot: "waffles proteicos" no matchea "Chocolate Pro x6" por el nombre.
+  // Vacía y no NULL, como `aQueSeDedica`; el tope de 500 lo pone
+  // lib/inventario/articulos.ts. Spec 2026-12-15-descripcion-de-articulo.
+  descripcion   String       @default("")
   tipo          TipoArticulo
   // Texto libre y no una tabla: un catálogo de local no necesita una taxonomía
   // con integridad referencial, y una tabla obliga a un ABM que nadie pidió.
