@@ -7,6 +7,8 @@ import {
   modeloConfigurado,
   ruteoOpenRouter,
   URL_OPENROUTER,
+  TIEMPO_DEL_GRATUITO_MS,
+  TIMEOUT_MS,
 } from '@/lib/bot/agente'
 
 /**
@@ -95,6 +97,24 @@ describe('el modelo de respaldo', () => {
     const reintentos = (m: unknown) => (m as { caller: { maxRetries: number } }).caller.maxRetries
     expect(reintentos(crearModelo(MODELO))).toBe(0)
     expect(reintentos(crearModelo(MODELO_DE_RESPALDO))).toBe(2)
+  })
+})
+
+describe('tope de tiempo por llamada', () => {
+  /** El 2026-12-16 el gratuito estaba degradado (503 y respuestas lentas) y una
+   *  corrida de Waffles Pro agotó los 30 s sin contestar: un gratuito LENTO no
+   *  falla, así que el respaldo nunca entraba. Con tope, la llamada lenta se
+   *  corta, eso es un error, y contesta el pago. */
+  it('el gratuito se corta a los 10 s; el pago no tiene tope propio', () => {
+    const tope = (m: unknown) => (m as { timeout?: number }).timeout
+    expect(TIEMPO_DEL_GRATUITO_MS).toBe(10_000)
+    expect(tope(crearModelo(MODELO))).toBe(TIEMPO_DEL_GRATUITO_MS)
+    expect(tope(crearModelo(MODELO_DE_RESPALDO))).toBeUndefined()
+  })
+
+  it('el plazo de la corrida deja lugar al gratuito cortado más el pago', () => {
+    expect(TIMEOUT_MS).toBe(45_000)
+    expect(TIMEOUT_MS).toBeGreaterThan(TIEMPO_DEL_GRATUITO_MS * 3)
   })
 })
 
