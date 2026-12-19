@@ -4234,8 +4234,9 @@ Y del producto:
   ~~Decidir con qué CUIT opera Arándano en producción.~~ *(dueño, 2026-12-19)*
   con su CUIT personal por el momento (riesgo en
   `riesgos-y-decisiones-abiertas.md`). Para encender la facturación en prod
-  falta el certificado de producción para ese CUIT y las cuatro `ARCA_*` en el
-  `environment:` de `docker/compose.prod.yml` y en `/srv/arandano/prod/.env`.
+  falta el certificado de producción para ese CUIT y las cuatro `ARCA_*` en
+  `/srv/arandano/prod/.env` (la app las lee por `env_file`; el compose no
+  cambia). Eso deja configurar y verificar; facturar es el plan 2.
   Vigilar el vencimiento del certificado. Que el contador revise la regla de
   reparto del importe entre alícuotas antes del plan 2.
 
