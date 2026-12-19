@@ -4851,15 +4851,23 @@ Y del producto:
   1. Crear y **commitear en Production** de Knock los workflows
      `confirmar-registro` y `registro-ya-tenes-negocio` (y tenerlos también en
      Development para dev). Sin ellos, todo registro termina en "No pudimos
-     mandarte el mail".
+     mandarte el mail". Las plantillas pueden usar **sólo** estas variables
+     (fuente: `VARIABLES_DE_WORKFLOW` en `lib/avisos/puerto.ts`; una variable
+     mal escrita no da error, deja un hueco en el mail):
+     - `confirmar-registro`: `data.negocio` (el nombre tipeado),
+       `data.direccion` (`flor.arandano.app`) y `data.link` (el botón de
+       confirmar, `/registro/confirmar?token=…`).
+     - `registro-ya-tenes-negocio`: `data.direccion` (la del local que ya
+       existe) y `data.link` (el `/login` de ese local).
   2. `KNOCK_API_KEY=<sk de Production>` en `/srv/arandano/prod/.env`.
      `compose.prod.yml` la pide con `:?`, así que sin ella el deploy frena en
      el primer `docker compose` contra prod, antes de promover.
   3. Copiar `docker/compose.prod.yml` a `/srv/arandano/prod/docker-compose.yml`
      y `docker/Caddyfile` a `/srv/arandano/prod/Caddyfile`, y **recargar
-     Caddy** (`docker compose exec caddy caddy reload --config
-     /etc/caddy/Caddyfile`): el gate compara los dos archivos, pero un `cp`
-     sin `reload` deja a Caddy sirviendo la config vieja.
+     Caddy** (`( cd /srv/arandano/prod && docker compose exec caddy caddy
+     reload --config /etc/caddy/Caddyfile )`, como en `deploy.sh`): el gate
+     compara los dos archivos, pero un `cp` sin `reload` deja a Caddy
+     sirviendo la config vieja.
   4. Después del reload, mirar que los pares que ve Caddy sean rangos de
      Cloudflare y no el gateway de Docker (comando en el runbook).
   5. Ventana de deploy: el registro es una ruta nueva, pero la landing, `/login`
@@ -4890,6 +4898,26 @@ Y del producto:
   - **ARIA del grupo de planes anidado** de `/registro`: sin roving tabindex.
   - **Los rangos de Cloudflare se copian a mano** (fecha en el `Caddyfile`).
     Si suma uno, quien entre por él vuelve a contar como la IP del borde.
+  - **Los pendientes vencidos sólo se purgan al registrar otro**
+    (`registrar_pendiente` borra al entrar los vencidos hace más de 7 días):
+    sin un job, un pendiente sin confirmar queda en la tabla —con su mail y
+    el hash de la clave— hasta que alguien más se registre. Con pocos
+    registros, eso puede ser mucho más que 7 días. Un job de pg-boss lo
+    cerraría si hiciera falta.
+  - **Sin freno por destinatario**: el freno es por IP, así que muchas IPs
+    pueden mandarle el mail de confirmación a una víctima, o el de "ya tenés
+    un negocio" a un dueño, más de cinco veces por hora. Cada mail sólo dice
+    lo que ya está en él (un link que la víctima puede ignorar); el freno por
+    IP acota a cada atacante, no al total.
+  - **"Probá de nuevo" con Knock todavía caído muestra "Revisá tu mail" sin
+    que haya salido nada**: pasa por reenviar, que responde ok para cualquier
+    mail (anti-enumeración). La persona ve "¿No te llegó? Reenviar" y puede
+    volver a intentar.
+  - **`CF-Connecting-IP` también lo pueden mandar Workers u otras cuentas de
+    Cloudflare** que lleguen al origen desde un rango de Cloudflare: el
+    `Caddyfile` le cree a cualquier par de esos rangos. El peor caso es que un
+    atacante rote la IP que ve el freno — lo mismo que ya logra rotando IPs
+    de verdad.
 
   **Pendiente** (cada uno su propio ciclo, fuera de alcance del spec):
   - **Recupero de contraseña**: ahora hay proveedor de mail; reabre
