@@ -33,8 +33,9 @@ export const SIN_IDENTIFICAR = 'Sin identificar, se factura a consumidor final.'
  *
  * Un solo campo para DNI y CUIT, como en la referencia: quien cobra tipea lo
  * que el cliente le dicta, con o sin guiones. Once dígitos es un CUIT; menos,
- * un DNI. Lo que no sean 7 a 11 dígitos lo rechaza el servidor con un texto
- * que dice qué corregir — esta función no decide, sólo arma.
+ * un DNI. Lo que no sean 7 a 11 dígitos, o un DNI para quien no es
+ * consumidor final, lo rechaza el servidor con un texto que dice qué
+ * corregir — esta función no decide, sólo arma.
  */
 export function receptorParaPostear(condicion: Receptor['condicion'], documento: string): Receptor | null {
   const numero = documento.replace(/\D/g, '')
@@ -74,7 +75,9 @@ export function CamposDelComprador({
   alTeclearDocumento?: (e: KeyboardEvent<HTMLInputElement>) => void
   deshabilitado?: boolean
 }) {
-  const faltaDocumento = condicion !== 'CONSUMIDOR_FINAL' && documento.trim() === ''
+  // Lo mismo que rechaza el servidor (`receptorDelFormulario`): quien no es
+  // consumidor final se factura con CUIT, y un CUIT son once dígitos.
+  const faltaCuit = condicion !== 'CONSUMIDOR_FINAL' && documento.replace(/\D/g, '').length !== 11
   return (
     <div id={`${id}-comprador`} className="mt-3 flex flex-col gap-3">
       <div className="flex flex-col gap-2">
@@ -119,8 +122,8 @@ export function CamposDelComprador({
           disabled={deshabilitado}
           className="tabular-nums"
         />
-        <p className={`text-xs ${faltaDocumento ? 'text-warn' : 'text-muted-foreground'}`}>
-          {faltaDocumento ? 'Para esa condición hace falta el CUIT del comprador.' : SIN_IDENTIFICAR}
+        <p className={`text-xs ${faltaCuit ? 'text-warn' : 'text-muted-foreground'}`}>
+          {faltaCuit ? 'Para esa condición frente al IVA hace falta el CUIT del comprador.' : SIN_IDENTIFICAR}
         </p>
       </div>
     </div>

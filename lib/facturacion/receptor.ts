@@ -43,12 +43,16 @@ export function receptorDelFormulario(datos: FormData, siguePaso = ''): Receptor
     if (typeof d !== 'object' || (d.tipo !== 'DNI' && d.tipo !== 'CUIT')) throw ilegible()
     const numero = typeof d.numero === 'string' ? d.numero : ''
     if (!/^\d{7,11}$/.test(numero)) {
-      throw new ErrorFiscal('DATOS_DE_FACTURA', 'El DNI o CUIT del comprador tiene que tener entre 7 y 11 números.')
+      throw fiscal('El DNI o CUIT del comprador tiene que tener entre 7 y 11 números.')
     }
     documento = { tipo: d.tipo, numero }
   }
-  if (!documento && condicion !== 'CONSUMIDOR_FINAL') {
-    throw new ErrorFiscal('DATOS_DE_FACTURA', 'Para esa condición frente al IVA hace falta el CUIT del comprador.')
+  // Quien no es consumidor final va a ARCA siempre con CUIT: la librería no
+  // acepta otro documento ahí (`aInputDeFacturas`). Un DNI, o un "CUIT" corto,
+  // llegaría hasta `validar` y volvería como "No pudimos armar la factura":
+  // acá se dice qué corregir.
+  if (condicion !== 'CONSUMIDOR_FINAL' && (documento?.tipo !== 'CUIT' || documento.numero.length !== 11)) {
+    throw fiscal('Para esa condición frente al IVA hace falta el CUIT del comprador.')
   }
   return { condicion, documento }
 }

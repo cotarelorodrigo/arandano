@@ -57,6 +57,27 @@ describe('Facturar en el cobro', () => {
   })
 })
 
+describe('el aviso del CUIT al identificar al comprador', () => {
+  const AVISO = 'Para esa condición frente al IVA hace falta el CUIT del comprador.'
+  const campos = (condicion: 'CONSUMIDOR_FINAL' | 'MONOTRIBUTO', documento: string) =>
+    renderToStaticMarkup(
+      <Facturar facturacion={LISTA} inicial={{ encendido: true, abierto: true, condicion, documento }} />,
+    )
+
+  // El mismo texto con el que el servidor rechaza (`receptorDelFormulario`):
+  // quien no es consumidor final se factura con CUIT, once dígitos.
+  it('otra condición sin documento, con un DNI o con un número corto: avisa', () => {
+    expect(campos('MONOTRIBUTO', '')).toContain(AVISO)
+    expect(campos('MONOTRIBUTO', '30.123.456')).toContain(AVISO)
+    expect(campos('MONOTRIBUTO', '20-2222222')).toContain(AVISO)
+  })
+
+  it('otra condición con CUIT de 11 dígitos, o consumidor final con DNI: no avisa', () => {
+    expect(campos('MONOTRIBUTO', '20-22222222-3')).not.toContain(AVISO)
+    expect(campos('CONSUMIDOR_FINAL', '30.123.456')).not.toContain(AVISO)
+  })
+})
+
 describe('receptorParaPostear', () => {
   it('consumidor final sin documento: nada, es el caso por defecto', () => {
     expect(receptorParaPostear('CONSUMIDOR_FINAL', '')).toBeNull()
