@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import { Client } from 'pg'
 import { urlOwner, urlApp } from './postgres-efimero'
 import { crearTenant, crearUsuario } from './datos'
@@ -537,7 +537,74 @@ describe('reintentarComprobante', () => {
   })
 })
 
+describe('guardar: ARCA manda sobre un camino concurrente', () => {
+  /** Un ARCA que contesta `r` recién cuando el test lo suelta. */
+  function arcaQueEspera(r: ResultadoDeEmision) {
+    let soltar!: () => void
+    const suelto = new Promise<void>((ok) => (soltar = ok))
+    let llego!: () => void
+    const llegada = new Promise<void>((ok) => (llego = ok))
+    const base = arcaDeMentira({ emitir: [r] })
+    const arca: PuertoArca = {
+      ...base,
+      async emitir(e) {
+        llego()
+        await suelto
+        return base.emitir(e)
+      },
+    }
+    return { arca, soltar, llegada }
+  }
+
+  it('una fila que otro camino pasó a INDETERMINADO termina AUTORIZADA si la emisión en vuelo autoriza', async () => {
+    const venta = await ventaCobrada()
+    const { arca, soltar, llegada } = arcaQueEspera(autorizado(31))
+    const enVuelo = facturarVenta({ tenantId: local, usuarioId: usuario, ventaId: venta, receptor: CF, arca, funciones: CON_PLAN })
+    await llegada
+    await owner.query(`UPDATE comprobantes SET estado = 'INDETERMINADO' WHERE venta_id = $1`, [venta])
+    soltar()
+    const c = await enVuelo
+    expect(c).toMatchObject({ estado: 'AUTORIZADO', numero: 31, error: null })
+    expect((await filas(venta))[0].estado).toBe('AUTORIZADO')
+  })
+
+  it('un desenlace que no se aplica queda en el log, sólo con ids', async () => {
+    const { log } = await import('@/lib/observabilidad/log')
+    const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
+    try {
+      const venta = await ventaCobrada()
+      const { arca, soltar, llegada } = arcaQueEspera({ tipo: 'RECHAZADO', motivos: [{ codigo: '1', mensaje: 'x' }] })
+      const enVuelo = facturarVenta({ tenantId: local, usuarioId: usuario, ventaId: venta, receptor: CF, arca, funciones: CON_PLAN })
+      await llegada
+      await owner.query(`UPDATE comprobantes SET estado = 'INDETERMINADO' WHERE venta_id = $1`, [venta])
+      soltar()
+      const c = await enVuelo
+      // Un rechazo no pisa a un INDETERMINADO: gana lo que ya está en la base.
+      expect(c.estado).toBe('INDETERMINADO')
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('[facturacion]'), {
+        tenant_id: local,
+        comprobante_id: c.id,
+        venta_id: venta,
+        desenlace: 'RECHAZADO',
+      })
+    } finally {
+      warn.mockRestore()
+    }
+  })
+})
+
 describe('facturacionParaCobrar', () => {
+  it('con la facturación apagada o sin ARCA en el plan no mira la configuración', async () => {
+    // La configuración del local está verificada: si se leyera, `condicion`
+    // sería MONOTRIBUTO.
+    expect(await facturacionParaCobrar(local, { arca: null, funciones: CON_PLAN })).toEqual({ lista: false, condicion: null })
+    expect(await facturacionParaCobrar(local, { arca: arcaDeMentira(), funciones: SIN_PLAN })).toEqual({
+      lista: false,
+      condicion: null,
+    })
+  })
+
+
   it('lista sólo con las tres puertas abiertas', async () => {
     const arca = arcaDeMentira()
     expect(await facturacionParaCobrar(local, { arca, funciones: CON_PLAN })).toEqual({ lista: true, condicion: 'MONOTRIBUTO' })

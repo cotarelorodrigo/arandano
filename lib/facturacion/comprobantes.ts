@@ -94,7 +94,30 @@ export function numeroVisible(c: Pick<ComprobanteDeVenta, 'puntoDeVenta' | 'nume
 /** Una columna `@db.Date` llega como medianoche UTC: su ISO es el día. */
 const dia = (d: Date) => d.toISOString().slice(0, 10)
 
-function deLaFila(f: Comprobante): ComprobanteDeVenta {
+/**
+ * Las columnas que se muestran: todo menos `pedido` (el JSON congelado para el
+ * reintento) y `motivos`, que sólo lee el motor. El detalle de una venta lee
+ * sus comprobantes en cada render, y no tiene por qué cargar ese JSON.
+ */
+const COLUMNAS = {
+  id: true,
+  tipo: true,
+  estado: true,
+  clase: true,
+  puntoDeVenta: true,
+  numero: true,
+  cae: true,
+  caeVence: true,
+  fecha: true,
+  importe: true,
+  receptorCondicion: true,
+  receptorDocTipo: true,
+  receptorDocNumero: true,
+  error: true,
+  creadoEn: true,
+} satisfies Prisma.ComprobanteSelect
+
+function deLaFila(f: Prisma.ComprobanteGetPayload<{ select: typeof COLUMNAS }>): ComprobanteDeVenta {
   return {
     id: f.id,
     tipo: f.tipo,
@@ -321,17 +344,33 @@ async function tomar(tenantId: string, f: Comprobante): Promise<boolean> {
 }
 
 /**
- * Escribe el desenlace sólo si la fila sigue en el estado que se leyó. Si
- * otro la movió mientras tanto, gana lo que ya está en la base.
+ * Escribe el desenlace sólo si la fila sigue en el estado que se leyó (o en
+ * alguno de `desde`). Si otro la movió mientras tanto, gana lo que ya está en
+ * la base — salvo para una autorización, que llama con `desde`: si ARCA dice
+ * que autorizó, eso es la verdad aunque un camino concurrente haya dejado la
+ * fila en INDETERMINADO, y perderla mostraría "Sin confirmar" sobre una
+ * factura que existe.
+ *
+ * Un desenlace descartado va al log (sólo ids): es una carrera que se resolvió
+ * por la base, y si se repite hay que saberlo.
  */
 async function guardar(
   tenantId: string,
   f: Comprobante,
   data: Prisma.ComprobanteUpdateManyMutationInput,
+  desde: EstadoComprobante[] = [f.estado],
 ): Promise<ComprobanteDeVenta> {
   return enTransaccionDeTenant(tenantId, async (tx) => {
-    await tx.comprobante.updateMany({ where: { id: f.id, estado: f.estado }, data })
-    return deLaFila(await tx.comprobante.findFirstOrThrow({ where: { id: f.id } }))
+    const { count } = await tx.comprobante.updateMany({ where: { id: f.id, estado: { in: desde } }, data })
+    if (count === 0) {
+      log.warn('[facturacion] otro camino movió el comprobante: el desenlace no se aplicó', {
+        tenant_id: tenantId,
+        comprobante_id: f.id,
+        venta_id: f.ventaId,
+        desenlace: typeof data.estado === 'string' ? data.estado : 'SOLO_ERROR',
+      })
+    }
+    return deLaFila(await tx.comprobante.findFirstOrThrow({ where: { id: f.id }, select: COLUMNAS }))
   })
 }
 
@@ -348,7 +387,7 @@ async function guardarResultado(tenantId: string, f: Comprobante, r: ResultadoDe
         caeVence: new Date(`${r.caeVence}T00:00:00Z`),
         qrUrl: r.qrUrl,
         error: null,
-      })
+      }, ['PENDIENTE', 'INDETERMINADO'])
     case 'RECHAZADO':
       return guardar(tenantId, f, {
         estado: 'RECHAZADO',
@@ -387,7 +426,9 @@ async function guardarFalla(tenantId: string, f: Comprobante, err: unknown): Pro
       // siendo el CUIT con el que se emitió: uno nuevo es otra historia.
       await enTransaccionDeTenant(tenantId, (tx) =>
         tx.configuracionFiscal.updateMany({
-          where: { cuit: f.cuitEmisor },
+          // `tenantId` además de RLS: la fila es de este local, no de
+          // cualquiera que tenga el mismo CUIT.
+          where: { tenantId, cuit: f.cuitEmisor },
           data: { estado: 'SIN_VERIFICAR', verificadaEn: null, ultimoError: FALTA_DELEGAR },
         }),
       )
@@ -492,7 +533,11 @@ export async function comprobantesDeVenta(tenantId: string, ventaId: string): Pr
   if (!UUID.test(ventaId)) return []
   const filas = await enTransaccionDeTenant(tenantId, (tx) =>
     // uuid v7 ordena por tiempo: desempata dos filas del mismo milisegundo.
-    tx.comprobante.findMany({ where: { ventaId }, orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }] }),
+    tx.comprobante.findMany({
+      where: { ventaId },
+      orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
+      select: COLUMNAS,
+    }),
   )
   return filas.map(deLaFila)
 }
@@ -506,9 +551,10 @@ export async function facturacionParaCobrar(
   tenantId: string,
   e: { arca: PuertoArca | null; funciones: Funciones },
 ): Promise<{ lista: boolean; condicion: CondicionFiscal | null }> {
+  // Con alguna de las dos primeras puertas cerrada —el caso de todo local
+  // mientras la facturación esté apagada— no hay nada que leer: el cobro y el
+  // detalle de una venta llaman acá en cada render.
+  if (!e.arca || !e.funciones.tiene('arca')) return { lista: false, condicion: null }
   const config = await configuracionFiscal(tenantId)
-  return {
-    lista: e.arca !== null && e.funciones.tiene('arca') && puedeFacturar(config),
-    condicion: config?.condicion ?? null,
-  }
+  return { lista: puedeFacturar(config), condicion: config?.condicion ?? null }
 }
