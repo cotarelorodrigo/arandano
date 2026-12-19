@@ -4783,7 +4783,9 @@ Y del producto:
   30 s de la corrida (`The operation was aborted due to timeout`) sin mandar
   nada. Dos defectos, cualquiera de los dos alcanza:
   - **Un gratuito lento no falla, así que el respaldo no entraba.** Ahora cada
-    llamada al gratuito se corta a los `TIEMPO_DEL_GRATUITO_MS` (10 s): la
+    llamada al gratuito se corta a los `TIEMPO_DEL_GRATUITO_MS` (20 s; se
+    propuso 10 y el dueño lo subió, para no mandar al pago un gratuito apenas
+    lento): la
     llamada lenta pasa a ser un `TimeoutError`, y el error, el pago.
     Verificado contra OpenRouter con un tope forzado de 1 ms.
   - **Un corte por tiempo terminaba en silencio**, el mismo agujero que el de
@@ -4792,8 +4794,9 @@ Y del producto:
     `'PASOS' | 'TIEMPO' | null`), y `procesarMensaje` lo avisa con el motivo.
     Reproducido en `lib/bot/agente-lento.test.ts` con un modelo que no
     contesta nunca.
-  - **`TIMEOUT_MS` de 30 a 45 s**, para que entre un gratuito cortado más el
-    pago haciendo búsqueda y respuesta. El webhook ya le contestó a Kapso
+  - **`TIMEOUT_MS` de 30 a 60 s**, para que entre un gratuito cortado más
+    40 s del pago haciendo búsquedas y respuesta (un test lo ata al tope del
+    gratuito). El webhook ya le contestó a Kapso
     antes, así que sólo mide cuánto espera el cliente.
 
 ### Bloqueantes antes del primer tenant real

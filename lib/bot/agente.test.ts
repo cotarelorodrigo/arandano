@@ -105,16 +105,20 @@ describe('tope de tiempo por llamada', () => {
    *  corrida de Waffles Pro agotó los 30 s sin contestar: un gratuito LENTO no
    *  falla, así que el respaldo nunca entraba. Con tope, la llamada lenta se
    *  corta, eso es un error, y contesta el pago. */
-  it('el gratuito se corta a los 10 s; el pago no tiene tope propio', () => {
+  it('el gratuito se corta a los 20 s; el pago no tiene tope propio', () => {
     const tope = (m: unknown) => (m as { timeout?: number }).timeout
-    expect(TIEMPO_DEL_GRATUITO_MS).toBe(10_000)
+    expect(TIEMPO_DEL_GRATUITO_MS).toBe(20_000)
     expect(tope(crearModelo(MODELO))).toBe(TIEMPO_DEL_GRATUITO_MS)
     expect(tope(crearModelo(MODELO_DE_RESPALDO))).toBeUndefined()
   })
 
-  it('el plazo de la corrida deja lugar al gratuito cortado más el pago', () => {
-    expect(TIMEOUT_MS).toBe(45_000)
-    expect(TIMEOUT_MS).toBeGreaterThan(TIEMPO_DEL_GRATUITO_MS * 3)
+  /** El pago, después de un gratuito cortado, hace hasta tres búsquedas y la
+   *  respuesta: unas cuatro llamadas de ~3-5 s. Si alguien sube el tope del
+   *  gratuito sin subir el plazo, el pago se queda sin tiempo y el cliente
+   *  recibe el traspaso con una respuesta que estaba por llegar. */
+  it('el plazo de la corrida deja al pago 40 s después de un gratuito cortado', () => {
+    expect(TIMEOUT_MS).toBe(60_000)
+    expect(TIMEOUT_MS - TIEMPO_DEL_GRATUITO_MS).toBeGreaterThanOrEqual(40_000)
   })
 })
 

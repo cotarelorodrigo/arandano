@@ -152,13 +152,13 @@ function agotoLosPasos(e: unknown): boolean {
  * error: devuelve `TRASPASO_SIN_RESOLVER`, porque cortar sin contestar deja al
  * cliente hablándole a la nada (Waffles Pro, 2026-12-16).
  *
- * Cuarenta y cinco y no los treinta de antes: tiene que entrar un gratuito que
- * se corta a los `TIEMPO_DEL_GRATUITO_MS` más el pago haciendo las búsquedas y
- * la respuesta. El webhook ya le contestó a Kapso antes (`after()`), así que
- * esto sólo mide cuánto espera el cliente, y un traspaso a los 45 s es mejor
- * que nada a los 30.
+ * Sesenta y no los treinta de antes: tiene que entrar un gratuito que se
+ * corta a los `TIEMPO_DEL_GRATUITO_MS` más unos 40 s del pago haciendo las
+ * búsquedas y la respuesta (`agente.test.ts` lo ata). El webhook ya le
+ * contestó a Kapso antes (`after()`), así que esto sólo mide cuánto espera el
+ * cliente, y un traspaso al minuto es mejor que nada a los 30.
  */
-export const TIMEOUT_MS = 45_000
+export const TIMEOUT_MS = 60_000
 
 /**
  * Cuánto se le espera al gratuito en cada llamada antes de cortarla y pasar al
@@ -167,12 +167,13 @@ export const TIMEOUT_MS = 45_000
  * El respaldo entra cuando el gratuito FALLA, y un gratuito degradado no
  * siempre falla: también contesta lento. El 2026-12-16 venía de dar 503 y la
  * corrida siguiente agotó los 30 s del techo sin una respuesta. Con este tope
- * la llamada lenta se convierte en error, y el error en el pago. Diez segundos
- * le sobran a una llamada sana (medidas: de 3 a 12 s la corrida ENTERA, con
- * dos llamadas y una búsqueda). El pago no lleva tope propio: después de él no
+ * la llamada lenta se convierte en error, y el error en el pago. Veinte
+ * segundos le sobran a una llamada sana (medidas: de 3 a 12 s la corrida
+ * ENTERA, con dos llamadas y una búsqueda); arrancó en diez y el dueño lo
+ * subió, para no mandar al pago un gratuito que sólo está algo lento. El pago no lleva tope propio: después de él no
  * hay nadie, y lo acota el techo de la corrida.
  */
-export const TIEMPO_DEL_GRATUITO_MS = 10_000
+export const TIEMPO_DEL_GRATUITO_MS = 20_000
 
 /** El cliente del modelo, aparte de `responder` para que `agente.test.ts`
  *  pueda leer el cuerpo exacto que se manda (`invocationParams`) sin red. */
