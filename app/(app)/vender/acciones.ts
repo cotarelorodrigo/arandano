@@ -19,7 +19,7 @@ import { ErrorDeCliente } from '@/lib/clientes/errores'
 import { puertoArca } from '@/lib/facturacion/arca'
 import { facturarVenta, numeroVisible } from '@/lib/facturacion/comprobantes'
 import { ErrorFiscal } from '@/lib/facturacion/errores'
-import type { Receptor } from '@/lib/facturacion/puerto'
+import { receptorDelFormulario } from '@/lib/facturacion/receptor'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { log } from '@/lib/observabilidad/log'
 import type { EstadoComprobante, MedioPago, Moneda } from '@/generated/prisma/client'
@@ -65,55 +65,9 @@ function traducir(e: unknown): EstadoCobro {
   throw e
 }
 
-const CONDICIONES: readonly Receptor['condicion'][] = [
-  'CONSUMIDOR_FINAL', 'MONOTRIBUTO', 'RESPONSABLE_INSCRIPTO', 'EXENTO', 'NO_ALCANZADO',
-]
-
 /** Lo que se lee cuando la factura no salió por algo que no es de ARCA ni del
  *  local: un bug nuestro, la base. La venta ya está cobrada. */
 const NO_PUDIMOS_FACTURAR = 'No pudimos facturar. La venta está cobrada: facturala desde su detalle.'
-
-/**
- * El comprador que mandó la pantalla (`receptor`, JSON de `Receptor`).
- * Ausente o vacío = consumidor final sin identificar, que es casi toda venta
- * de mostrador.
- *
- * Tira `ErrorFiscal` con un texto para el mostrador: lo ataja `facturarCobro`
- * y va al cartel, con la venta igual cobrada. Campo por campo contra una
- * lista blanca, por lo mismo que los pagos: es un JSON que armó el navegador.
- */
-function receptorDelCobro(datos: FormData): Receptor {
-  const crudo = String(datos.get('receptor') ?? '').trim()
-  if (crudo === '') return { condicion: 'CONSUMIDOR_FINAL', documento: null }
-
-  const ilegible = () =>
-    new ErrorFiscal('DATOS_DE_FACTURA', 'No se entendió el comprador que llegó. Facturá la venta desde su detalle.')
-  let r: { condicion?: unknown; documento?: unknown }
-  try {
-    r = JSON.parse(crudo)
-  } catch {
-    throw ilegible()
-  }
-  if (r === null || typeof r !== 'object') throw ilegible()
-
-  const condicion = r.condicion as Receptor['condicion']
-  if (!CONDICIONES.includes(condicion)) throw ilegible()
-
-  let documento: Receptor['documento'] = null
-  if (r.documento !== null && r.documento !== undefined) {
-    const d = r.documento as { tipo?: unknown; numero?: unknown }
-    if (typeof d !== 'object' || (d.tipo !== 'DNI' && d.tipo !== 'CUIT')) throw ilegible()
-    const numero = typeof d.numero === 'string' ? d.numero : ''
-    if (!/^\d{7,11}$/.test(numero)) {
-      throw new ErrorFiscal('DATOS_DE_FACTURA', 'El DNI o CUIT del comprador tiene que tener entre 7 y 11 números.')
-    }
-    documento = { tipo: d.tipo, numero }
-  }
-  if (!documento && condicion !== 'CONSUMIDOR_FINAL') {
-    throw new ErrorFiscal('DATOS_DE_FACTURA', 'Para esa condición frente al IVA hace falta el CUIT del comprador.')
-  }
-  return { condicion, documento }
-}
 
 /**
  * Factura la venta recién cobrada. **Nunca tira**: la venta ya está cobrada y
@@ -138,7 +92,9 @@ async function facturarCobro(
       tenantId: sesion.tenant.id,
       usuarioId: sesion.usuario.id,
       ventaId,
-      receptor: receptorDelCobro(datos),
+      // La venta ya está cobrada: si el comprador no se entiende, se factura
+      // desde su detalle.
+      receptor: receptorDelFormulario(datos, 'Facturá la venta desde su detalle.'),
       arca: puertoArca(),
       funciones: await funcionesDelRequest(sesion.tenant),
     })

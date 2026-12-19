@@ -13,6 +13,14 @@ import { ErrorDeVenta } from '@/lib/ventas/errores'
 import { esUuid } from '@/lib/uuid'
 import { cambiarClienteDeVenta } from '@/lib/ventas/cliente'
 import { ErrorDeCliente } from '@/lib/clientes/errores'
+import { puertoArca } from '@/lib/facturacion/arca'
+import {
+  facturarVenta, numeroVisible, reintentarComprobante, type ComprobanteDeVenta,
+} from '@/lib/facturacion/comprobantes'
+import { ErrorFiscal } from '@/lib/facturacion/errores'
+import { receptorDelFormulario } from '@/lib/facturacion/receptor'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
+import { log } from '@/lib/observabilidad/log'
 
 export type EstadoAnulacion = { error: string | null; aviso: string | null }
 
@@ -287,4 +295,109 @@ export async function corregirPagos(entrada: {
   revalidatePath('/ventas')
   revalidatePath(`/ventas/${ventaId}`)
   return { error: null, aviso: 'Listo: se corrigió cómo se pagó esta venta.' }
+}
+
+export type EstadoFactura = { error: string | null; aviso: string | null }
+
+/** Lo que se lee cuando la factura no salió por algo que no es de ARCA ni del
+ *  local: un bug nuestro, la base. */
+const NO_PUDIMOS_FACTURAR = 'No pudimos facturar. Probá de nuevo en unos minutos.'
+
+/**
+ * Lo que vuelve a la tarjeta. Autorizada, el número; cualquier otro desenlace
+ * ya lo cuenta la propia tarjeta —la pantalla se revalida y el comprobante
+ * trae su `error`, que dice qué hacer—, así que repetirlo en un cartel aparte
+ * sería decirlo dos veces.
+ */
+function desenlace(c: ComprobanteDeVenta): EstadoFactura {
+  if (c.estado === 'AUTORIZADO') return { error: null, aviso: `Factura ${c.clase} ${numeroVisible(c)} autorizada.` }
+  return { error: null, aviso: null }
+}
+
+/**
+ * Un `ErrorFiscal` va a `error` tal cual (sus textos son para el mostrador),
+ * salvo la venta o el comprobante que no aparece: ése es `NO_EXISTE`, el
+ * mismo texto que el id mal formado, para no filtrar qué ids existen.
+ * Cualquier otra cosa va al log —ids, nada del comprador— y a la pantalla
+ * como un texto genérico, nunca como un 500.
+ */
+function errorDeFactura(e: unknown, ids: Record<string, string>): EstadoFactura {
+  if (e instanceof ErrorFiscal) {
+    return { error: e.codigo === 'VENTA_INEXISTENTE' ? NO_EXISTE : e.message, aviso: null }
+  }
+  // El error va como tercer argumento: `atributosDeError` omite el mensaje de
+  // los errores de Prisma, que pueden traer datos de la query.
+  log.error('[facturacion] no se pudo facturar desde el detalle de la venta', ids, e)
+  return { error: NO_PUDIMOS_FACTURAR, aviso: null }
+}
+
+/**
+ * Facturar una venta ya cobrada desde su detalle: la que se cobró sin
+ * facturar, o la que se vuelve a facturar después de un rechazo.
+ *
+ * **Detrás de `exigirSesion`, como `cobrar`**: factura quien puede cobrar
+ * (spec, decisión 16). Las tres puertas —facturación encendida, ARCA en el
+ * plan, local verificado— las pregunta el motor, igual que en el cobro, y el
+ * CUIT emisor sale de la configuración del tenant de la sesión, nunca del
+ * formulario.
+ *
+ * Idempotente por el motor: dos "Facturar" de la misma venta (doble click,
+ * dos pestañas) terminan en la misma factura viva.
+ */
+export async function facturarDesdeDetalle(_e: EstadoFactura, datos: FormData): Promise<EstadoFactura> {
+  const sesion = await exigirSesion()
+  const ventaId = String(datos.get('ventaId') ?? '').trim()
+  // El mismo guard y el mismo texto que el resto de este archivo.
+  if (!esUuid(ventaId)) return { error: NO_EXISTE, aviso: null }
+
+  try {
+    const c = await facturarVenta({
+      tenantId: sesion.tenant.id,
+      usuarioId: sesion.usuario.id,
+      ventaId,
+      receptor: receptorDelFormulario(datos),
+      arca: puertoArca(),
+      funciones: await funcionesDelRequest(sesion.tenant),
+    })
+    return desenlace(c)
+  } catch (e) {
+    return errorDeFactura(e, { tenant_id: sesion.tenant.id, venta_id: ventaId })
+  } finally {
+    // También cuando falla: el motor puede haber dejado una fila (pendiente,
+    // rechazada) que la tarjeta y el chip del listado tienen que mostrar.
+    revalidatePath(`/ventas/${ventaId}`)
+    revalidatePath('/ventas')
+  }
+}
+
+/**
+ * Reintentar un comprobante PENDIENTE o INDETERMINADO. El motor le pregunta
+ * primero a ARCA qué pasó con esa clave y sólo vuelve a emitir cuando es
+ * seguro, con el CUIT y el pedido GUARDADOS en la fila. Mismo guard que
+ * `facturarDesdeDetalle`.
+ *
+ * El comprobante de otro local no se distingue de uno inexistente: RLS no
+ * deja ver la fila, y el texto es el mismo `NO_EXISTE` del id mal formado.
+ */
+export async function reintentarFactura(_e: EstadoFactura, datos: FormData): Promise<EstadoFactura> {
+  const sesion = await exigirSesion()
+  const comprobanteId = String(datos.get('comprobanteId') ?? '').trim()
+  if (!esUuid(comprobanteId)) return { error: NO_EXISTE, aviso: null }
+
+  try {
+    const c = await reintentarComprobante({
+      tenantId: sesion.tenant.id,
+      comprobanteId,
+      arca: puertoArca(),
+      funciones: await funcionesDelRequest(sesion.tenant),
+    })
+    return desenlace(c)
+  } catch (e) {
+    return errorDeFactura(e, { tenant_id: sesion.tenant.id, comprobante_id: comprobanteId })
+  } finally {
+    // El listado y el detalle de la venta, sin una consulta más para saber de
+    // qué venta es el comprobante: el mismo criterio que `asignarCliente` con
+    // las fichas de /clientes.
+    revalidatePath('/ventas', 'layout')
+  }
 }

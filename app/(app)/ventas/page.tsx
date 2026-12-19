@@ -24,7 +24,8 @@ import { agregarPorTiempo, vistaValida, type Vista } from '@/lib/ventas/horarios
 import {
   hoyEnArgentina, inicioDelDia, fechaOhoy, fechaLarga, sumarDias, primerDiaDelMes,
 } from '@/lib/formato/fechas'
-import { ChipEstado } from './chip-estado'
+import { ChipEstado, ChipFactura } from './chip-estado'
+import { FACTURA_VIVA, facturaDelListado, type FacturaDelListado } from '@/lib/ventas/factura'
 import { GraficoDeMedios } from './grafico'
 import { GraficoDeHorarios } from './horarios'
 import estilos from './tipografia.module.css'
@@ -426,6 +427,9 @@ export type FilaDeVenta = {
    *  reciba ningún `Decimal` de Prisma. */
   totalLineas: LineaDeImporte[]
   anulada: boolean
+  /** La factura ARCA viva (`facturaDelListado`, lib/ventas/factura.ts), o
+   *  null sin ninguna: el chip de siempre, solo. */
+  factura: FacturaDelListado
 }
 
 /**
@@ -717,7 +721,13 @@ export function Listado({
                       respuesta. */}
                   <div role="cell" className="lg:border-b lg:p-[11px] lg:px-[7px] lg:pr-[18px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors">
                     <div className="lg:flex lg:h-full lg:items-center lg:justify-end">
-                      <ChipEstado anulada={f.anulada} />
+                      {/* El chip de la factura ARCA va DEBAJO del de la venta
+                          y no al lado: la columna mide 104px, y "Factura
+                          pendiente" no entra junto a "Cobrada". */}
+                      <div className="flex flex-col items-end gap-1">
+                        <ChipEstado anulada={f.anulada} />
+                        {f.factura && <ChipFactura factura={f.factura} />}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -826,6 +836,10 @@ export default async function Ventas({
         // contrato.
         pagos: { select: { medio: true, moneda: true, monto: true }, orderBy: { creadoEn: 'asc' } },
         _count: { select: { items: true } },
+        // La factura ARCA viva de cada venta, para el chip: anidada en ESTA
+        // consulta —un join que Prisma resuelve en una sola ida por relación
+        // para toda la página—, no una consulta por fila.
+        comprobantes: FACTURA_VIVA,
       },
     }),
     prisma.venta.count({ where: donde }),
@@ -1138,6 +1152,7 @@ export default async function Ventas({
             // responder ("Las anuladas se MUESTRAN", más abajo).
             totalLineas: lineasDeImporte(vendidoDeVenta(v), cobradoDePagos(v.pagos), v.recargo),
             anulada: v.anuladaEn !== null,
+            factura: facturaDelListado(v.comprobantes),
           }))}
           total={total}
           pagina={pagina}

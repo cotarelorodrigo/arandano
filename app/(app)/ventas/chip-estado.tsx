@@ -1,5 +1,7 @@
 import { Undo2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+// De tipo: lib/ventas/factura.ts es del servidor.
+import type { FacturaDelListado } from '@/lib/ventas/factura'
 
 /**
  * Los dos rótulos del chip, exportados: `app/(app)/dashboard/csv.ts` los usa
@@ -30,6 +32,31 @@ export function ChipEstado({ anulada }: { anulada: boolean }) {
   return (
     <Badge className="h-auto border-transparent bg-ok-soft px-[9px] py-[3px] text-[11px] font-semibold text-ok">
       {ROTULO_COBRADA}
+    </Badge>
+  )
+}
+
+export const ROTULO_FACTURADA = 'Facturada'
+export const ROTULO_FACTURA_PENDIENTE = 'Factura pendiente'
+
+/**
+ * El chip de la factura ARCA en el listado de /ventas (plan 2 de facturación
+ * ARCA, Task 7), al lado del de la venta: `Facturada` con la factura
+ * autorizada; `Factura pendiente` cuando hay una que todavía no se resolvió
+ * —pendiente, indeterminada o en conflicto— y hay que entrar a la venta a
+ * mirarla. La misma pastilla que `ChipEstado`, con los tonos del sistema.
+ */
+export function ChipFactura({ factura }: { factura: NonNullable<FacturaDelListado> }) {
+  if (factura === 'FACTURADA') {
+    return (
+      <Badge className="h-auto border-transparent bg-ok-soft px-[9px] py-[3px] text-[11px] font-semibold text-ok">
+        {ROTULO_FACTURADA}
+      </Badge>
+    )
+  }
+  return (
+    <Badge className="h-auto border-transparent bg-warn-soft px-[9px] py-[3px] text-[11px] font-semibold text-warn">
+      {ROTULO_FACTURA_PENDIENTE}
     </Badge>
   )
 }

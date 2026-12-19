@@ -22,6 +22,9 @@ import {
   seOfreceCorregir, baseDePagoGuardado, hayPagoSinPorcentaje, type EdicionVisible,
 } from './page'
 import { CONSUMIDOR_FINAL } from '@/lib/ventas/medios'
+import { TarjetaComprobante } from './comprobante'
+import { tarjetaDeComprobante, seOfreceFacturar, textoDeComprobante } from '@/lib/ventas/factura'
+import type { ComprobanteDeVenta } from '@/lib/facturacion/comprobantes'
 import { formatearPrecio, formatearCantidad } from '@/lib/formato/mostrar'
 // Las MISMAS funciones con las que el motor arma y valida una venta: el caso
 // del ida y vuelta de `baseDePagoGuardado` no puede reimplementarlas, porque
@@ -1149,5 +1152,180 @@ describe('Detalle: el cliente de la venta', () => {
     })
     expect(html).toMatch(/<a[^>]*href="\/clientes\/c1"[^>]*>Martín Sosa<\/a>/)
     expect(html).toContain('Cambiar')
+  })
+})
+
+// Plan 2 de facturación ARCA, Task 7: la tarjeta "Comprobante". La regla
+// (qué factura es "la" de la venta, qué texto lleva cada estado, cuándo se
+// ofrece facturar) vive en lib/ventas/factura.ts, que no abre sesión; la
+// tarjeta recibe todo ya resuelto a texto y se renderiza acá.
+describe('la tarjeta Comprobante', () => {
+  const base: ComprobanteDeVenta = {
+    id: '01920000-0000-7000-8000-0000000000c1',
+    tipo: 'FACTURA',
+    estado: 'PENDIENTE',
+    clase: null,
+    puntoDeVenta: 3,
+    numero: null,
+    cae: null,
+    caeVence: null,
+    fecha: '2026-12-19',
+    importe: '1500.00',
+    receptor: { condicion: 'CONSUMIDOR_FINAL', documento: null },
+    error: null,
+    creadoEn: new Date('2026-12-19T17:42:00Z'),
+  }
+  const AUTORIZADA: ComprobanteDeVenta = {
+    ...base,
+    id: '01920000-0000-7000-8000-0000000000c9',
+    estado: 'AUTORIZADO',
+    clase: 'C',
+    numero: 12,
+    cae: '75123456789012',
+    caeVence: '2026-12-29',
+  }
+  const RECHAZADA: ComprobanteDeVenta = {
+    ...base,
+    estado: 'RECHAZADO',
+    error: 'ARCA rechazó la factura: punto de venta inexistente. Si habla del punto de venta, corregilo en Facturación y volvé a facturar.',
+  }
+  const INDETERMINADA: ComprobanteDeVenta = {
+    ...base,
+    estado: 'INDETERMINADO',
+    error: 'No sabemos si ARCA la emitió. Tocá Reintentar: primero le preguntamos a ARCA, nunca se emite dos veces.',
+  }
+
+  function tarjeta(
+    comprobantes: ComprobanteDeVenta[],
+    e: { lista?: boolean; anulada?: boolean } = {},
+  ) {
+    const { principal, anteriores } = tarjetaDeComprobante(comprobantes)
+    return renderToStaticMarkup(
+      <TarjetaComprobante
+        ventaId="01920000-0000-7000-8000-000000000001"
+        principal={principal}
+        anteriores={anteriores}
+        ofreceFacturar={seOfreceFacturar({ lista: e.lista ?? true, anulada: e.anulada ?? false, principal })}
+        receptorSugerido={null}
+      />,
+    )
+  }
+  const boton = (html: string, texto: string) => new RegExp(`<button[^>]*>${texto}</button>`).test(html)
+
+  it('autorizada: clase y número, CAE y vencimiento, sin botones', () => {
+    const html = tarjeta([AUTORIZADA])
+    expect(html).toContain('Autorizada')
+    expect(html).toContain('Factura C 00003-00000012')
+    expect(html).toContain('75123456789012')
+    expect(html).toContain('29/12/2026')
+    expect(boton(html, 'Reintentar')).toBe(false)
+    expect(boton(html, 'Facturar')).toBe(false)
+    expect(boton(html, 'Volver a facturar')).toBe(false)
+  })
+
+  it('pendiente: el error tal cual y Reintentar', () => {
+    const html = tarjeta([{ ...base, error: 'ARCA no respondió. La venta está cobrada; tocá Reintentar en unos minutos.' }])
+    expect(html).toContain('Pendiente')
+    expect(html).toContain('ARCA no respondió. La venta está cobrada; tocá Reintentar en unos minutos.')
+    expect(boton(html, 'Reintentar')).toBe(true)
+    expect(boton(html, 'Facturar')).toBe(false)
+  })
+
+  it('pendiente sin error todavía: un texto que dice qué hacer, y Reintentar', () => {
+    const html = tarjeta([base])
+    expect(html).toContain('Todavía no tenemos la respuesta de ARCA.')
+    expect(boton(html, 'Reintentar')).toBe(true)
+  })
+
+  it('indeterminada: el error tal cual y Reintentar', () => {
+    const html = tarjeta([INDETERMINADA])
+    expect(html).toContain('Sin confirmar')
+    expect(html).toContain(INDETERMINADA.error!)
+    expect(boton(html, 'Reintentar')).toBe(true)
+  })
+
+  it('en conflicto: el error tal cual, sin Reintentar ni Facturar', () => {
+    const error = 'ARCA tiene otro comprobante en ese número. Lo revisa soporte; no vuelvas a facturar esta venta.'
+    const html = tarjeta([{ ...base, estado: 'EN_CONFLICTO', error }])
+    expect(html).toContain(error)
+    expect(boton(html, 'Reintentar')).toBe(false)
+    expect(boton(html, 'Facturar')).toBe(false)
+    expect(boton(html, 'Volver a facturar')).toBe(false)
+  })
+
+  it('rechazada: el error tal cual y Volver a facturar', () => {
+    const html = tarjeta([RECHAZADA])
+    expect(html).toContain('Rechazada')
+    expect(html).toContain(RECHAZADA.error!)
+    expect(boton(html, 'Volver a facturar')).toBe(true)
+    expect(boton(html, 'Reintentar')).toBe(false)
+  })
+
+  it('cerrada sin emitir: el error tal cual y Volver a facturar', () => {
+    const error = 'Pasó demasiado tiempo para emitirla con su fecha original. Volvé a facturar la venta: sale con la fecha de hoy.'
+    const html = tarjeta([{ ...base, estado: 'CERRADO_SIN_EMITIR', error }])
+    expect(html).toContain(error)
+    expect(boton(html, 'Volver a facturar')).toBe(true)
+  })
+
+  it('sin factura: Facturar, con la identificación del comprador', () => {
+    const html = tarjeta([])
+    expect(html).toContain('Sin factura')
+    expect(boton(html, 'Facturar')).toBe(true)
+    expect(html).toContain('Identificar al comprador')
+  })
+
+  it('Facturar no aparece con la facturación no lista', () => {
+    expect(boton(tarjeta([], { lista: false }), 'Facturar')).toBe(false)
+    expect(boton(tarjeta([RECHAZADA], { lista: false }), 'Volver a facturar')).toBe(false)
+  })
+
+  it('Facturar no aparece en una venta anulada', () => {
+    expect(boton(tarjeta([], { anulada: true }), 'Facturar')).toBe(false)
+    expect(boton(tarjeta([RECHAZADA], { anulada: true }), 'Volver a facturar')).toBe(false)
+  })
+
+  it('la factura viva manda sobre un intento más nuevo, y los anteriores van plegados debajo', () => {
+    // El más nuevo primero, como los devuelve `comprobantesDeVenta`.
+    const html = tarjeta([RECHAZADA, AUTORIZADA, { ...base, id: '01920000-0000-7000-8000-0000000000c0', estado: 'CERRADO_SIN_EMITIR', error: 'Uno viejo.' }])
+    expect(html).toContain('Factura C 00003-00000012')
+    expect(html).toMatch(/<details[^>]*>[\s\S]*Intentos anteriores \(2\)[\s\S]*Uno viejo\.[\s\S]*<\/details>/)
+    expect(html).not.toMatch(/<details[^>]*open/)
+    expect(boton(html, 'Volver a facturar')).toBe(false)
+  })
+
+  it('sin intentos anteriores no hay desplegable', () => {
+    expect(tarjeta([AUTORIZADA])).not.toContain('Intentos anteriores')
+  })
+
+  it('la fila Comprobante del Resumen lee la factura: número, pendiente o sin factura', () => {
+    expect(textoDeComprobante(tarjetaDeComprobante([AUTORIZADA]).principal)).toBe('Factura C 00003-00000012')
+    expect(textoDeComprobante(tarjetaDeComprobante([INDETERMINADA]).principal)).toBe('Factura pendiente')
+    expect(textoDeComprobante(tarjetaDeComprobante([RECHAZADA]).principal)).toBe('Sin factura ARCA')
+    expect(textoDeComprobante(tarjetaDeComprobante([]).principal)).toBe('Sin factura ARCA')
+  })
+
+  it('el receptor del cliente de la venta precarga la identificación', () => {
+    const { principal, anteriores } = tarjetaDeComprobante([])
+    const html = renderToStaticMarkup(
+      <TarjetaComprobante
+        ventaId="01920000-0000-7000-8000-000000000001"
+        principal={principal}
+        anteriores={anteriores}
+        ofreceFacturar
+        receptorSugerido={{ condicion: 'RESPONSABLE_INSCRIPTO', documento: { tipo: 'CUIT', numero: '20222222223' } }}
+      />,
+    )
+    expect(html).toContain('Responsable inscripto · CUIT 20222222223')
+    expect(html).toContain('name="receptor"')
+  })
+
+  it('la tarjeta no existe cuando no hay nada que mostrar ni que hacer', () => {
+    // Producción tiene la facturación apagada: sin comprobantes y sin poder
+    // facturar, la fila del Resumen ya dice "Sin factura ARCA".
+    const html = renderDetalle({ comprobante: { principal: null, anteriores: [], ofreceFacturar: false, receptorSugerido: null } })
+    expect(html).not.toContain('>Comprobante</h2>')
+    const con = renderDetalle({ comprobante: { principal: null, anteriores: [], ofreceFacturar: true, receptorSugerido: null } })
+    expect(con).toContain('>Comprobante</h2>')
   })
 })

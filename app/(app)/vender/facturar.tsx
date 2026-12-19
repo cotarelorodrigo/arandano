@@ -11,9 +11,13 @@ import type { Receptor } from '@/lib/facturacion/puerto'
 import type { EstadoCobro } from './acciones'
 import { detenerEscapeGlobal } from './caja'
 import { Switch } from '@/components/ui/switch'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  CamposDelComprador, receptorParaPostear, resumenDelComprador,
+} from '@/components/facturacion/comprador'
+
+// Re-exportada: el cobro la usó primero, y sus tests la importan de acá.
+export { receptorParaPostear }
 
 /**
  * "Facturar" en el cobro (plan 2 de facturación ARCA, Task 6), y la línea de
@@ -37,33 +41,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 /** Lo que `page.tsx` resuelve con `facturacionParaCobrar`. */
 export type FacturacionDelCobro = { lista: boolean; condicion: CondicionFiscal | null }
 
-const CONDICIONES: { valor: Receptor['condicion']; rotulo: string }[] = [
-  { valor: 'CONSUMIDOR_FINAL', rotulo: 'Consumidor final' },
-  { valor: 'MONOTRIBUTO', rotulo: 'Monotributo' },
-  { valor: 'RESPONSABLE_INSCRIPTO', rotulo: 'Responsable inscripto' },
-  { valor: 'EXENTO', rotulo: 'Exento' },
-  { valor: 'NO_ALCANZADO', rotulo: 'No alcanzado' },
-]
-
-const SIN_IDENTIFICAR = 'Sin identificar, se factura a consumidor final.'
-
-/**
- * El `receptor` que viaja al servidor, o null para no mandar ninguno
- * (consumidor final sin identificar, el caso de casi toda venta).
- *
- * Un solo campo para DNI y CUIT, como en la referencia: quien cobra tipea lo
- * que el cliente le dicta, con o sin guiones. Once dígitos es un CUIT; menos,
- * un DNI. Lo que no sean 7 a 11 dígitos lo rechaza el servidor con un texto
- * que dice qué corregir — esta función no decide, sólo arma.
- */
-export function receptorParaPostear(condicion: Receptor['condicion'], documento: string): Receptor | null {
-  const numero = documento.replace(/\D/g, '')
-  if (numero === '' && documento.trim() === '') {
-    return condicion === 'CONSUMIDOR_FINAL' ? null : { condicion, documento: null }
-  }
-  return { condicion, documento: { tipo: numero.length === 11 ? 'CUIT' : 'DNI', numero } }
-}
-
 export function Facturar({
   facturacion,
   deshabilitado = false,
@@ -86,11 +63,7 @@ export function Facturar({
   if (!facturacion.lista) return null
 
   const receptor = encendido ? receptorParaPostear(condicion, documento) : null
-  const faltaDocumento = condicion !== 'CONSUMIDOR_FINAL' && documento.trim() === ''
-  const resumen =
-    receptor?.documento
-      ? `${CONDICIONES.find((c) => c.valor === condicion)?.rotulo} · ${receptor.documento.tipo} ${receptor.documento.numero}`
-      : SIN_IDENTIFICAR
+  const resumen = resumenDelComprador(receptor)
 
   return (
     <div className="mx-4 mb-3 rounded-lg border bg-muted/40 p-4 data-[encendido=true]:border-foreground/25" data-encendido={encendido}>
@@ -131,54 +104,17 @@ export function Facturar({
           {!abierto && <p className="mt-1 text-xs text-muted-foreground">{resumen}</p>}
 
           {abierto && (
-            <div id={`${id}-comprador`} className="mt-3 flex flex-col gap-3">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor={`${id}-condicion`} className="text-xs text-foreground-soft">
-                  Condición frente al IVA
-                </Label>
-                <Select
-                  value={condicion}
-                  onValueChange={(v) => setCondicion(v as Receptor['condicion'])}
-                  disabled={deshabilitado}
-                >
-                  <SelectTrigger id={`${id}-condicion`} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CONDICIONES.map((c) => (
-                      <SelectItem key={c.valor} value={c.valor}>
-                        {c.rotulo}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor={`${id}-documento`} className="text-xs text-foreground-soft">
-                  DNI o CUIT
-                </Label>
-                <Input
-                  id={`${id}-documento`}
-                  value={documento}
-                  onChange={(e) => setDocumento(e.target.value)}
-                  // Enter no envía el cobro desde acá (el envío implícito de un
-                  // input de texto) y Esc no arma el vaciado del carrito: las
-                  // mismas dos reglas que el campo de "Detalles".
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.preventDefault()
-                    detenerEscapeGlobal(e)
-                  }}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="30.123.456 o 20-30123456-7"
-                  disabled={deshabilitado}
-                  className="tabular-nums"
-                />
-                <p className={`text-xs ${faltaDocumento ? 'text-warn' : 'text-muted-foreground'}`}>
-                  {faltaDocumento ? 'Para esa condición hace falta el CUIT del comprador.' : SIN_IDENTIFICAR}
-                </p>
-              </div>
-            </div>
+            <CamposDelComprador
+              id={id}
+              condicion={condicion}
+              documento={documento}
+              alCambiarCondicion={setCondicion}
+              alCambiarDocumento={setDocumento}
+              // Esc no arma el vaciado del carrito: la misma regla que el
+              // campo de "Detalles".
+              alTeclearDocumento={detenerEscapeGlobal}
+              deshabilitado={deshabilitado}
+            />
           )}
         </div>
       )}

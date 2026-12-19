@@ -941,6 +941,11 @@ El historial por período.
   200,00"), un número solo cuando coinciden — sin convertir nada. En
   escritorio el rótulo va **en línea** con su importe, a la izquierda; en el
   teléfono va apilado encima. Ver *Decisiones*.
+- **Ver si la venta está facturada** (plan 2 de facturación ARCA): debajo del
+  chip de estado, `Facturada` cuando la factura ARCA está autorizada, o
+  `Factura pendiente` cuando hay una pendiente, indeterminada o en conflicto
+  —hay que entrar a la venta a mirarla—. Sin factura viva (nunca se pidió, o
+  la última se rechazó) no hay segundo chip. Ver *Decisiones*.
 - Ver **"Cómo entró la plata"**: una barra por medio de pago, de un solo color,
   **en UNA SOLA MONEDA a la vez** — pesos por default. Un selector `$ / US$`,
   a la derecha del título, sólo se dibuja si el período tuvo algún pago en
@@ -1003,6 +1008,12 @@ El historial por período.
   y esconderlas sería tapar la respuesta. Van con un chip (`ChipEstado`,
   compartido con el panel Resumen del detalle), no con texto suelto: quien no
   distingue el rojo igual ve que la fila está marcada.
+- **El chip de la factura se lee en la misma consulta que lista las ventas**:
+  `comprobantes: FACTURA_VIVA` (`lib/ventas/factura.ts`) es una relación
+  anidada en el `select` del listado, no una consulta por fila. "Viva" es lo
+  mismo que para el motor (`VIVAS`, el índice parcial
+  `comprobantes_una_factura_viva`), así que hay a lo sumo una por venta. Va
+  debajo del chip de estado y no al lado: la columna mide 104px.
 - **Los pies de "Ventas cobradas" y "Anuladas" se omiten cuando lo cobrado (o
   lo devuelto) en pesos es cero y el período movió dólares.** Los dos se
   calculan sobre `Σ Pago.monto` de los pagos en pesos —vía `pagosDelPeriodo()`,
@@ -1124,7 +1135,8 @@ El historial por período.
 
 El detalle de una venta: qué se vendió, cómo se pagó, y un resumen.
 
-**Acciones**: `anular`, `guardarDetalle`, `corregirPagos`, `asignarCliente`.
+**Acciones**: `anular`, `guardarDetalle`, `corregirPagos`, `asignarCliente`,
+`facturarDesdeDetalle`, `reintentarFactura`.
 
 **Qué se puede hacer**
 
@@ -1153,8 +1165,36 @@ El detalle de una venta: qué se vendió, cómo se pagó, y un resumen.
   cubre dólares, o si la venta tiene los dos totales — el caso común (venta
   sólo en pesos, pago que cubre pesos) no lo dice, para no ensuciarlo.
 - Ver el panel **Resumen**: fecha y hora, quién la vendió, el cliente (o
-  "Consumidor final"), el estado y el comprobante. El nombre del cliente
+  "Consumidor final"), el estado y el comprobante —el número de la factura
+  autorizada, "Factura pendiente" o "Sin factura ARCA"—. El nombre del cliente
   enlaza a su ficha (`/clientes/[id]`).
+- **Ver y resolver la factura ARCA en la tarjeta "Comprobante"** (plan 2 de
+  facturación ARCA, Task 7), pegada al Resumen. Composición de la referencia
+  de Juice `juice-detalle-comprobante`; colores, fuentes y radios del
+  sistema. Muestra "la" factura de la venta —la viva si hay una, aunque haya
+  un intento más nuevo; si no, la última— con un chip de estado:
+  - **Autorizada**: un recuadro con "Factura C 00003-00000012", CAE,
+    vencimiento y receptor.
+  - **Pendiente / Sin confirmar** (`PENDIENTE` / `INDETERMINADO`): el texto
+    del motor tal cual (dice qué hacer) y **Reintentar**, que le pregunta
+    primero a ARCA y nunca emite dos veces.
+  - **En revisión** (`EN_CONFLICTO`): el texto del motor, sin botones — lo
+    revisa soporte.
+  - **Rechazada / Sin emitir** (`RECHAZADO` / `CERRADO_SIN_EMITIR`): el texto
+    del motor y **Volver a facturar**.
+  - **Sin factura**: **Facturar**.
+
+  Facturar y Volver a facturar llevan "Identificar al comprador (opcional)",
+  plegado, con los mismos campos del cobro (`components/facturacion/
+  comprador.tsx`), **precargados desde el cliente de la venta** si su ficha
+  tiene documento. Se ofrecen sólo si la facturación está lista
+  (`facturacionParaCobrar`: encendida, ARCA en el plan, local verificado), la
+  venta no está anulada y no hay factura viva. Los intentos anteriores van
+  debajo, plegados ("Intentos anteriores (2)"). **Sin comprobantes y sin poder
+  facturar, la tarjeta no existe** —el caso de producción mientras la
+  facturación siga apagada—: la fila del Resumen ya dice "Sin factura ARCA".
+  Las dos acciones van detrás de `exigirSesion`, como `cobrar`: factura quien
+  puede cobrar.
 - **Asignar, cambiar o quitar el cliente** de una venta ya cobrada, con
   "Asignar"/"Cambiar" al lado del nombre (ciclo de la solapa Clientes): un
   diálogo con el mismo selector del cobro de `/vender`, incluido el alta de un
@@ -1334,11 +1374,19 @@ El detalle de una venta: qué se vendió, cómo se pagó, y un resumen.
   sólo al dueño—: explica qué pasa y por qué un empleado no tiene el botón. Se
   oculta entera una vez la venta está anulada, porque ya no hay nada que
   advertir sobre una acción que no se puede repetir.
-- **"Comprobante" dice "Sin factura ARCA", fijo.** No existe `model Factura` en
-  el schema (ver CLAUDE.md, *Decisiones abiertas del modelo de datos*) y hoy
-  ninguna venta tiene comprobante fiscal, así que el texto es exactamente
-  cierto para todas. Cuando ARCA se integre, este campo pasa a leer del
-  modelo — no antes.
+- **"Comprobante" lee la tabla `comprobantes`** (plan 2 de facturación ARCA):
+  hasta ahí decía "Sin factura ARCA" fijo, porque no existía el modelo. La
+  regla de qué factura mostrar y con qué texto vive en `lib/ventas/factura.ts`
+  (`tarjetaDeComprobante`, `textoDeComprobante`, `seOfreceFacturar`), sin
+  sesión, para que un test la sostenga sin un request.
+- **Las acciones de la factura no repiten lo que dice la tarjeta.** Una
+  factura autorizada vuelve con su número como aviso; cualquier otro desenlace
+  (rechazo, ARCA que no respondió) lo cuenta la propia tarjeta, que se
+  revalida con el `error` del comprobante. Un `ErrorFiscal` va al cartel tal
+  cual; un comprobante o una venta que no aparece —de otro local, o un id mal
+  formado— es `NO_EXISTE` ("Esa venta no existe."), sin distinguir los casos;
+  cualquier otro error va al log con ids y a la pantalla como texto genérico,
+  nunca como un 500.
 - **El IMEI se reparte por ARTÍCULO, no por ítem — `VentaItem` no lleva
   `unidadId`.** El spec del ciclo lo descarta a propósito: con
   `UnidadDeArticulo.ventaId` alcanza, porque la línea de un artículo con serie

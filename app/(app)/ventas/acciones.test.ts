@@ -7,6 +7,8 @@ import { urlOwner, urlApp } from '@/test/postgres-efimero'
 import { crearTenant } from '@/test/datos'
 import { ErrorDeVenta } from '@/lib/ventas/errores'
 import type { Permiso } from '@/lib/permisos/catalogo'
+import type { PuertoArca } from '@/lib/facturacion/puerto'
+import { arcaDeMentira } from '@/test/arca-de-mentira'
 
 const FUENTE = readFileSync(new URL('./acciones.ts', import.meta.url), 'utf8')
 
@@ -54,7 +56,20 @@ vi.mock('@/lib/permisos/consultar', { spy: true })
 const reemplazarPagosMock = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/ventas/editar', () => ({ reemplazarPagos: reemplazarPagosMock }))
 
+// Facturar desde el detalle (plan 2 de ARCA, Task 7): el ARCA de mentira de
+// test/arca-de-mentira.ts, y un plan que incluye ARCA — lo que el plan decide
+// ya lo prueba lib/planes. El motor se espía (implementación real) para
+// afirmar que un id mal formado no llega a él.
+const fiscal = vi.hoisted(() => ({ arca: null as PuertoArca | null }))
+vi.mock('@/lib/facturacion/arca', () => ({ puertoArca: () => fiscal.arca }))
+vi.mock('@/lib/planes/del-request', () => ({ funcionesDelRequest: async () => ({ tiene: () => true }) }))
+vi.mock('@/lib/facturacion/comprobantes', { spy: true })
+
 let anular: typeof import('./acciones').anular
+let facturarDesdeDetalle: typeof import('./acciones').facturarDesdeDetalle
+let reintentarFactura: typeof import('./acciones').reintentarFactura
+let reintentarMock: MockedFunction<typeof import('@/lib/facturacion/comprobantes').reintentarComprobante>
+let facturarMock: MockedFunction<typeof import('@/lib/facturacion/comprobantes').facturarVenta>
 let guardarDetalle: typeof import('./acciones').guardarDetalle
 let corregirPagos: typeof import('./acciones').corregirPagos
 let asignarCliente: typeof import('./acciones').asignarCliente
@@ -90,7 +105,11 @@ beforeAll(async () => {
   process.env.DATABASE_URL = urlApp()
   process.env.DOMINIO_BASE = 'arandano.test'
 
-  ;({ anular, guardarDetalle, corregirPagos, asignarCliente } = await import('./acciones'))
+  ;({ anular, guardarDetalle, corregirPagos, asignarCliente, facturarDesdeDetalle, reintentarFactura } =
+    await import('./acciones'))
+  const motor = await import('@/lib/facturacion/comprobantes')
+  reintentarMock = vi.mocked(motor.reintentarComprobante)
+  facturarMock = vi.mocked(motor.facturarVenta)
   ;({ authParaTenant } = await import('@/lib/auth/para-tenant'))
   ;({ origenDelRequest } = await import('@/lib/auth/origen'))
   sesionMock = vi.mocked((await import('@/lib/auth/sesion')).exigirSesion)
@@ -623,5 +642,124 @@ describe('corregirPagos', () => {
 
     expect(r.error).not.toBeNull()
     expect(reemplazarPagosMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('facturar y reintentar desde el detalle', () => {
+  // El mismo texto que `NO_EXISTE` de acciones.ts (no se puede importar: ese
+  // archivo es 'use server').
+  const NO_EXISTE = 'Esa venta no existe.'
+  let comprobanteAjeno: string
+  let comprobantePropio: string
+
+  function form(campos: Record<string, string>): FormData {
+    const f = new FormData()
+    for (const [k, v] of Object.entries(campos)) f.set(k, v)
+    return f
+  }
+
+  beforeAll(async () => {
+    // Un comprobante de OTRO local, sobre una venta de ese local.
+    const otro = await owner.query(`SELECT tenant_id, usuario_id FROM ventas WHERE id = $1`, [ventaAjena])
+    const ca = await owner.query(
+      `INSERT INTO comprobantes (id, tenant_id, venta_id, tipo, estado, cuit_emisor, punto_de_venta,
+          fecha, importe, receptor_condicion, pedido, pedido_por_id, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, 'FACTURA', 'PENDIENTE', '20123456786', 1,
+          current_date, 1000, 'CONSUMIDOR_FINAL', '{}'::jsonb, $3, now())
+       RETURNING id`,
+      [otro.rows[0].tenant_id, ventaAjena, otro.rows[0].usuario_id],
+    )
+    comprobanteAjeno = ca.rows[0].id
+    const cp = await owner.query(
+      `INSERT INTO comprobantes (id, tenant_id, venta_id, tipo, estado, cuit_emisor, punto_de_venta,
+          fecha, importe, receptor_condicion, pedido, pedido_por_id, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, 'FACTURA', 'INDETERMINADO', '20123456786', 1,
+          current_date, 2000, 'CONSUMIDOR_FINAL', '{}'::jsonb, $3, now())
+       RETURNING id`,
+      [estado.tenantId, ventaId, duenioId],
+    )
+    comprobantePropio = cp.rows[0].id
+    // La configuración verificada: sin ella el motor frena antes de mirar la
+    // venta, y el caso de la venta ajena no probaría nada. Un CUIT que ningún
+    // otro test usa: es único entre locales, y los tests comparten la base.
+    await owner.query(
+      `INSERT INTO configuraciones_fiscales (id, tenant_id, cuit, condicion, punto_de_venta, estado,
+          verificada_en, delegacion_aceptada_en, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, '20444444445', 'MONOTRIBUTO', 3, 'VERIFICADA', now(), now(), now(), now())`,
+      [estado.tenantId],
+    )
+  })
+
+  beforeEach(() => {
+    // `exigirSesion`, no `exigirPermiso`: factura quien puede cobrar.
+    sesionMock.mockResolvedValue({
+      tenant: { id: estado.tenantId, nombre: 'Ventas acciones test', estado: 'TRIAL', accesoHasta: null, planId: null, acceso: 'normal' },
+      subdominio: estado.subdominio,
+      usuario: { id: duenioId, nombre: 'La dueña', email: MAIL_DUENO, rol: 'EMPLEADO' },
+    })
+    fiscal.arca = arcaDeMentira()
+    reintentarMock.mockClear()
+    facturarMock.mockClear()
+  })
+
+  it('reintentar un comprobante de otro local es "esa venta no existe", sin hablar con ARCA', async () => {
+    const arca = arcaDeMentira()
+    fiscal.arca = arca
+    const r = await reintentarFactura(INICIAL, form({ comprobanteId: comprobanteAjeno }))
+    expect(r).toEqual({ error: NO_EXISTE, aviso: null })
+    expect(arca.llamadas).toEqual([])
+    const fila = await owner.query(`SELECT estado FROM comprobantes WHERE id = $1`, [comprobanteAjeno])
+    expect(fila.rows[0].estado).toBe('PENDIENTE')
+  })
+
+  it('un id mal formado es lo mismo, y no llega al motor', async () => {
+    const r = await reintentarFactura(INICIAL, form({ comprobanteId: 'no-es-uuid' }))
+    expect(r).toEqual({ error: NO_EXISTE, aviso: null })
+    expect(reintentarMock).not.toHaveBeenCalled()
+  })
+
+  it('reintentar uno propio le pregunta a ARCA y cuenta cómo quedó', async () => {
+    // ARCA ya lo tenía autorizado: `recuperar` lo devuelve sin emitir.
+    const arca = arcaDeMentira({
+      recuperar: [{
+        tipo: 'AUTORIZADO', tipoDeComprobante: 11, clase: 'C', numero: 7, cae: '70000000000007',
+        caeVence: '2026-12-29', fecha: '2026-12-19', qrUrl: null,
+      }],
+    })
+    fiscal.arca = arca
+    const r = await reintentarFactura(INICIAL, form({ comprobanteId: comprobantePropio }))
+    expect(r.error).toBeNull()
+    expect(r.aviso).toBe('Factura C 00001-00000007 autorizada.')
+    expect(arca.llamadas.map((l) => l.metodo)).toEqual(['recuperar'])
+    const fila = await owner.query(`SELECT estado FROM comprobantes WHERE id = $1`, [comprobantePropio])
+    expect(fila.rows[0].estado).toBe('AUTORIZADO')
+  })
+
+  it('un error del motor que no es fiscal no es un 500: texto genérico', async () => {
+    reintentarMock.mockRejectedValueOnce(new Error('se cayó la base'))
+    const r = await reintentarFactura(INICIAL, form({ comprobanteId: comprobantePropio }))
+    expect(r).toEqual({ error: 'No pudimos facturar. Probá de nuevo en unos minutos.', aviso: null })
+  })
+
+  it('facturar una venta de otro local o con un id mal formado es "esa venta no existe"', async () => {
+    const arca = arcaDeMentira()
+    fiscal.arca = arca
+    expect(await facturarDesdeDetalle(INICIAL, form({ ventaId: ventaAjena }))).toEqual({ error: NO_EXISTE, aviso: null })
+    expect(arca.llamadas.filter((l) => l.metodo === 'emitir')).toEqual([])
+    facturarMock.mockClear()
+    expect(await facturarDesdeDetalle(INICIAL, form({ ventaId: 'no-es-uuid' }))).toEqual({ error: NO_EXISTE, aviso: null })
+    expect(facturarMock).not.toHaveBeenCalled()
+  })
+
+  it('un ErrorFiscal del motor va a `error` tal cual', async () => {
+    fiscal.arca = null
+    const r = await facturarDesdeDetalle(INICIAL, form({ ventaId }))
+    expect(r).toEqual({ error: 'La facturación electrónica todavía no está disponible en Arándano.', aviso: null })
+  })
+
+  it('un comprador ilegible se dice, sin llegar al motor', async () => {
+    const r = await facturarDesdeDetalle(INICIAL, form({ ventaId, receptor: '{roto' }))
+    expect(r.error).toMatch(/No se entendió el comprador/)
+    expect(facturarMock).not.toHaveBeenCalled()
   })
 })

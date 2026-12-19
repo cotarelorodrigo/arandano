@@ -23,6 +23,7 @@ import {
 } from './page'
 import { GraficoDeMedios } from './grafico'
 import type { ComposicionPorMoneda } from '@/lib/ventas/medios'
+import { facturaDelListado } from '@/lib/ventas/factura'
 
 const HOY = '2026-08-21'
 
@@ -310,6 +311,7 @@ const FILA: Parameters<typeof Listado>[0]['filas'][number] = {
   mediosLabel: 'Efectivo',
   totalLineas: [{ valor: '$ 103.900,00' }],
   anulada: false,
+  factura: null,
 }
 
 function renderListado(props: Partial<Parameters<typeof Listado>[0]> = {}) {
@@ -754,5 +756,38 @@ describe('/ventas: la composición de Juice', () => {
 
   it('medios y horarios van mitad y mitad, y el que queda solo ocupa la fila entera', () => {
     expect(cuerpo).toContain("(hayPanelDeMedios && total > 0 ? 'lg:grid-cols-2' : 'lg:grid-cols-1')")
+  })
+})
+
+// Plan 2 de facturación ARCA, Task 7: el chip de la factura en cada fila.
+describe('Listado: el chip de la factura', () => {
+  it('una venta con la factura autorizada dice Facturada', () => {
+    const html = renderListado({ filas: [{ ...FILA, factura: facturaDelListado([{ estado: 'AUTORIZADO' }]) }] })
+    expect(html).toContain('Facturada')
+    expect(html).not.toContain('Factura pendiente')
+  })
+
+  it('pendiente, indeterminada y en conflicto dicen Factura pendiente', () => {
+    for (const estado of ['PENDIENTE', 'INDETERMINADO', 'EN_CONFLICTO'] as const) {
+      const html = renderListado({ filas: [{ ...FILA, factura: facturaDelListado([{ estado }]) }] })
+      expect(html, estado).toContain('Factura pendiente')
+      expect(html, estado).not.toContain('Facturada')
+    }
+  })
+
+  it('sin factura viva, el chip de siempre y nada más', () => {
+    const html = renderListado({ filas: [{ ...FILA, factura: facturaDelListado([]) }] })
+    expect(html).toContain('Cobrada')
+    expect(html).not.toContain('Facturada')
+    expect(html).not.toContain('Factura pendiente')
+  })
+
+  it('la factura viva se lee en la MISMA consulta del listado, no una por fila', () => {
+    const fuente = readFileSync('app/(app)/ventas/page.tsx', 'utf8')
+    const inicio = fuente.indexOf('prisma.venta.findMany({\n      where: donde,')
+    const fin = fuente.indexOf('prisma.venta.count({ where: donde })')
+    expect(inicio).toBeGreaterThan(-1)
+    expect(fuente.slice(inicio, fin)).toContain('comprobantes: FACTURA_VIVA')
+    expect(fuente).toContain('factura: facturaDelListado(v.comprobantes),')
   })
 })

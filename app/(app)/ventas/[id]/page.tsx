@@ -22,6 +22,15 @@ import { AnularVenta, ClienteDeLaVenta, DetalleDeLaVenta } from '../formularios'
 import { CorregirPagos, type PagoParaCorregir } from '../corregir-pagos'
 import { planesDelTenant, type PlanVisible } from '@/lib/planes/consultar'
 import { esUuid } from '@/lib/uuid'
+import { puertoArca } from '@/lib/facturacion/arca'
+import { comprobantesDeVenta, facturacionParaCobrar } from '@/lib/facturacion/comprobantes'
+import type { Receptor } from '@/lib/facturacion/puerto'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
+import {
+  receptorDelCliente, seOfreceFacturar, SIN_FACTURA, tarjetaDeComprobante, textoDeComprobante,
+  type ComprobanteVisible,
+} from '@/lib/ventas/factura'
+import { TarjetaComprobante } from './comprobante'
 import estilos from '../tipografia.module.css'
 
 type Decimal = Prisma.Decimal
@@ -300,22 +309,22 @@ export const ROTULO_CUBRE: Record<'ARS' | 'USD', string> = {
  * texto: es el `ChipEstado` compartido con el listado, así que queda afuera
  * de esta función y se renderiza aparte.
  */
-export function filasDeResumen(v: {
-  creadoEn: Date
-  usuario: { nombre: string }
-  cliente: { nombre: string } | null
-}): { fecha: string; vendio: string; cliente: string; comprobante: string } {
+export function filasDeResumen(
+  v: {
+    creadoEn: Date
+    usuario: { nombre: string }
+    cliente: { nombre: string } | null
+  },
+  // Ya resuelto por `textoDeComprobante` (lib/ventas/factura.ts): el número
+  // de la factura autorizada, "Factura pendiente" o "Sin factura ARCA". El
+  // default es el de la venta que nunca se facturó, el caso de casi todas.
+  comprobante: string = SIN_FACTURA,
+): { fecha: string; vendio: string; cliente: string; comprobante: string } {
   return {
     fecha: `${formatearFechaCorta(v.creadoEn)} · ${formatearHora(v.creadoEn)}`,
     vendio: v.usuario.nombre,
     cliente: v.cliente?.nombre ?? CONSUMIDOR_FINAL,
-    // Fijo y no leído de ningún campo: no existe `model Factura` en el schema
-    // (CLAUDE.md, "Decisiones abiertas del modelo de datos" y "Queda para el
-    // ciclo de ventas: ... Factura"), y hoy NINGUNA venta tiene comprobante
-    // fiscal, así que este texto es exactamente cierto para todas. El día que
-    // ARCA se integre, este campo pasa a leer de un `facturaId` o similar —
-    // no antes, porque hoy no hay ninguna forma de saber qué forma va a tener.
-    comprobante: 'Sin factura ARCA',
+    comprobante,
   }
 }
 export type ResumenTexto = ReturnType<typeof filasDeResumen>
@@ -548,7 +557,7 @@ export type EdicionVisible = {
  */
 export function Detalle({
   resumen, anulada, notaDeAnulacionTexto, items, totalFormateado, lineasDeTotal = null, pagos,
-  ofreceAnular, ofreceCorregir, correccion, ventaId, detalle, ediciones, cliente,
+  ofreceAnular, ofreceCorregir, correccion, ventaId, detalle, ediciones, cliente, comprobante,
 }: {
   resumen: ResumenTexto
   anulada: boolean
@@ -608,6 +617,15 @@ export function Detalle({
    *  directamente no se dibuja: a diferencia de "Detalles", acá no hay nada
    *  que cargar. */
   ediciones: EdicionVisible[]
+  /** La tarjeta "Comprobante" (plan 2 de facturación ARCA): la factura de la
+   *  venta y si se ofrece facturarla. Opcional como `cliente`: ausente —los
+   *  fixtures que no la necesitan—, no se dibuja. */
+  comprobante?: {
+    principal: ComprobanteVisible | null
+    anteriores: ComprobanteVisible[]
+    ofreceFacturar: boolean
+    receptorSugerido: Receptor | null
+  }
 }) {
   return (
     <div className="flex flex-col gap-3 px-[14px] py-3 lg:gap-4 lg:p-6">
@@ -952,6 +970,24 @@ export function Detalle({
             </div>
           </div>
 
+          {/* Comprobante (plan 2 de facturación ARCA): pegada al Resumen, en
+              las dos disposiciones —en el teléfono comparte su `order-1` y la
+              sigue por orden del árbol—, porque es lo primero que se viene a
+              mirar cuando la factura no salió en el cobro. Sólo existe si hay
+              algo que mostrar o que hacer: con la facturación apagada y sin
+              comprobantes, la fila del Resumen ya dice "Sin factura ARCA". */}
+          {comprobante && (comprobante.principal || comprobante.ofreceFacturar) && (
+            <div className="order-1 flex flex-col overflow-hidden rounded-2xl border bg-card lg:order-none">
+              <TarjetaComprobante
+                ventaId={ventaId}
+                principal={comprobante.principal}
+                anteriores={comprobante.anteriores}
+                ofreceFacturar={comprobante.ofreceFacturar}
+                receptorSugerido={comprobante.receptorSugerido}
+              />
+            </div>
+          )}
+
           {/* El detalle de la venta (sin frame en design/arandano.pen — ver
               docs/correcciones-pendientes-del-pen.md): card propia y no una
               fila del panel Resumen, que es de sólo lectura con un formato
@@ -1095,6 +1131,11 @@ export type DatosDelDetalle = {
    *  el `select` de más abajo, sin resolver a texto (ver el docblock de
    *  `EdicionVisible`). */
   ediciones: EdicionVisible[]
+  /** La factura de la venta, ya resuelta a texto por `tarjetaDeComprobante`. */
+  comprobante: ReturnType<typeof tarjetaDeComprobante>
+  /** El comprador con el que "Facturar" arranca: el del cliente de la venta,
+   *  si su ficha tiene documento. */
+  receptorSugerido: Receptor | null
 }
 
 /**
@@ -1139,7 +1180,7 @@ export async function datosDelDetalle(tenantId: string, ventaId: string): Promis
       // select no hay ninguna pantalla que la muestre.
       anuladaPor: { select: { nombre: true } },
       // `id` para enlazar la ficha (/clientes/[id]) desde la fila "Cliente".
-      cliente: { select: { id: true, nombre: true } },
+      cliente: { select: { id: true, nombre: true, documentoTipo: true, documentoNumero: true, condicionIva: true } },
       items: {
         select: {
           id: true, descripcion: true, cantidad: true, precioUnitario: true,
@@ -1225,11 +1266,17 @@ export async function datosDelDetalle(tenantId: string, ventaId: string): Promis
   const planesDeLaVenta = new Set(
     venta.pagos.flatMap((p) => (p.planDePagoId !== null ? [p.planDePagoId] : [])),
   )
-  const planes = (await planesDelTenant(tenantId, { incluirDesactivados: true })).filter(
-    (p) => p.desactivadoEn === null || planesDeLaVenta.has(p.id),
-  )
+  const [todosLosPlanes, comprobantes] = await Promise.all([
+    planesDelTenant(tenantId, { incluirDesactivados: true }),
+    // Los comprobantes de la venta, el más nuevo primero. Es otra consulta
+    // y no parte del `select` de arriba porque el motor (lib/facturacion/
+    // comprobantes.ts) es quien sabe leerlos; acá va una sola por pantalla.
+    comprobantesDeVenta(tenantId, ventaId),
+  ])
+  const planes = todosLosPlanes.filter((p) => p.desactivadoEn === null || planesDeLaVenta.has(p.id))
+  const comprobante = tarjetaDeComprobante(comprobantes)
 
-  const resumen = filasDeResumen(venta)
+  const resumen = filasDeResumen(venta, textoDeComprobante(comprobante.principal))
   const anulada = venta.anuladaEn !== null
   // `null` cuando no hace falta desglosar —la regla exacta la fija
   // `hayQueDesglosar` (lib/ventas/cobrado.ts), no "sin recargo": una venta en
@@ -1299,7 +1346,11 @@ export async function datosDelDetalle(tenantId: string, ventaId: string): Promis
       })) ?? null,
     pagos,
     detalle: venta.detalle,
-    cliente: venta.cliente,
+    // Sólo id y nombre: el documento es para precargar la factura
+    // (`receptorSugerido`), no para viajar a la fila "Cliente".
+    cliente: venta.cliente ? { id: venta.cliente.id, nombre: venta.cliente.nombre } : null,
+    comprobante,
+    receptorSugerido: receptorDelCliente(venta.cliente),
     correccion: {
       // `toString()` del `Decimal`: lo que cruza a un componente cliente no
       // puede ser un `Decimal` (arrastraría el cliente de Prisma al bundle),
@@ -1339,6 +1390,13 @@ export default async function DetalleDeVenta({ params }: { params: Promise<{ id:
 
   const puedeAnularVenta = await puedeConSesion(sesion, 'VENTAS_ANULAR')
   const puedeEditarVenta = await puedeConSesion(sesion, 'VENTAS_EDITAR')
+  // Las tres puertas de toda emisión, las mismas que pregunta el cobro: si
+  // alguna está cerrada, la tarjeta no ofrece facturar (el motor lo vuelve a
+  // preguntar igual).
+  const { lista } = await facturacionParaCobrar(sesion.tenant.id, {
+    arca: puertoArca(),
+    funciones: await funcionesDelRequest(sesion.tenant),
+  })
 
   return (
     <>
@@ -1358,6 +1416,11 @@ export default async function DetalleDeVenta({ params }: { params: Promise<{ id:
         detalle={datos.detalle}
         ediciones={datos.ediciones}
         cliente={datos.cliente}
+        comprobante={{
+          ...datos.comprobante,
+          ofreceFacturar: seOfreceFacturar({ lista, anulada: datos.anulada, principal: datos.comprobante.principal }),
+          receptorSugerido: datos.receptorSugerido,
+        }}
       />
     </>
   )
