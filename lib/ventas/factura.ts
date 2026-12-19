@@ -59,11 +59,23 @@ const CONDICION: Record<Receptor['condicion'], string> = {
 }
 
 /**
- * Una PENDIENTE sin `error` es una emisión en curso o una que se cortó antes
- * de guardar el desenlace. Reintentar es seguro igual: primero le pregunta a
- * ARCA qué pasó con esa clave.
+ * Una PENDIENTE sin `error` y más vieja que `EN_VUELO_MS` es una emisión que
+ * se cortó antes de guardar el desenlace. Reintentar es seguro: primero le
+ * pregunta a ARCA qué pasó con esa clave.
  */
 const PENDIENTE_SIN_ERROR = 'Todavía no tenemos la respuesta de ARCA. Tocá Reintentar: nunca se emite dos veces.'
+
+/**
+ * Cuánto se espera antes de ofrecer Reintentar sobre una PENDIENTE sin
+ * `error`: la llamada a ARCA tiene un tope de 20 s (`TOPE_MS`,
+ * lib/facturacion/arca.ts) desde que se tomó la fila, así que pasados 25 la
+ * primera emisión ya terminó o se cortó. Antes, Reintentar invitaría a tocarlo
+ * encima de una llamada en vuelo — sin riesgo de una segunda factura (la clave
+ * es la misma), pero con un "Preguntando a ARCA…" que no aporta nada.
+ */
+export const EN_VUELO_MS = 25_000
+
+const EMITIENDO = 'Le estamos pidiendo la factura a ARCA. Recargá la página en unos segundos.'
 
 export const SIN_FACTURA = 'Sin factura ARCA'
 
@@ -85,13 +97,15 @@ export type ComprobanteVisible = {
   reintentable: boolean
 }
 
-function visible(c: ComprobanteDeVenta): ComprobanteVisible {
+function visible(c: ComprobanteDeVenta, ahora: Date): ComprobanteVisible {
   const numero = numeroVisible(c)
   const autorizado = c.estado === 'AUTORIZADO'
+  const emitiendo =
+    c.estado === 'PENDIENTE' && c.error === null && ahora.getTime() - c.actualizadoEn.getTime() < EN_VUELO_MS
   return {
     id: c.id,
     estado: c.estado,
-    rotulo: ROTULO[c.estado],
+    rotulo: emitiendo ? 'Emitiendo…' : ROTULO[c.estado],
     titulo: autorizado && numero ? `Factura ${c.clase} ${numero}` : null,
     cae: autorizado ? c.cae : null,
     // 'YYYY-MM-DD' es el día fiscal: se da vuelta como texto, sin pasar por
@@ -100,9 +114,9 @@ function visible(c: ComprobanteDeVenta): ComprobanteVisible {
     receptor: c.receptor.documento
       ? `${CONDICION[c.receptor.condicion]} · ${c.receptor.documento.tipo} ${c.receptor.documento.numero}`
       : CONDICION[c.receptor.condicion],
-    mensaje: c.error ?? (c.estado === 'PENDIENTE' ? PENDIENTE_SIN_ERROR : null),
+    mensaje: c.error ?? (emitiendo ? EMITIENDO : c.estado === 'PENDIENTE' ? PENDIENTE_SIN_ERROR : null),
     cuando: `${formatearFechaCorta(c.creadoEn)} · ${formatearHora(c.creadoEn)}`,
-    reintentable: c.estado === 'PENDIENTE' || c.estado === 'INDETERMINADO',
+    reintentable: !emitiendo && (c.estado === 'PENDIENTE' || c.estado === 'INDETERMINADO'),
   }
 }
 
@@ -112,15 +126,19 @@ function visible(c: ComprobanteDeVenta): ComprobanteVisible {
  * si no, la última que se intentó. Las notas de crédito (plan 3) no entran:
  * esta tarjeta habla de la factura.
  */
-export function tarjetaDeComprobante(comprobantes: ComprobanteDeVenta[]): {
+export function tarjetaDeComprobante(
+  comprobantes: ComprobanteDeVenta[],
+  // Inyectable para los tests del borde de `EN_VUELO_MS`.
+  ahora: Date = new Date(),
+): {
   principal: ComprobanteVisible | null
   anteriores: ComprobanteVisible[]
 } {
   const facturas = comprobantes.filter((c) => c.tipo === 'FACTURA')
   const principal = facturas.find((c) => VIVAS.includes(c.estado)) ?? facturas[0] ?? null
   return {
-    principal: principal ? visible(principal) : null,
-    anteriores: facturas.filter((c) => c !== principal).map(visible),
+    principal: principal ? visible(principal, ahora) : null,
+    anteriores: facturas.filter((c) => c !== principal).map((c) => visible(c, ahora)),
   }
 }
 

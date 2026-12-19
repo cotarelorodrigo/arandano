@@ -1174,6 +1174,7 @@ describe('la tarjeta Comprobante', () => {
     receptor: { condicion: 'CONSUMIDOR_FINAL', documento: null },
     error: null,
     creadoEn: new Date('2026-12-19T17:42:00Z'),
+    actualizadoEn: new Date('2026-12-19T17:42:00Z'),
   }
   const AUTORIZADA: ComprobanteDeVenta = {
     ...base,
@@ -1197,9 +1198,9 @@ describe('la tarjeta Comprobante', () => {
 
   function tarjeta(
     comprobantes: ComprobanteDeVenta[],
-    e: { lista?: boolean; anulada?: boolean } = {},
+    e: { lista?: boolean; anulada?: boolean; ahora?: Date } = {},
   ) {
-    const { principal, anteriores } = tarjetaDeComprobante(comprobantes)
+    const { principal, anteriores } = tarjetaDeComprobante(comprobantes, e.ahora)
     return renderToStaticMarkup(
       <TarjetaComprobante
         ventaId="01920000-0000-7000-8000-000000000001"
@@ -1231,9 +1232,34 @@ describe('la tarjeta Comprobante', () => {
     expect(boton(html, 'Facturar')).toBe(false)
   })
 
-  it('pendiente sin error todavía: un texto que dice qué hacer, y Reintentar', () => {
-    const html = tarjeta([base])
+  it('pendiente sin error todavía, ya fuera de vuelo: un texto que dice qué hacer, y Reintentar', () => {
+    const html = tarjeta([base], { ahora: new Date('2026-12-19T18:00:00Z') })
     expect(html).toContain('Todavía no tenemos la respuesta de ARCA.')
+    expect(boton(html, 'Reintentar')).toBe(true)
+  })
+
+  // La primera emisión puede seguir esperando a ARCA (hasta 20 s): ofrecer
+  // Reintentar ahí invita a tocarlo encima de una llamada en vuelo. Con 25 s
+  // desde que se tomó la fila, esa llamada ya terminó o se cortó.
+  it('pendiente sin error, tomada hace menos de 25 s: Emitiendo…, sin Reintentar', () => {
+    const html = tarjeta([base], { ahora: new Date(base.actualizadoEn.getTime() + 24_999) })
+    expect(html).toContain('Emitiendo…')
+    expect(html).not.toContain('Todavía no tenemos la respuesta de ARCA.')
+    expect(boton(html, 'Reintentar')).toBe(false)
+    expect(boton(html, 'Facturar')).toBe(false)
+  })
+
+  it('pendiente sin error, tomada hace 25 s o más: Reintentar', () => {
+    const html = tarjeta([base], { ahora: new Date(base.actualizadoEn.getTime() + 25_000) })
+    expect(html).not.toContain('Emitiendo…')
+    expect(html).toContain('Todavía no tenemos la respuesta de ARCA.')
+    expect(boton(html, 'Reintentar')).toBe(true)
+  })
+
+  it('pendiente CON error, aunque sea reciente: Reintentar', () => {
+    const error = 'ARCA no respondió. La venta está cobrada; tocá Reintentar en unos minutos.'
+    const html = tarjeta([{ ...base, error }], { ahora: new Date(base.actualizadoEn.getTime() + 1_000) })
+    expect(html).not.toContain('Emitiendo…')
     expect(boton(html, 'Reintentar')).toBe(true)
   })
 

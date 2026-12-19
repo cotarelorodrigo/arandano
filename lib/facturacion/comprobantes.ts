@@ -54,6 +54,9 @@ export type ComprobanteDeVenta = {
   receptor: Receptor
   error: string | null
   creadoEn: Date
+  // La última vez que se tocó la fila: `tomar` la mueve al empezar cada
+  // llamada a ARCA, así que dice desde cuándo puede estar en vuelo.
+  actualizadoEn: Date
 }
 
 type Funciones = Pick<FuncionesDelLocal, 'tiene'>
@@ -115,6 +118,7 @@ const COLUMNAS = {
   receptorDocNumero: true,
   error: true,
   creadoEn: true,
+  actualizadoEn: true,
 } satisfies Prisma.ComprobanteSelect
 
 function deLaFila(f: Prisma.ComprobanteGetPayload<{ select: typeof COLUMNAS }>): ComprobanteDeVenta {
@@ -136,6 +140,7 @@ function deLaFila(f: Prisma.ComprobanteGetPayload<{ select: typeof COLUMNAS }>):
     },
     error: f.error,
     creadoEn: f.creadoEn,
+    actualizadoEn: f.actualizadoEn,
   }
 }
 
