@@ -1,6 +1,11 @@
 node_modules
 .next
 .git
+# Los worktrees de desarrollo viven adentro del repo y no son parte de la app.
+# Sin esto `COPY . .` se los llevaba enteros —3,1 GB el 2026-12-19, con
+# node_modules reales adentro: `node_modules` de arriba sólo excluye el de la
+# raíz— y el build llenó el disco del VPS con producción corriendo.
+.claude
 .env
 .env.*
 docs
