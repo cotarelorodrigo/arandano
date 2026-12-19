@@ -28,3 +28,23 @@ export function linkDeLogin(subdominio: string, piezas: PiezasDeOrigen): string 
   const { protocolo, dominioBase, puerto } = piezas
   return `${protocolo}://${subdominio}.${dominioBase}${puerto}/login`
 }
+
+/**
+ * Adónde manda la confirmación: el login del local con el mail precargado y,
+ * si eligió plan, `siguiente=/suscripcion?plan=<id>` (spec, *Al confirmar*;
+ * `/login` sólo acepta ese valor, ver `siguienteSeguro` en lib/auth/destino.ts).
+ *
+ * `URLSearchParams` y no concatenar: el `siguiente` lleva su propio `?` y `=`,
+ * y un mail puede traer `+`, que sin codificar el login leería como espacio.
+ */
+export function linkDeEntrada(
+  subdominio: string,
+  piezas: PiezasDeOrigen,
+  precarga: { email?: string; planId?: string | null },
+): string {
+  const params = new URLSearchParams()
+  if (precarga.email) params.set('email', precarga.email)
+  if (precarga.planId) params.set('siguiente', `/suscripcion?plan=${precarga.planId}`)
+  const query = params.toString()
+  return query ? `${linkDeLogin(subdominio, piezas)}?${query}` : linkDeLogin(subdominio, piezas)
+}
