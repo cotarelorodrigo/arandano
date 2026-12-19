@@ -4,7 +4,7 @@ import { Client } from 'pg'
 import { urlOwner, urlApp } from '@/test/postgres-efimero'
 import { crearTenant, crearUsuario } from '@/test/datos'
 import { avisosFalso } from '@/test/avisos-falso'
-import { WORKFLOW_CONFIRMAR_REGISTRO, WORKFLOW_YA_TENES_NEGOCIO } from '@/lib/avisos/puerto'
+import { VARIABLES_DE_WORKFLOW, WORKFLOW_CONFIRMAR_REGISTRO, WORKFLOW_YA_TENES_NEGOCIO } from '@/lib/avisos/puerto'
 import type { PiezasDeOrigen } from '@/lib/auth/origen'
 
 /**
@@ -97,6 +97,8 @@ describe('registrar', () => {
     const [envio] = avisos.enviados
     expect(envio.workflow).toBe(WORKFLOW_CONFIRMAR_REGISTRO)
     expect(envio.destinatario.email).toBe(e.email.toLowerCase())
+    // Exactamente las variables que la plantilla de Knock conoce.
+    expect(Object.keys(envio.datos).sort()).toEqual([...VARIABLES_DE_WORKFLOW[WORKFLOW_CONFIRMAR_REGISTRO]].sort())
     expect(envio.datos.negocio).toBe('Celulares Flor')
     expect(envio.datos.direccion).toBe(`${e.subdominio}.arandano.test`)
     expect(envio.datos.link).toMatch(/^http:\/\/arandano\.test:3000\/registro\/confirmar\?token=/)
@@ -171,6 +173,7 @@ describe('registrar', () => {
     expect(envio.destinatario.email).toBe(existente.email)
     expect(envio.datos.direccion).toBe(`${existente.subdominio}.arandano.test`)
     expect(envio.datos.link).toBe(`http://${existente.subdominio}.arandano.test:3000/login`)
+    expect(Object.keys(envio.datos).sort()).toEqual([...VARIABLES_DE_WORKFLOW[WORKFLOW_YA_TENES_NEGOCIO]].sort())
 
     // No quedó ningún pendiente: un mail es una prueba.
     const { rows } = await owner.query('SELECT 1 FROM registros_pendientes WHERE email = $1', [existente.email])

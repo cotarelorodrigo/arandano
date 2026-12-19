@@ -3,6 +3,7 @@ import type { PiezasDeOrigen } from '@/lib/auth/origen'
 import {
   WORKFLOW_CONFIRMAR_REGISTRO,
   WORKFLOW_YA_TENES_NEGOCIO,
+  type DatosDe,
   type PuertoAvisos,
 } from '@/lib/avisos/puerto'
 import { log } from '@/lib/observabilidad/log'
@@ -25,16 +26,14 @@ export async function mandarConfirmacion(
   piezas: PiezasDeOrigen,
   p: { pendienteId: string; email: string; nombreNegocio: string; subdominio: string; token: string },
 ): Promise<boolean> {
+  // Tipado contra VARIABLES_DE_WORKFLOW: son las variables de la plantilla de Knock.
+  const datos: DatosDe<typeof WORKFLOW_CONFIRMAR_REGISTRO> = {
+    negocio: p.nombreNegocio,
+    direccion: direccionDelNegocio(p.subdominio, piezas),
+    link: linkDeConfirmacion(p.token, piezas),
+  }
   try {
-    await avisos.enviar(
-      WORKFLOW_CONFIRMAR_REGISTRO,
-      { id: `registro:${p.pendienteId}`, email: p.email },
-      {
-        negocio: p.nombreNegocio,
-        direccion: direccionDelNegocio(p.subdominio, piezas),
-        link: linkDeConfirmacion(p.token, piezas),
-      },
-    )
+    await avisos.enviar(WORKFLOW_CONFIRMAR_REGISTRO, { id: `registro:${p.pendienteId}`, email: p.email }, datos)
     return true
   } catch (error) {
     log.error('[registro] no salió el mail de confirmación', { pendienteId: p.pendienteId }, error)
@@ -61,15 +60,13 @@ export async function mandarYaTenesNegocio(
   piezas: PiezasDeOrigen,
   p: { email: string; subdominio: string },
 ): Promise<boolean> {
+  // Tipado contra VARIABLES_DE_WORKFLOW: son las variables de la plantilla de Knock.
+  const datos: DatosDe<typeof WORKFLOW_YA_TENES_NEGOCIO> = {
+    direccion: direccionDelNegocio(p.subdominio, piezas),
+    link: linkDeLogin(p.subdominio, piezas),
+  }
   try {
-    await avisos.enviar(
-      WORKFLOW_YA_TENES_NEGOCIO,
-      { id: `registro:${randomUUID()}`, email: p.email },
-      {
-        direccion: direccionDelNegocio(p.subdominio, piezas),
-        link: linkDeLogin(p.subdominio, piezas),
-      },
-    )
+    await avisos.enviar(WORKFLOW_YA_TENES_NEGOCIO, { id: `registro:${randomUUID()}`, email: p.email }, datos)
     return true
   } catch (error) {
     log.error('[registro] no salió el mail de "ya tenés un negocio"', {}, error)

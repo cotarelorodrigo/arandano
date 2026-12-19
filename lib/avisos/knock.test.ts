@@ -76,11 +76,26 @@ describe('avisos()', () => {
   it('devuelve el sustituto mientras esté puesto, y el real después', async () => {
     const falso = avisosFalso()
     usarAvisos(falso)
-    await avisos().enviar('w', dest, { a: '1' })
-    expect(falso.enviados).toEqual([{ workflow: 'w', destinatario: dest, datos: { a: '1' } }])
+    const datos = { direccion: 'flor.arandano.test', link: 'https://flor.arandano.test/login' }
+    await avisos().enviar('registro-ya-tenes-negocio', dest, datos)
+    expect(falso.enviados).toEqual([{ workflow: 'registro-ya-tenes-negocio', destinatario: dest, datos }])
     expect(fetchMock).not.toHaveBeenCalled()
     usarAvisos(null)
     await avisos().enviar('w', dest, {})
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('avisosFalso ata los datos a VARIABLES_DE_WORKFLOW', () => {
+  // Las plantillas de Knock viven en el dashboard: lo único que las ata al
+  // código es esa lista, y el doble la hace cumplir en cada test que manda.
+  it('rechaza un workflow sin variables documentadas y unas claves que no son las de la lista', async () => {
+    const falso = avisosFalso()
+    await expect(falso.enviar('otro', dest, {})).rejects.toThrow(/sin variables documentadas/)
+    await expect(
+      falso.enviar('confirmar-registro', dest, { negocio: 'x', direccion: 'y', enlace: 'z' }),
+    ).rejects.toThrow(/la plantilla espera/)
+    await expect(falso.enviar('registro-ya-tenes-negocio', dest, { direccion: 'y' })).rejects.toThrow(/la plantilla espera/)
+    expect(falso.enviados).toHaveLength(0)
   })
 })
