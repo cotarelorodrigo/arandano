@@ -3,8 +3,17 @@ import { Client } from 'pg'
 import { urlOwner, urlApp } from '@/test/postgres-efimero'
 import { crearTenant } from '@/test/datos'
 import { aCentavos, deCentavos, deMilesimas } from '@/lib/ventas/centavos'
+import { ErrorDeArca, type PuertoArca } from '@/lib/facturacion/puerto'
+import { arcaDeMentira } from '@/test/arca-de-mentira'
 
-const estado = vi.hoisted(() => ({ tenantId: '', subdominio: '', cookie: '' }))
+const estado = vi.hoisted(() => ({
+  tenantId: '',
+  subdominio: '',
+  cookie: '',
+  // Ningún test del gate habla con ARCA: el puerto es el doble de
+  // test/arca-de-mentira.ts, y cada caso de "Facturar" pone el suyo.
+  arca: null as PuertoArca | null,
+}))
 
 vi.mock('@/lib/tenant/desde-request', () => ({
   tenantDelRequest: async () => ({
@@ -31,6 +40,12 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
+vi.mock('@/lib/facturacion/arca', () => ({ puertoArca: () => estado.arca }))
+// ARCA en el plan. El tenant del mock de arriba no trae `accesoHasta` ni
+// `planId`, así que lo que el plan decide se fija acá: qué funciones tiene un
+// local ya lo prueban lib/planes, y repetirlo acá sería una copia.
+vi.mock('@/lib/planes/del-request', () => ({ funcionesDelRequest: async () => ({ tiene: () => true }) }))
+
 let cobrar: typeof import('./acciones').cobrar
 let buscarArticulos: typeof import('./acciones').buscarArticulos
 let unidadesDeArticulo: typeof import('./acciones').unidadesDeArticulo
@@ -39,7 +54,7 @@ let origenDelRequest: typeof import('@/lib/auth/origen').origenDelRequest
 
 // Propio del test y no importado de acciones.ts: ese archivo es 'use server' y
 // sólo puede exportar funciones async.
-const INICIAL = { error: null, venta: null }
+const INICIAL = { error: null, venta: null, factura: null }
 
 const CLAVE = 'clave-mas-que-de-sobra'
 const MAIL_EMPLEADO = 'empleado-vender@ejemplo.test'
@@ -659,5 +674,118 @@ describe('cobrar con cliente', () => {
     const b = formulario({ clave: `cliente-roto-${crypto.randomUUID()}` })
     b.set('clienteNuevo', '{ esto no es json')
     expect((await cobrar(INICIAL, b)).error).toMatch(/No se entendió/)
+  })
+})
+
+describe('cobrar con "Facturar"', () => {
+  const CUIT = '20222222223'
+
+  beforeAll(async () => {
+    // El local monotributo, verificado Y confirmado: las tres puertas abiertas.
+    await owner.query(
+      `INSERT INTO configuraciones_fiscales (id, tenant_id, cuit, condicion, punto_de_venta, estado,
+          verificada_en, delegacion_aceptada_en, creado_en, actualizado_en)
+       VALUES (gen_random_uuid(), $1, $2, 'MONOTRIBUTO', 3, 'VERIFICADA', now(), now(), now(), now())`,
+      [estado.tenantId, CUIT],
+    )
+  })
+
+  afterAll(async () => {
+    estado.arca = null
+    await owner.query(`DELETE FROM comprobantes WHERE tenant_id = $1`, [estado.tenantId])
+    await owner.query(`DELETE FROM configuraciones_fiscales WHERE tenant_id = $1`, [estado.tenantId])
+  })
+
+  function conFactura(clave: string, receptor?: string): FormData {
+    const datos = formulario({ clave })
+    datos.set('facturar', '1')
+    if (receptor !== undefined) datos.set('receptor', receptor)
+    return datos
+  }
+
+  async function comprobantesDe(ventaId: string) {
+    const { rows } = await owner.query(`SELECT estado FROM comprobantes WHERE venta_id = $1`, [ventaId])
+    return rows as { estado: string }[]
+  }
+
+  it('sin facturar no crea comprobante', async () => {
+    estado.cookie = cookieEmpleado
+    const arca = arcaDeMentira()
+    estado.arca = arca
+    const r = await cobrar(INICIAL, formulario({ clave: `sin-factura-${crypto.randomUUID()}` }))
+    expect(r.error).toBeNull()
+    expect(r.factura).toBeNull()
+    expect(await comprobantesDe(r.venta!.id)).toEqual([])
+    expect(arca.llamadas).toEqual([])
+  })
+
+  it('facturar autorizada devuelve número y clase', async () => {
+    estado.cookie = cookieEmpleado
+    estado.arca = arcaDeMentira()
+    const r = await cobrar(INICIAL, conFactura(`autorizada-${crypto.randomUUID()}`))
+    expect(r.error).toBeNull()
+    expect(r.factura).toEqual({
+      estado: 'AUTORIZADO',
+      numero: '00003-00000001',
+      clase: 'C',
+      cae: '70000000000000',
+      mensaje: null,
+    })
+  })
+
+  it('ARCA caído: venta cobrada y factura pendiente', async () => {
+    estado.cookie = cookieEmpleado
+    estado.arca = arcaDeMentira({ emitir: [new ErrorDeArca('NO_RESPONDE', 'timeout')] })
+    const r = await cobrar(INICIAL, conFactura(`caido-${crypto.randomUUID()}`))
+    expect(r.error).toBeNull()
+    expect(r.venta?.numero).toBeGreaterThan(0)
+    expect(r.factura).toMatchObject({ estado: 'PENDIENTE', numero: null })
+    expect(r.factura?.mensaje).toMatch(/ARCA no respondió/)
+  })
+
+  it('receptor ilegible: venta cobrada y mensaje', async () => {
+    estado.cookie = cookieEmpleado
+    const arca = arcaDeMentira()
+    estado.arca = arca
+    for (const receptor of [
+      '{ no es json',
+      JSON.stringify({ condicion: 'CUALQUIERA', documento: null }),
+      JSON.stringify({ condicion: 'CONSUMIDOR_FINAL', documento: { tipo: 'DNI', numero: '123' } }),
+      JSON.stringify({ condicion: 'RESPONSABLE_INSCRIPTO', documento: null }),
+    ]) {
+      const r = await cobrar(INICIAL, conFactura(`ilegible-${crypto.randomUUID()}`, receptor))
+      expect(r.error).toBeNull()
+      expect(r.venta?.numero).toBeGreaterThan(0)
+      expect(r.factura?.mensaje).toBeTruthy()
+      expect(await comprobantesDe(r.venta!.id)).toEqual([])
+    }
+    expect(arca.llamadas).toEqual([])
+  })
+
+  it('un error que no es fiscal tampoco hace fallar el cobro', async () => {
+    estado.cookie = cookieEmpleado
+    // Un puerto que revienta en `validar` con un error cualquiera: llega a
+    // `cobrar` como algo que no es ErrorFiscal.
+    estado.arca = { ...arcaDeMentira(), validar: () => { throw new Error('se rompió algo') } }
+    const r = await cobrar(INICIAL, conFactura(`roto-${crypto.randomUUID()}`))
+    expect(r.error).toBeNull()
+    expect(r.venta?.numero).toBeGreaterThan(0)
+    expect(r.factura).toMatchObject({
+      estado: 'PENDIENTE',
+      mensaje: 'No pudimos facturar. La venta está cobrada: facturala desde su detalle.',
+    })
+  })
+
+  it('cobrar repetido no factura dos veces', async () => {
+    estado.cookie = cookieEmpleado
+    const arca = arcaDeMentira()
+    estado.arca = arca
+    const clave = `repetido-${crypto.randomUUID()}`
+    const primera = await cobrar(INICIAL, conFactura(clave))
+    const segunda = await cobrar(INICIAL, conFactura(clave))
+    expect(segunda.venta?.id).toBe(primera.venta?.id)
+    expect(segunda.factura?.numero).toBe(primera.factura?.numero)
+    expect(await comprobantesDe(primera.venta!.id)).toHaveLength(1)
+    expect(arca.llamadas.filter((l) => l.metodo === 'emitir')).toHaveLength(1)
   })
 })

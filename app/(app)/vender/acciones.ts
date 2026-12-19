@@ -16,13 +16,37 @@ import { aCotizacion, aDecimal, ErrorDeFormato } from '@/lib/formato/numeros'
 import { esUuid } from '@/lib/uuid'
 import { formatearCotizacion } from '@/lib/formato/mostrar'
 import { ErrorDeCliente } from '@/lib/clientes/errores'
-import type { MedioPago, Moneda } from '@/generated/prisma/client'
+import { puertoArca } from '@/lib/facturacion/arca'
+import { facturarVenta, numeroVisible } from '@/lib/facturacion/comprobantes'
+import { ErrorFiscal } from '@/lib/facturacion/errores'
+import type { Receptor } from '@/lib/facturacion/puerto'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
+import { log } from '@/lib/observabilidad/log'
+import type { EstadoComprobante, MedioPago, Moneda } from '@/generated/prisma/client'
 
 export type EstadoCobro = {
   error: string | null
   // La venta cobrada, para que la pantalla muestre el número y el enlace. Null
   // mientras no se haya cobrado nada.
   venta: { id: string; numero: number } | null
+  /**
+   * La factura que se pidió con "Facturar". null = no se pidió.
+   *
+   * `estado` es el del comprobante; cuando no llegó a existir uno (un receptor
+   * ilegible, una puerta cerrada, un error nuestro) es PENDIENTE: no hay
+   * factura y queda por hacer desde el detalle de la venta. La pantalla sólo
+   * distingue AUTORIZADO del resto, y el resto lo explica `mensaje`.
+   *
+   * `cae` va además de lo que pide el plan: el cartel de venta cobrada lo
+   * muestra (`Factura C 00003-00000012 · CAE …`).
+   */
+  factura: {
+    estado: EstadoComprobante
+    numero: string | null
+    clase: 'A' | 'B' | 'C' | null
+    cae: string | null
+    mensaje: string | null
+  } | null
 }
 
 const MEDIOS = ['EFECTIVO', 'TRANSFERENCIA', 'TARJETA_DEBITO', 'TARJETA_CREDITO'] as const
@@ -36,9 +60,96 @@ function traducir(e: unknown): EstadoCobro {
   // cobro nace adentro de la transacción de la venta, y un teléfono repetido o
   // un nombre vacío son cosas que quien cobra corrige tipeando distinto.
   if (e instanceof ErrorDeVenta || e instanceof ErrorDeFormato || e instanceof ErrorDeCliente) {
-    return { error: e.message, venta: null }
+    return { error: e.message, venta: null, factura: null }
   }
   throw e
+}
+
+const CONDICIONES: readonly Receptor['condicion'][] = [
+  'CONSUMIDOR_FINAL', 'MONOTRIBUTO', 'RESPONSABLE_INSCRIPTO', 'EXENTO', 'NO_ALCANZADO',
+]
+
+/** Lo que se lee cuando la factura no salió por algo que no es de ARCA ni del
+ *  local: un bug nuestro, la base. La venta ya está cobrada. */
+const NO_PUDIMOS_FACTURAR = 'No pudimos facturar. La venta está cobrada: facturala desde su detalle.'
+
+/**
+ * El comprador que mandó la pantalla (`receptor`, JSON de `Receptor`).
+ * Ausente o vacío = consumidor final sin identificar, que es casi toda venta
+ * de mostrador.
+ *
+ * Tira `ErrorFiscal` con un texto para el mostrador: lo ataja `facturarCobro`
+ * y va al cartel, con la venta igual cobrada. Campo por campo contra una
+ * lista blanca, por lo mismo que los pagos: es un JSON que armó el navegador.
+ */
+function receptorDelCobro(datos: FormData): Receptor {
+  const crudo = String(datos.get('receptor') ?? '').trim()
+  if (crudo === '') return { condicion: 'CONSUMIDOR_FINAL', documento: null }
+
+  const ilegible = () =>
+    new ErrorFiscal('DATOS_DE_FACTURA', 'No se entendió el comprador que llegó. Facturá la venta desde su detalle.')
+  let r: { condicion?: unknown; documento?: unknown }
+  try {
+    r = JSON.parse(crudo)
+  } catch {
+    throw ilegible()
+  }
+  if (r === null || typeof r !== 'object') throw ilegible()
+
+  const condicion = r.condicion as Receptor['condicion']
+  if (!CONDICIONES.includes(condicion)) throw ilegible()
+
+  let documento: Receptor['documento'] = null
+  if (r.documento !== null && r.documento !== undefined) {
+    const d = r.documento as { tipo?: unknown; numero?: unknown }
+    if (typeof d !== 'object' || (d.tipo !== 'DNI' && d.tipo !== 'CUIT')) throw ilegible()
+    const numero = typeof d.numero === 'string' ? d.numero : ''
+    if (!/^\d{7,11}$/.test(numero)) {
+      throw new ErrorFiscal('DATOS_DE_FACTURA', 'El DNI o CUIT del comprador tiene que tener entre 7 y 11 números.')
+    }
+    documento = { tipo: d.tipo, numero }
+  }
+  if (!documento && condicion !== 'CONSUMIDOR_FINAL') {
+    throw new ErrorFiscal('DATOS_DE_FACTURA', 'Para esa condición frente al IVA hace falta el CUIT del comprador.')
+  }
+  return { condicion, documento }
+}
+
+/**
+ * Factura la venta recién cobrada. **Nunca tira**: la venta ya está cobrada y
+ * la caja ya la cuenta, así que nada de la factura puede volver como error del
+ * cobro. Un `ErrorFiscal` (puertas, datos del comprador) va al cartel tal
+ * cual; cualquier otra cosa al log —con ids, nada del comprador— y al cartel
+ * con un texto que dice qué hacer.
+ *
+ * Idempotente por el motor: un cobro repetido (misma clave, misma venta)
+ * encuentra la factura viva que dejó el primero y la devuelve sin llamar a
+ * ARCA.
+ */
+async function facturarCobro(
+  sesion: Awaited<ReturnType<typeof exigirSesion>>,
+  ventaId: string,
+  datos: FormData,
+): Promise<NonNullable<EstadoCobro['factura']>> {
+  const sinFactura = (mensaje: string) =>
+    ({ estado: 'PENDIENTE', numero: null, clase: null, cae: null, mensaje }) as const
+  try {
+    const c = await facturarVenta({
+      tenantId: sesion.tenant.id,
+      usuarioId: sesion.usuario.id,
+      ventaId,
+      receptor: receptorDelCobro(datos),
+      arca: puertoArca(),
+      funciones: await funcionesDelRequest(sesion.tenant),
+    })
+    return { estado: c.estado, numero: numeroVisible(c), clase: c.clase, cae: c.cae, mensaje: c.error }
+  } catch (e) {
+    if (e instanceof ErrorFiscal) return sinFactura(e.message)
+    // El error va como tercer argumento: `atributosDeError` omite el mensaje
+    // de los errores de Prisma, que pueden traer datos de la query.
+    log.error('[facturacion] no se pudo facturar desde el cobro', { tenant_id: sesion.tenant.id, venta_id: ventaId }, e)
+    return sinFactura(NO_PUDIMOS_FACTURAR)
+  }
 }
 
 /**
@@ -267,8 +378,13 @@ export async function cobrar(_e: EstadoCobro, datos: FormData): Promise<EstadoCo
       detalle,
     })
 
+    // Después de crear la venta y fuera de su transacción: la llamada a ARCA
+    // puede tardar 20 s y no puede retener una conexión del pool. Sólo con
+    // `facturar === '1'`: cualquier otra cosa es no, como el consentimiento.
+    const factura = String(datos.get('facturar') ?? '') === '1' ? await facturarCobro(sesion, venta.id, datos) : null
+
     revalidatePath('/ventas')
-    return { error: null, venta }
+    return { error: null, venta, factura }
   } catch (e) {
     return traducir(e)
   }

@@ -340,7 +340,7 @@ describe('el cobro guarda la cotización tipeada, no la del local', () => {
     datos.set('pagos', JSON.stringify([
       { medio: 'EFECTIVO', moneda: 'ARS', cubre: 'USD', base: '300', cotizacion: '1485' },
     ]))
-    const r = await cobrar({ error: null, venta: null }, datos)
+    const r = await cobrar({ error: null, venta: null, factura: null }, datos)
     expect(r.error).toBeNull()
     const { rows } = await owner.query('SELECT cotizacion, monto FROM pagos WHERE venta_id = $1', [r.venta?.id])
     expect(rows[0].cotizacion).toBe('1485.0000')
@@ -357,7 +357,7 @@ describe('el cobro guarda la cotización tipeada, no la del local', () => {
     datos.set('pagos', JSON.stringify([
       { medio: 'EFECTIVO', moneda: 'ARS', cubre: 'USD', base: '300', cotizacion: '1.485' },
     ]))
-    const r = await cobrar({ error: null, venta: null }, datos)
+    const r = await cobrar({ error: null, venta: null, factura: null }, datos)
     expect(r.error).toBeNull()
     const { rows } = await owner.query('SELECT cotizacion FROM pagos WHERE venta_id = $1', [r.venta?.id])
     expect(rows[0].cotizacion).toBe('1485.0000')

@@ -7,6 +7,9 @@ import { planesDelTenant } from '@/lib/planes/consultar'
 import { puedeConSesion } from '@/lib/permisos/guarda'
 import { historialDeCotizaciones } from '@/lib/cotizacion/consultar'
 import { esCotizacionVieja } from '@/lib/cotizacion/reglas'
+import { puertoArca } from '@/lib/facturacion/arca'
+import { facturacionParaCobrar } from '@/lib/facturacion/comprobantes'
+import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { PuntoDeVenta } from './punto-de-venta'
 
 export const dynamic = 'force-dynamic'
@@ -67,12 +70,20 @@ export default async function Vender() {
   // apertura sugerida para cuando no hay ninguna abierta (lo que quedó en el
   // último cierre). Las dos van en la misma tanda: la sugerida es una lectura
   // de una fila, y pedirla sólo "si no hay caja" serializaría dos viajes.
-  const [turno, sugerida, historial, puedeCargar, planes] = await Promise.all([
+  //
+  // Y si se ofrece "Facturar" (plan 2 de facturación ARCA): las tres puertas
+  // —facturación encendida, ARCA en el plan, local verificado— se resuelven
+  // acá, y el control sólo existe si están abiertas. `funcionesDelRequest`
+  // está memorizada por request: el layout ya pagó la consulta.
+  const [turno, sugerida, historial, puedeCargar, planes, facturacion] = await Promise.all([
     turnoEnCurso(sesion.tenant.id),
     aperturaSugerida(sesion.tenant.id),
     historialDeCotizaciones(sesion.tenant.id),
     puedeConSesion(sesion, 'COTIZACION'),
     planesDelTenant(sesion.tenant.id),
+    funcionesDelRequest(sesion.tenant).then((funciones) =>
+      facturacionParaCobrar(sesion.tenant.id, { arca: puertoArca(), funciones }),
+    ),
   ])
 
   // Esta pantalla NO renderiza su encabezado: lo renderiza `PuntoDeVenta`,
@@ -91,6 +102,7 @@ export default async function Vender() {
       // el comentario de `CotizacionDeVender` (dolar.tsx) para lo que decide
       // el navegador por su cuenta. El valor ya viene como texto
       // (`historialDeCotizaciones`): un Decimal no cruza al cliente.
+      facturacion={facturacion}
       cotizacion={{
         historial,
         vieja: esCotizacionVieja(historial[0] ?? null, new Date()),

@@ -10,6 +10,7 @@ import {
   ChipCaja, ChipsDeEstado, ControlDeCaja, detenerEscapeGlobal, type AperturaSugerida, type CajaDelChip,
 } from './caja'
 import type { CotizacionDeVender } from './dolar'
+import { Facturar, LineaDeFactura, type FacturacionDelCobro } from './facturar'
 // El selector de cliente del cobro, el mismo de "Asignar cliente" en
 // /ventas/[id]. No importa Prisma: busca por un server action.
 import { ElegirCliente, camposOcultosDelCliente, type ClienteElegido } from '../clientes/elegir-cliente'
@@ -55,7 +56,7 @@ import {
 import estilos from '@/components/importe.module.css'
 import estilosCobro from './cobro.module.css'
 
-const INICIAL: EstadoCobro = { error: null, venta: null }
+const INICIAL: EstadoCobro = { error: null, venta: null, factura: null }
 
 /**
  * El `id` del `<form>` de cobro.
@@ -968,11 +969,14 @@ function hayOverlayDeRadixAbierto(): boolean {
   return document.querySelector('[role="listbox"], [role="dialog"], [role="menu"]') !== null
 }
 
+const SIN_FACTURACION: FacturacionDelCobro = { lista: false, condicion: null }
+
 export function PuntoDeVenta({
   planes,
   caja,
   aperturaSugerida = null,
   cotizacion,
+  facturacion = SIN_FACTURACION,
   lineasIniciales,
 }: {
   // `cotizacionInicial` se borró en el ciclo del precio en dólares
@@ -1002,6 +1006,10 @@ export function PuntoDeVenta({
   // usan el chip del header, el del cuerpo, la hoja del Topbar y cada fila de
   // pago que cruza monedas.
   cotizacion: CotizacionDeVender
+  // Si el local puede facturar a ARCA desde el cobro (`facturacionParaCobrar`,
+  // resuelto en page.tsx). Opcional por lo mismo que `aperturaSugerida`: sólo
+  // lo mira el control "Facturar", y sin él el control no existe.
+  facturacion?: FacturacionDelCobro
   // SÓLO PARA TESTS: seedea el carrito ya armado. `page.tsx`, el único
   // llamador real, nunca lo pasa —ahí el carrito siempre arranca vacío—; es
   // lo que le permite a `punto-de-venta.test.tsx` (`renderConCarrito`)
@@ -2582,6 +2590,14 @@ export function PuntoDeVenta({
                   />
                 </div>
 
+                {/* "Facturar" (ver facturar.tsx), al lado del cliente porque
+                    identificar al comprador es la misma pregunta. Misma `key`
+                    que el selector: se remonta —apagado— al cobrar bien y al
+                    vaciar el carrito. Sus campos ocultos quedan adentro de
+                    este <form>, así que también viajan con el botón del pie
+                    del teléfono. */}
+                <Facturar key={reinicioDelCliente} facturacion={facturacion} deshabilitado={cobrando} />
+
                 {/* El detalle de la venta: texto libre para el dato de entrega
                     —a quién se le entregó, una dirección, un teléfono—. No
                     participa de ningún total ni de ningún chip: un local que no
@@ -2819,6 +2835,7 @@ function AvisosDelCobro({
             <Link href={`/ventas/${estado.venta.id}`} className="underline">
               Ver detalle
             </Link>
+            {estado.factura && <LineaDeFactura factura={estado.factura} ventaId={estado.venta.id} />}
           </AlertDescription>
         </Alert>
       )}
