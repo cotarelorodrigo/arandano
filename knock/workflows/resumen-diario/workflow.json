@@ -1,0 +1,27 @@
+{
+  "name": "Resumen diario",
+  "description": "Mail nocturno de ventas del día a los dueños de un local. Datos: data.fecha, data.ars, data.usd, data.ventas, data.url (datosDelMail en lib/notificaciones/resumen-diario.ts).",
+  "steps": [
+    {
+      "type": "channel",
+      "template": {
+        "subject": "Tus ventas del {{ data.fecha }}",
+        "settings": {
+          "layout_key": "default",
+          "attachment_key": "attachments"
+        },
+        "html_body@": "email_1/html_body.html"
+      },
+      "ref": "email_1",
+      "channel_type": "email",
+      "channel_key": "resend"
+    }
+  ],
+  "trigger_frequency": "every_trigger",
+  "__readonly": {
+    "key": "resumen-diario",
+    "active": true,
+    "valid": true
+  },
+  "$schema": "https://schemas.knock.app/cli/workflow.json"
+}
