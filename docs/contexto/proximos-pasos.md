@@ -4848,7 +4848,8 @@ Y del producto:
 
   **Pasos del deploy, en este orden** (los dos primeros son del dueño, que
   tiene la sk de Production de Knock):
-  1. Crear y **commitear en Production** de Knock los workflows
+  1. **Hecho (2026-12-19)**, por MCP de Knock: creados en Development y
+     promovidos a Production. Crear y **commitear en Production** de Knock los workflows
      `confirmar-registro` y `registro-ya-tenes-negocio` (y tenerlos también en
      Development para dev). Sin ellos, todo registro termina en "No pudimos
      mandarte el mail". Las plantillas pueden usar **sólo** estas variables
