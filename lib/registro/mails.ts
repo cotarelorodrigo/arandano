@@ -1,0 +1,79 @@
+import { randomUUID } from 'node:crypto'
+import type { PiezasDeOrigen } from '@/lib/auth/origen'
+import {
+  WORKFLOW_CONFIRMAR_REGISTRO,
+  WORKFLOW_YA_TENES_NEGOCIO,
+  type PuertoAvisos,
+} from '@/lib/avisos/puerto'
+import { log } from '@/lib/observabilidad/log'
+import { direccionDelNegocio, linkDeConfirmacion, linkDeLogin } from './enlaces'
+
+/**
+ * Los dos mails del registro, compartidos por `registrar` y `reenviar` para
+ * que los dos manden exactamente lo mismo.
+ *
+ * Devuelven `false` en vez de tirar cuando el aviso no sale: el spec
+ * (*Errores*) no quiere un 500 sino una pantalla que diga qué pasó, y la
+ * decisión de qué responder es de quien llama. El log lleva el id del
+ * pendiente y nada más — ni mail, ni nombre, ni token, ni subdominio
+ * (regla de observabilidad: un log viaja a un tercero).
+ */
+
+/** "Confirmá tu negocio". Destinatario inline atado al pendiente (spec, *El mail*). */
+export async function mandarConfirmacion(
+  avisos: PuertoAvisos,
+  piezas: PiezasDeOrigen,
+  p: { pendienteId: string; email: string; nombreNegocio: string; subdominio: string; token: string },
+): Promise<boolean> {
+  try {
+    await avisos.enviar(
+      WORKFLOW_CONFIRMAR_REGISTRO,
+      { id: `registro:${p.pendienteId}`, email: p.email },
+      {
+        negocio: p.nombreNegocio,
+        direccion: direccionDelNegocio(p.subdominio, piezas),
+        link: linkDeConfirmacion(p.token, piezas),
+      },
+    )
+    return true
+  } catch (error) {
+    log.error('[registro] no salió el mail de confirmación', { pendienteId: p.pendienteId }, error)
+    return false
+  }
+}
+
+/**
+ * "Ya tenés un negocio en x.arandano.app". `subdominio` es el del local que
+ * YA existe: este mail es el único lugar al que puede ir (anti-enumeración,
+ * ver `registrar`).
+ *
+ * No hay pendiente, así que el id del destinatario de Knock es uno al azar por
+ * envío: el spec descarta identificar a la persona como usuario permanente de
+ * Knock, y un id derivado del mail sería una forma de guardarlo. Por la misma
+ * razón el log de una falla va sin atributos: no hay ningún id propio que
+ * poner que no identifique a la persona.
+ */
+export async function mandarYaTenesNegocio(
+  avisos: PuertoAvisos,
+  piezas: PiezasDeOrigen,
+  p: { email: string; subdominio: string },
+): Promise<boolean> {
+  try {
+    await avisos.enviar(
+      WORKFLOW_YA_TENES_NEGOCIO,
+      { id: `registro:${randomUUID()}`, email: p.email },
+      {
+        direccion: direccionDelNegocio(p.subdominio, piezas),
+        link: linkDeLogin(p.subdominio, piezas),
+      },
+    )
+    return true
+  } catch (error) {
+    log.error('[registro] no salió el mail de "ya tenés un negocio"', {}, error)
+    return false
+  }
+}
+
+/** El texto de pantalla cuando el mail no salió. Uno solo para los dos mails y
+ *  para alta y reenvío: un texto distinto delataría cuál de los dos era. */
+export const MENSAJE_ENVIO = 'No pudimos mandarte el mail. Probá de nuevo en un rato.'
