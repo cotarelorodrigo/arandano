@@ -3,6 +3,7 @@ import { avisos as avisosPorDefecto, type PuertoAvisos } from '@/lib/avisos'
 import { pool, prisma } from '@/lib/db'
 import { validarSubdominio } from '@/lib/tenant/subdominio'
 import { hashearClave, largosDeClave } from './clave'
+import { disponibilidadDeSubdominio } from './disponibilidad'
 import { MENSAJE_ENVIO, mandarConfirmacion, mandarYaTenesNegocio } from './mails'
 import { RUBROS, esRubro } from './rubros'
 import { generarToken } from './token'
@@ -103,6 +104,15 @@ async function validar(e: EntradaRegistro): Promise<{ ok: true; valido: Valido }
   // (`sugerirSubdominio`) ya llega normalizada al formulario.
   const sub = validarSubdominio(e.subdominio)
   if (!sub.ok) return invalido('subdominio', `La dirección ${sub.motivo}.`)
+  // Una dirección que ya es de un local se rechaza acá, con el campo marcado,
+  // y no al confirmar: si no, la persona se enteraría recién después de ir al
+  // mail y volver ("Alguien tomó x mientras tanto", que es para la carrera
+  // real entre dos pendientes). No delata nada: es lo mismo que visitar la URL
+  // o que el chequeo en vivo del formulario, y no depende del mail tipeado,
+  // así que no toca la regla de anti-enumeración de arriba.
+  if ((await disponibilidadDeSubdominio(e.subdominio)).estado === 'tomado') {
+    return invalido('subdominio', 'Esa dirección ya está tomada. Elegí otra.')
+  }
 
   if (!esRubro(e.rubro)) return invalido('rubro', 'Elegí el rubro de tu negocio.')
 

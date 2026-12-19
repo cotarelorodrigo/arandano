@@ -209,6 +209,22 @@ describe('registrar', () => {
       expect(rows).toHaveLength(0)
     })
 
+    it('una dirección que ya es de un local se rechaza en el campo, sin pendiente ni mail', async () => {
+      const existente = await localConDuenio()
+      const avisos = avisosFalso()
+      const e = entrada({ subdominio: existente.subdominio })
+      const r = await registrar(e, { avisos, origen: ORIGEN })
+      expect(r).toEqual({
+        ok: false,
+        motivo: 'validacion',
+        campo: 'subdominio',
+        error: 'Esa dirección ya está tomada. Elegí otra.',
+      })
+      expect(avisos.enviados).toHaveLength(0)
+      const { rows } = await owner.query('SELECT 1 FROM registros_pendientes WHERE email = $1', [e.email])
+      expect(rows).toHaveLength(0)
+    })
+
     it('un plan apagado no se puede elegir', async () => {
       // `clave` es un enum sin valores libres, así que no hay cómo sumar un
       // plan apagado de prueba: se apaga uno existente y se lo prende al final.
