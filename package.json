@@ -18,6 +18,7 @@
     "planes:excepcion": "tsx scripts/excepcion-de-funcion.mts",
     "planes:aplicar-precios": "tsx scripts/aplicar-precios.mts",
     "planes:reconciliar-cobros": "tsx scripts/reconciliar-cobros.mts",
+    "resumen:diario": "tsx scripts/resumen-diario.mts",
     "ventas:sembrar": "tsx scripts/sembrar-ventas-dev.mts",
     "catalogo:sembrar": "tsx scripts/sembrar-catalogo-dev.mts",
     "ordenes:sembrar": "tsx scripts/sembrar-ordenes-dev.mts",
