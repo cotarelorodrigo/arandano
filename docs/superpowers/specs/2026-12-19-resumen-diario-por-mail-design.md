@@ -151,7 +151,9 @@ dice en el log, así que stage y el ensayo no disparan.
 
 `resumen-diario`, un solo paso de email por el canal `resend`. Se versiona en el
 repo (`knock/workflows/resumen-diario/`, formato de la CLI de Knock) y se sube
-con un service token; en Production se promueve desde el dashboard o la CLI
+con el service token, que vive en `.env.dev` como `KNOCK_SERVICE_TOKEN`
+(decisión del dueño, 2026-12-19; da acceso a toda la cuenta, así que desde dev
+sólo se publica en `development`); en Production se promueve desde el dashboard o la CLI
 como paso manual del deploy que estrena el timer. Un test ata las claves de
 `data` que manda el script con las variables que usa el template.
 
