@@ -93,6 +93,17 @@ describe('/registro', () => {
     await expect(render()).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
+  // scripts/smoke.sh decide que /registro sirve el formulario buscando este
+  // campo: si se renombra, el smoke del deploy tiene que cambiar con él.
+  it('cumple lo que el smoke test del deploy le exige a /registro', async () => {
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    expect(await render()).toContain('name="nombreNegocio"')
+    const smoke = readFileSync(path.join(process.cwd(), 'scripts/smoke.sh'), 'utf8')
+    expect(smoke).toContain(`grep -q 'name="nombreNegocio"'`)
+    expect(smoke).toMatch(/^\s+caso_registro_en_apex \\$/m)
+    expect(smoke).toMatch(/^\s+caso_registro_no_existe_en_tenant \\$/m)
+  })
+
   it('en el ápex muestra el formulario con los campos del spec', async () => {
     tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
     const html = await render()
