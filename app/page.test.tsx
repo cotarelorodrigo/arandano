@@ -236,6 +236,15 @@ describe('página raíz', () => {
     expect(html).not.toContain('79.900')
   })
 
+  // El id que /registro reconoce es el de la fila de `planes`: sale de la
+  // misma lectura que el precio, no de otra consulta.
+  it('cada tarjeta de la landing lleva al registro con el id del plan de la base', async () => {
+    process.env.DOMINIO_BASE = 'arandano.app'
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const html = renderToStaticMarkup(await render())
+    for (const id of ['p1', 'p2', 'p3']) expect(html).toContain(`href="/registro?plan=${id}"`)
+  })
+
   it('la landing lista lo que incluye cada plan según el catálogo', async () => {
     process.env.DOMINIO_BASE = 'arandano.app'
     tenantDelRequest.mockResolvedValue({ tipo: 'apex' })

@@ -12,6 +12,17 @@ import { DialogoDeCuenta, type BaseDeTenant } from './entrar'
 import { DialogoDePrueba } from './formulario'
 import { AbrirCuenta, AbrirPrueba, Efectos, PanelDeVentas, ProveedorDeDialogos } from './interacciones'
 import { CAJA_DEL_DIA, PRODUCTOS_EN_STOCK, STOCK_DE_REPUESTOS } from './muestra'
+import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
+
+/**
+ * A dónde lleva "probar": el registro público (spec
+ * 2026-12-19-registro-publico-design). Un `<a>` llano y no un botón que abre
+ * algo: anda sin JavaScript, y es una navegación de verdad a otra página.
+ */
+const REGISTRO = '/registro'
+
+/** El texto de la invitación principal, con los días de la única fuente. */
+const PROBAR_GRATIS = `Probar ${DIAS_DE_TRIAL} días gratis`
 
 /**
  * El sitio público del ápex, como lo diseñó Juice el 2026-12-14.
@@ -27,7 +38,9 @@ import { CAJA_DEL_DIA, PRODUCTOS_EN_STOCK, STOCK_DE_REPUESTOS } from './muestra'
  * `./muestra`. Además: la marca es el personaje de Arándano y no el ícono que
  * dibujó Juice; el menú perdió "Historias" y "Blog", que no existen; el pie
  * perdió Instagram, Facebook y LinkedIn, que no son cuentas nuestras, y su
- * WhatsApp va a `wa.me` en vez de al formulario.
+ * WhatsApp va a `wa.me` en vez de al formulario. Y desde el registro público
+ * (2026-12-19) las invitaciones a probar llevan a `/registro` en vez de abrir
+ * el formulario de contacto, que quedó de secundario en el Cierre.
  *
  * `base`, `whatsapp`, `precios` e `incluye` entran por props y no se leen del
  * entorno ni de la base acá: así el componente se prueba sin process.env ni
@@ -100,7 +113,9 @@ function Hero() {
 
         <div className={c('header-actions')}>
           <AbrirCuenta className={c('nav-link')}>Ya tengo cuenta</AbrirCuenta>
-          <AbrirPrueba className={c('pill pill-coral')}>¡Empezá gratis!</AbrirPrueba>
+          <a href={REGISTRO} className={c('pill pill-coral')}>
+            ¡Empezá gratis!
+          </a>
         </div>
       </header>
 
@@ -122,7 +137,9 @@ function Hero() {
             según tu rubro y activá los que necesitás.
           </p>
           <div className={c('hero-ctas')}>
-            <AbrirPrueba className={c('pill pill-coral')}>¡Empezá gratis!</AbrirPrueba>
+            <a href={REGISTRO} className={c('pill pill-coral')}>
+              {PROBAR_GRATIS}
+            </a>
             <a href="#empezar" className={c('hero-demo-link')}>
               Probar con datos de ejemplo
             </a>
@@ -590,8 +607,8 @@ function Tilde() {
  */
 function Precios({ precios, incluye }: { precios: PreciosDeLista; incluye: IncluyeDePlanes }) {
   const planes = PLANES.flatMap((plan) => {
-    const monto = precios[plan.clave]
-    return monto === undefined ? [] : [{ ...plan, monto }]
+    const precio = precios[plan.clave]
+    return precio === undefined ? [] : [{ ...plan, ...precio }]
   })
 
   return (
@@ -634,9 +651,16 @@ function Precios({ precios, incluye }: { precios: PreciosDeLista; incluye: Inclu
                     </li>
                   ))}
                 </ul>
-                <AbrirPrueba className={c(plan.destacado ? 'pill pill-cream' : 'pill pill-outline-light')}>
-                  Probar 5 días gratis
-                </AbrirPrueba>
+                {/* Con el plan elegido: /registro lo deja preseleccionado si
+                    lo reconoce entre los que ofrece, y si no cae en la prueba
+                    gratis. La prueba dura lo mismo con o sin plan; el plan
+                    elegido es lo que /suscripcion ofrece después. */}
+                <a
+                  href={`${REGISTRO}?plan=${encodeURIComponent(plan.planId)}`}
+                  className={c(plan.destacado ? 'pill pill-cream' : 'pill pill-outline-light')}
+                >
+                  Empezar con este plan
+                </a>
               </div>
               {plan.destacado ? (
                 <div className={c('plan-badge-wrap')}>
@@ -682,13 +706,21 @@ function Cierre() {
           propio negocio
         </h2>
         <p className={c('closing-sub')}>
-          Te damos 5 días gratis para que pruebes Arándano con tus productos, tus precios y tu forma de trabajar. Sin
-          tarjeta, sin compromiso.
+          Te damos {DIAS_DE_TRIAL} días gratis para que pruebes Arándano con tus productos, tus precios y tu forma de
+          trabajar. Sin tarjeta, sin compromiso.
         </p>
-        <AbrirPrueba className={c('pill pill-coral')}>Que me escriban</AbrirPrueba>
+        <a href={REGISTRO} className={c('pill pill-coral')}>
+          {PROBAR_GRATIS}
+        </a>
+        {/* El formulario de contacto, de secundario: el mismo diálogo de
+            antes, para quien prefiere que le escriba una persona. Con `href`
+            al propio Cierre, como el "a medida" de Precios: sin JavaScript no
+            abre nada, pero tampoco lleva a ningún lado roto. */}
         <p className={c('closing-note')}>
-          Escribinos por WhatsApp o mandanos un mail y te damos de alta. Te dejamos el negocio cargado con datos de
-          ejemplo para que lo pruebes a fondo.
+          <AbrirPrueba href="#empezar" className={c('enterprise-link')}>
+            ¿Preferís que te contactemos?
+          </AbrirPrueba>{' '}
+          Dejanos tu WhatsApp o tu mail y te armamos el negocio con datos de ejemplo para que lo pruebes a fondo.
         </p>
       </div>
     </section>

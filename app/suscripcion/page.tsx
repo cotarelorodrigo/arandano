@@ -41,7 +41,17 @@ export const dynamic = 'force-dynamic'
  * tardar más que la vuelta del dueño, y lo que Mercado Pago contesta es la
  * verdad. Si Mercado Pago no responde, vale lo que diga la base.
  */
-export default async function PaginaSuscripcion() {
+export default async function PaginaSuscripcion({
+  searchParams,
+}: {
+  searchParams?: Promise<{ plan?: string | string[] }>
+} = {}) {
+  // `?plan=<id>` lo trae el registro público (el plan que el dueño eligió
+  // antes de confirmar el mail). Es sólo una sugerencia visual: se resalta si
+  // coincide con un plan activo de la lista y, si no (id viejo, inventado,
+  // repetido), la pantalla se ve como siempre. No se usa para nada más: el
+  // plan que se contrata sigue siendo el del botón que se toque.
+  const planPedido = (await searchParams)?.plan
   const sesion = await exigirDuenioParaSuscripcion()
   const { tenant } = sesion
   const ahora = new Date()
@@ -83,7 +93,10 @@ export default async function PaginaSuscripcion() {
       ? null
       : formatearFechaCorta(tenant.acceso === 'gracia' ? finDeGracia(accesoHasta) : accesoHasta)
 
-  const planes: PlanDePantalla[] = precios.map((p) => planDePantalla(p, tenant.planId))
+  const planes: PlanDePantalla[] = precios.map((p) => ({
+    ...planDePantalla(p, tenant.planId),
+    preseleccionado: typeof planPedido === 'string' && p.planId === planPedido,
+  }))
   const planActual = precios.find((p) => p.planId === tenant.planId) ?? null
 
   return (

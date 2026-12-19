@@ -255,3 +255,18 @@ describe('CampoClave — los dos estados del ojo, renderizados directo', () => {
     expect(oculto).not.toBe(visible)
   })
 })
+
+describe('FormularioLogin: parámetros del link del registro', () => {
+  it('emailInicial es el valor inicial del campo de mail', async () => {
+    const { FormularioLogin } = await import('./formulario')
+    const html = renderToStaticMarkup(<FormularioLogin dominio="flor.arandano.app" emailInicial="ana@ejemplo.com" />)
+    expect(html).toContain('value="ana@ejemplo.com"')
+  })
+
+  it('siguiente viaja en un campo oculto; sin siguiente no hay campo', async () => {
+    const { FormularioLogin } = await import('./formulario')
+    const con = renderToStaticMarkup(<FormularioLogin dominio="d" siguiente="/suscripcion" />)
+    expect(con).toMatch(/<input type="hidden" name="siguiente" value="\/suscripcion"/)
+    expect(renderToStaticMarkup(<FormularioLogin dominio="d" />)).not.toContain('name="siguiente"')
+  })
+})

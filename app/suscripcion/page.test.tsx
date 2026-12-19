@@ -67,9 +67,9 @@ const viva = (estadoMp: string) => ({
   payerEmail: 'pagos@ejemplo.test',
 })
 
-async function render() {
+async function render(plan?: string | string[]) {
   const { default: Pagina } = await import('./page')
-  return renderToStaticMarkup(await Pagina())
+  return renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve(plan ? { plan } : {}) }))
 }
 
 beforeEach(() => {
@@ -223,5 +223,24 @@ describe('/suscripcion', () => {
     const html = await render()
     expect(html).toContain('Tu prueba terminó y el local está suspendido. Elegí un plan para volver a usarlo.')
     expect(html).not.toContain('falta de pago')
+  })
+})
+
+describe('/suscripcion?plan=', () => {
+  it('resalta el plan pedido, y sólo ése', async () => {
+    const html = await render('p-n')
+    expect(html.match(/data-preseleccionado="true"/g)).toHaveLength(1)
+    const li = html.slice(html.indexOf('data-preseleccionado'))
+    expect(li.slice(0, li.indexOf('</li>'))).toContain('Negocio')
+    expect(html).toContain('El plan que elegiste al registrarte')
+  })
+
+  it.each(['no-existe', 'p-n&x', ''])('un plan que no existe (%j) deja la pantalla como siempre', async (plan) => {
+    const html = await render(plan)
+    expect(html).not.toContain('data-preseleccionado')
+  })
+
+  it('un parámetro repetido se ignora', async () => {
+    expect(await render(['p-n', 'p-b'])).not.toContain('data-preseleccionado')
   })
 })

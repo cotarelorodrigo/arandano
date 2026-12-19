@@ -5,12 +5,21 @@ import {
   extenderAcceso,
   graciaSilenciosa,
   DIAS_DE_GRACIA,
+  DIAS_DE_TRIAL,
   DIAS_DE_GRACIA_SILENCIOSA,
 } from './acceso'
 
 const T0 = new Date('2026-12-10T12:00:00Z')
 const DIA = 24 * 60 * 60 * 1000
 const mas = (d: Date, ms: number) => new Date(d.getTime() + ms)
+
+describe('DIAS_DE_TRIAL', () => {
+  // La prueba pública promete 7 días en la landing y en el registro: si el
+  // número cambia, esos textos tienen que cambiar con él.
+  it('la prueba dura 7 días', () => {
+    expect(DIAS_DE_TRIAL).toBe(7)
+  })
+})
 
 describe('accesoEfectivo', () => {
   it('un tenant SUSPENDIDO está suspendido sin importar la fecha', () => {

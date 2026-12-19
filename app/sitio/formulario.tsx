@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useId } from 'react'
+import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 import { enviarLead, type EstadoLead } from './acciones'
 import { c } from './clases'
 import { Dialogo } from './interacciones'
@@ -43,7 +44,13 @@ export function PantallaDeGracias({ whatsapp }: { whatsapp: string }) {
 }
 
 /**
- * El diálogo "Probá Arándano 5 días gratis", conectado a `enviarLead`.
+ * El diálogo "¿Preferís que te contactemos?", conectado a `enviarLead`.
+ *
+ * DESDE EL REGISTRO PÚBLICO (2026-12-19) ES EL CAMINO SECUNDARIO: el principal
+ * es `/registro`, donde cada uno arma su local solo. Éste queda para quien
+ * prefiere que le escriba una persona, y para Premium ("Escribinos y lo
+ * armamos a medida"). Por eso el título ya no invita a probar —eso lo hace el
+ * link— sino que dice lo que este formulario hace.
  *
  * UN SOLO CAMPO. Juice dibujó un segundo, "Nombre o rubro de tu local
  * (opcional)", que el servidor no guarda: `enviarLead` recibe un contacto y
@@ -68,11 +75,11 @@ export function DialogoDePrueba({ whatsapp }: { whatsapp: string }) {
   return (
     <Dialogo cual="prueba" idTitulo={idTitulo}>
       <h3 className={c('modal-title')} id={idTitulo}>
-        Probá Arándano 5 días gratis
+        ¿Preferís que te contactemos?
       </h3>
       <p className={c('modal-desc')}>
-        Dejanos tu WhatsApp o mail. Te damos de alta con tu propia dirección (ej. tulocal.arandano.app) y datos de
-        ejemplo.
+        Dejanos tu WhatsApp o mail y te armamos el local con tu propia dirección (ej. tulocal.arandano.app) y datos
+        de ejemplo, con {DIAS_DE_TRIAL} días gratis para probarlo.
       </p>
 
       {estado.enviado ? (

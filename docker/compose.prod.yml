@@ -104,6 +104,22 @@ services:
       # no exento.
       MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
       MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
+      # La clave secreta del entorno Production de Knock (lib/avisos/knock.ts):
+      # con ella sale el mail de confirmación del registro público. Mismo
+      # camino que las de Mercado Pago, desde /srv/arandano/prod/.env.
+      #
+      # `:?` y NO `:-`, al revés que Mercado Pago: sin ella el registro —el
+      # camino principal de la landing— falla para todos con "No pudimos
+      # mandarte el mail", y no hay check del healthcheck que lo vea (el cobro
+      # sí lo tiene). Con `:?`, ningún `docker compose` contra prod interpola
+      # el archivo sin ella; y deploy.sh la busca en el .env antes de tocar el
+      # stack (clave_knock_presente, scripts/lib/deploy-comun.sh), para frenar
+      # con un mensaje que la nombre y no con el error de Caddy del primer
+      # `docker compose exec`. Lo que esto NO comprueba es que los workflows
+      # `confirmar-registro` y `registro-ya-tenes-negocio` estén commiteados en
+      # Production de Knock: eso es un paso del deploy (ver
+      # docs/contexto/proximos-pasos.md, "Registro público").
+      KNOCK_API_KEY: ${KNOCK_API_KEY:?falta KNOCK_API_KEY en /srv/arandano/prod/.env}
     # Sin cap de CPU: con cpu_shares alto gana bajo contención y aprovecha
     # los dos cores cuando dev está quieto.
     cpu_shares: 1024

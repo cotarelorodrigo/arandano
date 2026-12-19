@@ -231,6 +231,33 @@ caso_manifest_no_existe_en_apex() {
   [[ "$codigo" == 404 ]]
 }
 
+# El registro público (spec 2026-12-19-registro-publico-design): el camino
+# principal de la landing, así que un /registro caído es la landing sin salida.
+# Dos afirmaciones, como caso_home_responde: 200 Y el formulario de verdad
+# (`name="nombreNegocio"`, el primer campo; app/registro/page.test.tsx ata este
+# grep al markup real). El cuerpo se captura antes de greppearlo, por la
+# carrera de SIGPIPE de caso_tenant_resuelve.
+#
+# Sólo el GET: este script no manda un registro. Stage corre sin KNOCK_API_KEY
+# —un mail de prueba por deploy no prueba nada que no pruebe el test de
+# lib/avisos, y sería un mail real—, así que un POST ahí terminaría en "No
+# pudimos mandarte el mail" por diseño. Lo que el GET no ve (la clave de Knock
+# de prod, los workflows commiteados) es un paso del deploy, no del gate.
+caso_registro_en_apex() {
+  local cuerpo
+  cuerpo=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/registro") || return 1
+  grep -q 'name="nombreNegocio"' <<<"$cuerpo"
+}
+
+# Y en un tenant no existe: el registro crea negocios, y servirlo bajo el
+# subdominio de un local lo haría pasar por una pantalla de ese local.
+caso_registro_no_existe_en_tenant() {
+  local code
+  code=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' \
+    -H "Host: ${SUBDOMINIO_CANARIO}.${DOMINIO_BASE}" "$URL_BASE/registro")
+  [[ "$code" == "404" ]]
+}
+
 # El ápex no tiene login, y no puede delatar nada distinto de una ruta que no
 # existe. CLAUDE.md ya tenía anotado que los casos de login entran acá cuando
 # exista el login; éste y el de arriba son los primeros.
@@ -522,6 +549,8 @@ for caso in \
   caso_icono_192_del_tenant \
   caso_manifest_no_existe_en_apex \
   caso_login_no_existe_en_apex \
+  caso_registro_en_apex \
+  caso_registro_no_existe_en_tenant \
   caso_subdominio_inexistente_404 \
   caso_host_ajeno_404 \
   caso_tenant_no_cacheable \

@@ -1,0 +1,99 @@
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { tenantDelRequest } from '@/lib/tenant/desde-request'
+import { piezasDeOrigen } from '@/lib/auth/origen'
+import { preciosDePlanes } from '@/lib/suscripcion/precios'
+import { largosDeClave } from '@/lib/registro/clave'
+import { LARGO_MAXIMO_NOMBRE } from '@/lib/registro/registrar'
+import { log } from '@/lib/observabilidad/log'
+import { PLANES } from '@/app/sitio/datos'
+import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
+import { MarcoDeRegistro } from './marco'
+import { FormularioDeRegistro, type PlanOfrecido } from './formulario'
+
+// Resuelve el host en cada request (sólo existe en el ápex) y lee los precios
+// vigentes: nada de esto se puede hornear en el build. Además lo exige
+// test/prerender.test.ts para toda página.
+export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  title: 'Crear tu negocio — Arándano',
+  description: `Probá Arándano ${DIAS_DE_TRIAL} días gratis, sin tarjeta.`,
+}
+
+/**
+ * Los planes con precio que se ofrecen para empezar pagando, en el orden y
+ * con la bajada de la landing (`PLANES`), y el número de `precios_de_plan`.
+ *
+ * Si la lectura tira (la base no responde, o un plan activo sin precio
+ * vigente), la pantalla sale igual con la prueba gratis sola y el error queda
+ * en el log: es el mismo criterio que la landing (`preciosDeLaLanding` en
+ * app/page.tsx), y la prueba —que es el camino principal— no depende de los
+ * precios.
+ */
+async function planesOfrecidos(ahora: Date): Promise<PlanOfrecido[]> {
+  try {
+    const precios = await preciosDePlanes(ahora)
+    return PLANES.flatMap((plan) => {
+      const precio = precios.find((p) => p.clave === plan.clave)
+      if (!precio) return []
+      return [
+        {
+          id: precio.planId,
+          nombre: plan.nombre,
+          detalle: plan.detalle,
+          destacado: plan.destacado === true,
+          monto: precio.vigente,
+        },
+      ]
+    })
+  } catch (e) {
+    log.error('el registro no pudo leer los precios de los planes', {}, e)
+    return []
+  }
+}
+
+/**
+ * `/registro`: el alta pública de un negocio con prueba de 7 días (spec
+ * 2026-12-19-registro-publico, *La pantalla de registro*).
+ *
+ * **Sólo en el ápex.** En el host de un local (o en uno ajeno, o un
+ * subdominio inexistente) es un 404: un negocio nuevo no nace "adentro" de
+ * otro, y la dirección del local es de su dueño. Se resuelve como
+ * app/page.tsx, con `tenantDelRequest`.
+ *
+ * `?plan=<id>` (las cards de Planes de la landing) preselecciona ese plan si
+ * está entre los que se ofrecen; cualquier otro valor se ignora y la pantalla
+ * arranca en la prueba gratis. Igual la action lo vuelve a validar.
+ *
+ * No exige sesión: es la puerta de entrada de alguien que todavía no tiene
+ * cuenta (declarado en test/rutas-con-guard.test.ts).
+ */
+export default async function Registro({
+  searchParams,
+}: {
+  searchParams?: Promise<{ plan?: string | string[] }>
+} = {}) {
+  const resolucion = await tenantDelRequest()
+  if (resolucion.tipo !== 'apex') notFound()
+
+  const params = (await searchParams) ?? {}
+  const [{ dominioBase }, planes, largos] = await Promise.all([
+    piezasDeOrigen(),
+    planesOfrecidos(new Date()),
+    largosDeClave(),
+  ])
+  const pedido = typeof params.plan === 'string' ? params.plan : null
+  const planInicial = planes.some((p) => p.id === pedido) ? pedido : null
+
+  return (
+    <MarcoDeRegistro dominio={dominioBase}>
+      <FormularioDeRegistro
+        dominio={dominioBase}
+        planes={planes}
+        planInicial={planInicial}
+        limites={{ nombre: LARGO_MAXIMO_NOMBRE, claveMinima: largos.minimo, claveMaxima: largos.maximo }}
+      />
+    </MarcoDeRegistro>
+  )
+}

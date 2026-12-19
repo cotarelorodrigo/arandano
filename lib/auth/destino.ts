@@ -32,3 +32,50 @@ import type { RolUsuario } from './sesion'
 export function destinoAlEntrar(rol: RolUsuario, tieneReportes: boolean): string {
   return rol === 'DUENO' && tieneReportes ? '/dashboard' : '/vender'
 }
+
+const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+const SIGUIENTE_VALIDO = // Sin flag `i`: las rutas de Next distinguen mayúsculas (/SUSCRIPCION es 404).
+new RegExp(`^/suscripcion(\\?plan=${UUID})?$`)
+
+/**
+ * El `siguiente` de `/login?siguiente=…`, o `null` si no es uno de los dos
+ * únicos valores que el registro público genera: exactamente `/suscripcion` o
+ * `/suscripcion?plan=<uuid>`.
+ *
+ * **Una lista cerrada y no "un path que empiece con /"**: `siguiente` llega por
+ * la URL, o sea que lo controla quien arma el link, y un redirect a un valor
+ * libre es un open redirect (`//evil.com`, `https://…`, `/\evil.com`) o un
+ * salto a una pantalla que el flujo nunca previó (`/suscripcion/../x`). Con
+ * una expresión anclada que sólo deja pasar los dos literales, no hay nada que
+ * normalizar ni escapar: lo que no calza se ignora y manda `destinoAlEntrar`.
+ *
+ * Se aplica en el servidor (page y server action), no sólo al armar el form:
+ * el campo oculto lo puede escribir cualquiera.
+ */
+export function siguienteSeguro(valor: unknown): string | null {
+  return typeof valor === 'string' && SIGUIENTE_VALIDO.test(valor) ? valor : null
+}
+
+/**
+ * Adónde va una sesión recién abierta cuando además puede traer un
+ * `siguiente`. Una sola función para los dos lugares que lo honran (el server
+ * action de login y `/login` con sesión), por la misma razón que
+ * `destinoAlEntrar`.
+ *
+ * **`siguiente` sólo vale para el dueño.** `/suscripcion` es del dueño
+ * (`exigirDuenioParaSuscripcion`): a un empleado lo rebotaría, así que
+ * mandarlo ahí sería dejarlo en una pantalla de error por un link ajeno. Para
+ * él manda el destino de siempre. El dueño, en cambio, sí pasa por encima de
+ * `reportes`: va a suscribirse, que es justo a lo que venía. La suspensión
+ * manual no entra en la cuenta —corta el login antes de llegar acá— y la
+ * suspensión por falta de pago tampoco discrepa: /suscripcion es la única
+ * pantalla que ese dueño puede abrir.
+ */
+export function destinoConSiguiente(
+  rol: RolUsuario,
+  tieneReportes: boolean,
+  siguiente: unknown,
+): string {
+  const seguro = rol === 'DUENO' ? siguienteSeguro(siguiente) : null
+  return seguro ?? destinoAlEntrar(rol, tieneReportes)
+}

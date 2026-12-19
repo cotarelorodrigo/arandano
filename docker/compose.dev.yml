@@ -98,6 +98,9 @@ services:
       # `environment:` le gana a `env_file`: dejaría las dos vacías en el
       # contenedor aunque .env.dev las tenga. En prod no pasa porque los dos
       # caminos leen el mismo /srv/arandano/prod/.env.
+      #
+      # KNOCK_API_KEY tampoco, por lo mismo: la de Development de Knock llega
+      # por `env_file: ../.env.dev`.
     volumes:
       - ../:/app
       - node_modules:/app/node_modules

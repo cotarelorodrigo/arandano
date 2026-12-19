@@ -76,7 +76,7 @@ con una configuración propia, por ejemplo 20 usuarios.
    1. local **exento** (`acceso_hasta` NULL) → tiene todo, ilimitado;
    2. **excepción** del local para esa función → gana;
    3. **plan** del local (`tenants.plan_id`) → su fila;
-   4. local **sin plan y no exento** (la prueba de 5 días) → lo que tenga
+   4. local **sin plan y no exento** (la prueba de 7 días) → lo que tenga
       **Profesional**, el plan que se quiere vender. Hoy no existe elegir plan
       al registrarse (el registro público no está abierto); cuando exista, la
       prueba usa el plan elegido.

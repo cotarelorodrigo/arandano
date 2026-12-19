@@ -36,9 +36,11 @@ export function useDialogos() {
 }
 
 /**
- * Todo lo que abre el diálogo de prueba ("¡Empezá gratis!", "Probar 5 días
- * gratis", "Que me escriban", "Escribinos y lo armamos a medida"). Con `href`
- * es un link —como lo dibujó Juice— que sin JavaScript igual baja al Cierre.
+ * Lo que abre el diálogo de contacto ("¿Preferís que te contactemos?" en el
+ * Cierre, "Escribinos y lo armamos a medida" en Precios). Desde el registro
+ * público (2026-12-19) las invitaciones a probar ya no pasan por acá: son
+ * links a `/registro`. Con `href` es un link —como lo dibujó Juice— que sin
+ * JavaScript igual baja al Cierre.
  */
 export function AbrirPrueba({
   className,

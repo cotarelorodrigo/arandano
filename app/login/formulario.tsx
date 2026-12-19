@@ -91,7 +91,17 @@ export function CampoClave({
  * ("Usuario y contraseña del local."), no una segunda copia del nombre. Sigue
  * sin haber ningún `<Card>` de shadcn acá.
  */
-export function FormularioLogin({ dominio }: { dominio: string }) {
+export function FormularioLogin({
+  dominio,
+  emailInicial = '',
+  siguiente = null,
+}: {
+  dominio: string
+  /** Sólo el valor inicial del campo (link del registro); no es una identidad. */
+  emailInicial?: string
+  /** Ya validado por la página (siguienteSeguro); la action lo revalida. */
+  siguiente?: string | null
+}) {
   const [estado, accion, pendiente] = useActionState(entrar, INICIAL)
   const clave = useRef<HTMLInputElement>(null)
   const [mostrarClave, setMostrarClave] = useState(false)
@@ -131,6 +141,8 @@ export function FormularioLogin({ dominio }: { dominio: string }) {
       action={accion}
       className="flex w-full flex-col gap-[18px] lg:w-[420px] lg:gap-5 lg:rounded-2xl lg:border lg:bg-card lg:px-8 lg:pt-9 lg:pb-8"
     >
+      {siguiente ? <input type="hidden" name="siguiente" value={siguiente} /> : null}
+
       <div className="flex flex-col gap-[5px]">
         <h1 className={estilos.tituloEntrar}>Entrar</h1>
         <p className="text-[13px] text-muted-foreground">Usuario y contraseña del local.</p>
@@ -154,7 +166,7 @@ export function FormularioLogin({ dominio }: { dominio: string }) {
             autoFocus
             required
             placeholder="flor@celularesflor.com.ar"
-            defaultValue={estado.email ?? ''}
+            defaultValue={estado.email ?? emailInicial}
             className="h-[50px] rounded-[11px] px-[13px] lg:h-11 lg:rounded-[9px] lg:px-[11px]"
           />
         </div>

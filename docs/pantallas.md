@@ -53,10 +53,13 @@ no cambiaron; el CSS se regeneró con el mismo paso mecánico. Ver
 
 - En `arandano.app`: leer qué es el producto —hero, los doce rubros, ventas,
   stock y caja sobre fotos, módulos, rubros con foto, catálogo/ARCA/bot,
-  precios y cierre—, cambiar de pestaña en el panel "Ventas de hoy", y dejar
-  un contacto (WhatsApp o mail, un solo campo) en el diálogo "Probá Arándano
-  5 días gratis", que abren todos los botones de prueba. "Ya tengo cuenta"
-  abre un diálogo que lleva a la dirección del local.
+  precios y cierre—, cambiar de pestaña en el panel "Ventas de hoy", ir a
+  `/registro` desde los botones de prueba ("¡Empezá gratis!", "Probar 7 días
+  gratis"; cada plan, "Empezar con este plan", a `/registro?plan=<id>`), y
+  dejar un contacto (WhatsApp o mail, un solo campo) en el diálogo
+  "¿Preferís que te contactemos?", de secundario en el Cierre y en "a
+  medida". "Ya tengo cuenta" abre un diálogo que lleva a la dirección del
+  local.
 - En `flor.arandano.app`: nada — redirige según el rol de la sesión (o a
   `/login` si no hay una): un `DUENO` a `/dashboard`, un `EMPLEADO` a
   `/vender`. `destinoAlEntrar` (`lib/auth/destino.ts`) es la única fuente de
@@ -353,6 +356,73 @@ navegación, sin que nadie escriba `/sin-conexion` a mano.
   build. Con clases de Tailwind, servida desde la caché se vería como HTML
   pelado — y no se descubriría en dev, donde la red anda. Los hex están copiados
   de `app/globals.css` y atados por `app/sin-conexion/page.test.tsx`.
+
+## `/registro`
+
+El alta pública de un negocio con prueba de 7 días (spec
+`docs/superpowers/specs/2026-12-19-registro-publico-design.md`). Sólo existe
+en el ápex: en el host de un local, de un subdominio inexistente o en un
+dominio ajeno da 404.
+
+**Acciones**: `registrarse`, `reenviarConfirmacion` y `comprobarSubdominio`
+(`app/registro/acciones.ts`).
+
+**Qué se puede hacer**
+
+- Cargar nombre del negocio, dirección (sugerida del nombre hasta que se la
+  edita, con el chequeo en vivo de si está libre), rubro (celulares / servicio
+  técnico u otro comercio), nombre, mail y contraseña.
+- Elegir cómo empezar: probar 7 días gratis o un plan con su precio vigente.
+  `?plan=<id>` lo llega preseleccionado si es un plan que se ofrece.
+- Después de mandar, "Revisá tu mail" con el mail tipeado y "¿No te llegó?
+  Reenviar". Si el mail no salió, "Probá de nuevo", que pasa por el mismo
+  reenviar.
+
+**Decisiones**
+
+- **Sale de Juice 1:1** (`docs/diseno/registro/registro.html`), como la
+  landing: `app/registro/registro.module.css` es su `<style>` con el alcance
+  colgado de `.registro`, y está exceptuado de la escala en
+  `test/tipografia.test.ts`.
+- **La respuesta después de mandar es la misma** para un mail nuevo, uno que
+  ya es dueño de un local y un bot que completó el honeypot: sólo muestra el
+  mail tipeado, nunca un dato que haya salido de la base
+  (`app/registro/acciones.test.ts`).
+- **Registrar y reenviar comparten el freno por IP** (5 por hora); el chequeo
+  de la dirección no lo gasta, porque contesta lo mismo que visitar la URL y
+  no toca scrypt ni Knock.
+- **No lleva guard de sesión** (declarada en `test/rutas-con-guard.test.ts`):
+  quien llega todavía no tiene cuenta.
+
+## `/registro/confirmar`
+
+El link del mail de confirmación del alta (`?token=…`; spec
+`docs/superpowers/specs/2026-12-19-registro-publico-design.md`, *Al
+confirmar*). Sólo existe en el ápex, como `/registro`.
+
+**Acciones**: `confirmarRegistro` (`app/registro/confirmar/acciones.ts`).
+
+**Qué se puede hacer**
+
+- Ver qué se va a crear ("Vas a crear *Nombre* en *sub*.arandano.app") y
+  confirmarlo con "Confirmar y crear mi negocio". Al confirmar, al login del
+  local con el mail precargado y, si eligió plan, `siguiente=/suscripcion?plan=<id>`.
+- Si otro local tomó la dirección mientras tanto, elegir otra en un solo campo
+  (con el chequeo en vivo del registro) y crear el negocio en el acto.
+- Con el link vencido o desconocido, "El link venció" y el botón a `/registro`.
+- Un link ya confirmado (segundo click) lleva directo al login del local.
+
+**Decisiones**
+
+- **Abrir el link no confirma**: los escáneres de links del correo lo abren
+  antes que la persona. Confirma el POST del botón
+  (`app/registro/confirmar/page.test.tsx`).
+- **Sin freno**: el token son 256 bits al azar; probar tokens no llega a nada.
+- **Al login y no adentro con sesión**: las cookies son por host, y la clave
+  recién tipeada se tipea una vez más (spec).
+- **La página no manda Referer** (`referrer: no-referrer`): el token está en
+  su URL.
+- **No lleva guard de sesión** (declarada en `test/rutas-con-guard.test.ts`).
 
 ## `/vender`
 

@@ -58,6 +58,10 @@ export function subdominioDeHost(
   return { tipo: 'tenant', subdominio: prefijo }
 }
 
+/** El largo máximo de una etiqueta DNS. Exportado para que quien sugiere un
+ *  subdominio (lib/registro/sugerir-subdominio.ts) recorte al mismo número. */
+export const LARGO_MAXIMO_SUBDOMINIO = 63
+
 export type ResultadoValidacion = { ok: true } | { ok: false; motivo: string }
 
 /** Reglas de formato del subdominio, aplicadas por el alta antes de tocar la base. */
@@ -65,8 +69,8 @@ export function validarSubdominio(subdominio: string): ResultadoValidacion {
   if (subdominio !== subdominio.trim().toLowerCase()) {
     return { ok: false, motivo: 'tiene que estar en minúsculas y sin espacios alrededor' }
   }
-  if (subdominio.length < 3 || subdominio.length > 63) {
-    return { ok: false, motivo: 'tiene que tener entre 3 y 63 caracteres' }
+  if (subdominio.length < 3 || subdominio.length > LARGO_MAXIMO_SUBDOMINIO) {
+    return { ok: false, motivo: `tiene que tener entre 3 y ${LARGO_MAXIMO_SUBDOMINIO} caracteres` }
   }
   if (!/^[a-z0-9-]+$/.test(subdominio)) {
     return { ok: false, motivo: 'sólo puede tener letras minúsculas, números y guiones' }
