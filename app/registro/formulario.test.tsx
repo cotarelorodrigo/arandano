@@ -2,13 +2,27 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 // acciones.ts es 'use server': acá sólo importa qué se renderiza.
-vi.mock('./acciones', () => ({
-  registrarse: vi.fn(),
-  reenviarConfirmacion: vi.fn(),
-  comprobarSubdominio: vi.fn(),
-}))
+//
+// `registrarse` imita la referencia que arma Next para una server action
+// importada desde un componente de cliente: `$$FORM_ACTION` (y un `bind` que
+// la conserva, porque `useActionState` la bindea con el estado) es lo que hace
+// que el HTML del servidor salga con method POST y el id de la action, el
+// envío sin JS.
+vi.mock('./acciones', () => {
+  const referencia = (): unknown =>
+    Object.assign(() => {}, {
+      $$FORM_ACTION: () => ({ name: '$ACTION_ID_registrarse', method: 'POST', encType: 'multipart/form-data', data: null }),
+      bind: referencia,
+    })
+  return {
+    registrarse: referencia(),
+    reenviarConfirmacion: vi.fn(),
+    comprobarSubdominio: vi.fn(),
+  }
+})
 
-const { limpiarSubdominioTipeado, avisoDeDireccion, RevisaTuMail, NoSalioElMail } = await import('./formulario')
+const { limpiarSubdominioTipeado, avisoDeDireccion, RevisaTuMail, NoSalioElMail, FormularioDeRegistro } =
+  await import('./formulario')
 
 const texto = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
@@ -56,5 +70,26 @@ describe('después de mandar', () => {
     expect(t).toContain('Probá de nuevo')
     // No promete un envío que acaba de fallar.
     expect(t).not.toContain('Te lo vamos a mandar')
+  })
+})
+
+describe('el envío sin JS', () => {
+  // Un <form> sin action ni method, antes de hidratar, es un GET a la misma
+  // página: la contraseña terminaría en la URL (historial, logs de Caddy y de
+  // Cloudflare). Tiene que salir del servidor como el POST de la action.
+  it('el formulario de registro es un POST a la server action, nunca un GET', () => {
+    const html = renderToStaticMarkup(
+      <FormularioDeRegistro
+        dominio="arandano.app"
+        planes={[]}
+        planInicial={null}
+        limites={{ nombre: 80, claveMinima: 8, claveMaxima: 128 }}
+      />,
+    )
+    const form = html.match(/<form[^>]*>/)?.[0] ?? ''
+    expect(form).toMatch(/method="POST"/i)
+    expect(html).toContain('$ACTION_ID_registrarse')
+    // La clave viaja dentro de ese form.
+    expect(html).toMatch(/<form[^>]*>[\s\S]*name="clave"[\s\S]*<\/form>/)
   })
 })

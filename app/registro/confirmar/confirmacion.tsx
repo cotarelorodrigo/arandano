@@ -85,9 +85,12 @@ export function Confirmacion({ token, nombreNegocio, direccion, dominio }: Props
  * con la dirección tomada, que el chequeo marca "Ya está tomada": es el punto
  * de partida más corto para "flor-2" o "florcelulares".
  *
- * `onSubmit` + transición y no `<form action>`: con `action`, React resetea el
- * form al terminar, y un reintento inválido dejaría el campo vacío (mismo
- * motivo que `FormularioDeRegistro`).
+ * Con JS, `onSubmit` + transición: si React manejara el submit por `action`,
+ * resetearía el form al terminar, y un reintento inválido dejaría el campo
+ * vacío (mismo motivo que `FormularioDeRegistro`). El `action={accion}` está
+ * para el envío sin JS: sin él sería un GET con el token del mail en la URL;
+ * con él es el POST de la server action. `alEnviar` hace `preventDefault`, y
+ * con eso React no la dispara una segunda vez (ver `FormularioDeRegistro`).
  */
 export function OtraDireccion({
   token,
@@ -131,7 +134,7 @@ export function OtraDireccion({
         Elegí otra dirección para <strong>{nombreNegocio}</strong> y lo creamos en el acto.
       </p>
 
-      <form className={c('signup-form state-form state-action')} noValidate onSubmit={alEnviar}>
+      <form className={c('signup-form state-form state-action')} noValidate action={accion} onSubmit={alEnviar}>
         <input type="hidden" name="token" value={token} />
         <div className={c('field')}>
           <label className={c('field-label')} htmlFor="confirmar-subdominio">

@@ -184,3 +184,28 @@ describe('"Alguien tomó x mientras tanto"', () => {
     expect(html).toContain('aria-invalid="true"')
   })
 })
+
+describe('"Alguien tomó x mientras tanto" sin JS', () => {
+  // Sin action, el form de otra dirección sería un GET con el token del mail
+  // en la URL. `accion` imita la referencia de Next a la server action (con
+  // `$$FORM_ACTION`), que es lo que hace que el HTML salga como POST.
+  it('es un POST a la server action, nunca un GET con el token', async () => {
+    const { OtraDireccion } = await import('./confirmacion')
+    const accion = Object.assign(() => {}, {
+      $$FORM_ACTION: () => ({ name: '$ACTION_ID_confirmar', method: 'POST', encType: 'multipart/form-data', data: null }),
+    })
+    const html = renderToStaticMarkup(
+      <OtraDireccion
+        token={TOKEN}
+        nombreNegocio="Celulares Flor"
+        dominio="arandano.app"
+        estado={{ fase: 'tomado', subdominio: 'celularesflor', error: null }}
+        accion={accion}
+        enviando={false}
+      />,
+    )
+    const form = html.match(/<form[^>]*>/)?.[0] ?? ''
+    expect(form).toMatch(/method="POST"/i)
+    expect(html).toContain('$ACTION_ID_confirmar')
+  })
+})

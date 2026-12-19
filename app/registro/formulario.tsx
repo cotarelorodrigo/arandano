@@ -221,11 +221,22 @@ function ErrorDeCampo({ id, error }: { id: string; error: string | null }) {
 /**
  * El formulario de registro (Juice, primera tarjeta), con los campos del spec.
  *
- * **No usa `<form action>` sino `onSubmit` + la action dentro de una
- * transición**, y no es estilo: con `action`, React resetea el formulario
- * cuando la action termina, y un error de validación dejaría a la persona
- * con los siete campos vacíos (la contraseña incluida) para corregir uno.
- * Llamada a mano, la action no dispara el reset y todo queda como estaba.
+ * **Con JS, el envío lo hace `onSubmit` + la action dentro de una
+ * transición**, y no es estilo: si React manejara el submit por `action`,
+ * resetearía el formulario cuando la action termina, y un error de validación
+ * dejaría a la persona con los siete campos vacíos (la contraseña incluida)
+ * para corregir uno. Llamada a mano, la action no dispara el reset y todo
+ * queda como estaba.
+ *
+ * **Y además lleva `action={accion}`**, para el envío SIN JS (antes de
+ * hidratar, o con el JS caído). Un `<form>` sin action ni method es un GET a
+ * la página misma: el navegador pondría la contraseña en la URL —en el
+ * historial, en los logs de Caddy y de Cloudflare—. Con la action de
+ * `useActionState`, el HTML del servidor sale con `method="POST"` y el id de
+ * la server action, así que sin JS el alta igual funciona por POST. Con JS no
+ * se dispara dos veces: React (19.2, ver `FormActionEventPlugin` en
+ * react-dom) mira `defaultPrevented` y, si `alEnviar` ya lo cortó, sólo marca
+ * el form como pendiente con una action vacía —sin llamarla ni resetear—.
  */
 export function FormularioDeRegistro({
   dominio,
@@ -284,7 +295,7 @@ export function FormularioDeRegistro({
         <p className={c('auth-sub')}>Sin tarjeta, tu negocio listo en un minuto.</p>
       </div>
 
-      <form className={c('signup-form')} noValidate onSubmit={alEnviar}>
+      <form className={c('signup-form')} noValidate action={accion} onSubmit={alEnviar}>
         <div className={c('field')}>
           <label className={c('field-label')} htmlFor="registro-nombre">
             Nombre del negocio
