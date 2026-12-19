@@ -273,10 +273,8 @@ describe('siguiente: a dónde redirige el login con éxito', () => {
     throw new Error('no redirigió')
   }
 
-  beforeEach(() => {
-    // El freno cuenta por IP+tenant: estos logins exitosos no suman, pero el
-    // bloque anterior sí pudo dejar el contador alto.
-    vi.useRealTimers()
+  beforeAll(async () => {
+    await usuario('dueno-mal@ejemplo.test', 'DUENO')
   })
 
   it('el dueño con siguiente válido va a /suscripcion?plan=…', async () => {
@@ -286,10 +284,11 @@ describe('siguiente: a dónde redirige el login con éxito', () => {
     )
   })
 
-  it.each(['//evil.com', 'https://evil.com', '/suscripcion/../x'])(
+  // '/dashboard' depende de que el plan del tenant de prueba tenga `reportes`
+  // (crearTenant no le pone plan: es exento y tiene todas las funciones).
+  it.each(['//evil.com', 'https://evil.com', '/suscripcion/../x', `/suscripcion?plan=${UUID}&x=1`])(
     'el dueño con siguiente %s va al destino de siempre',
     async (malo) => {
-      await usuario('dueno-mal@ejemplo.test', 'DUENO').catch(() => {})
       expect(await destino('dueno-mal@ejemplo.test', malo)).toBe('/dashboard')
     },
   )

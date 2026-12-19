@@ -61,9 +61,29 @@ describe('el destino se deriva en UNA función, no en literales repetidos', () =
   const LLAMADA = /destino(?:AlEntrar|ConSiguiente)\(([^)]*)\)/g
   const IMPORTA = /import \{[^}]*\bdestino(?:AlEntrar|ConSiguiente)\b[^}]*\} from '@\/lib\/auth\/destino'/
 
-  it('los tres archivos importan la función de destino', () => {
+  it('los tres archivos importan la función de destino (destinoAlEntrar o destinoConSiguiente)', () => {
     for (const [nombre, fuente] of Object.entries(FUENTES)) {
       expect(fuente, nombre).toMatch(IMPORTA)
+    }
+  })
+
+  // Todo `redirect(` de los tres archivos envuelve una función de destino:
+  // `redirect(siguiente)` pasaría los otros chequeos y sería un open redirect.
+  it('todo redirect( envuelve destinoAlEntrar( o destinoConSiguiente(', () => {
+    for (const [nombre, fuente] of Object.entries(FUENTES)) {
+      const redirects = [...fuente.matchAll(/\bredirect\(\s*([^)\s]*)/g)].filter(
+        (m) => {
+          // Fuera los comentarios y el import: sólo cuentan las llamadas.
+          const linea = fuente.slice(fuente.lastIndexOf('\n', m.index) + 1, m.index)
+          return !/^\s*(\/\/|\*|\/\*)/.test(linea) && !linea.includes('import')
+        },
+      )
+      expect(redirects.length, `${nombre}: sin redirect(`).toBeGreaterThan(0)
+      for (const r of redirects) {
+        expect(r[1], `${nombre}: redirect( sin función de destino`).toMatch(
+          /^destino(AlEntrar|ConSiguiente)\(/,
+        )
+      }
     }
   })
 
@@ -138,6 +158,8 @@ describe('siguienteSeguro: sólo los dos valores del registro', () => {
     `/suscripcion?plan=${UUID}/../x`,
     `//suscripcion?plan=${UUID}`,
     `/suscripcion?plan=${UUID}\n`,
+    '/SUSCRIPCION',
+    `/suscripcion?PLAN=${UUID}`,
     '/dashboard',
     '',
   ])('ignora %j', (valor) => {

@@ -33,8 +33,9 @@ export function destinoAlEntrar(rol: RolUsuario, tieneReportes: boolean): string
   return rol === 'DUENO' && tieneReportes ? '/dashboard' : '/vender'
 }
 
-const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const SIGUIENTE_VALIDO = new RegExp(`^/suscripcion(\\?plan=${UUID})?$`, 'i')
+const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+const SIGUIENTE_VALIDO = // Sin flag `i`: las rutas de Next distinguen mayúsculas (/SUSCRIPCION es 404).
+new RegExp(`^/suscripcion(\\?plan=${UUID})?$`)
 
 /**
  * El `siguiente` de `/login?siguiente=…`, o `null` si no es uno de los dos
