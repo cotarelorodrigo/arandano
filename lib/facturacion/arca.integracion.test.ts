@@ -10,7 +10,8 @@ import { describe, it, expect } from 'vitest'
  *   ARCA_INTEGRACION=1 node --env-file=/root/arandano/.env.dev \
  *     node_modules/.bin/vitest run lib/facturacion/arca.integracion.test.ts
  *
- * Sólo LEE: `ultimoAutorizado` no reserva número ni emite. Necesita
+ * Lee, salvo un caso: el de emitir representando, que emite de verdad una
+ * Factura C de ARS 1 en homologación (ver el caso). Necesita
  * `DATABASE_URL` apuntando a una base que ya tenga `arca_store` (ahí guarda el
  * ticket de acceso). La de `.env.dev` dice `@postgres:5432`, el nombre del
  * contenedor, que desde el host no resuelve —el síntoma es "WSAA session store
@@ -66,5 +67,46 @@ describe.skipIf(!encendido)('ARCA de verdad, en homologación', () => {
       expect(n).toBeGreaterThanOrEqual(0)
     },
     60_000,
+  )
+
+  // Cierra "emitir representando" (spec, *Lo primero que hay que verificar*).
+  // ESTE caso sí escribe: emite de verdad una Factura C de ARS 1 en
+  // homologación a nombre del CUIT representado, punto de venta 1. La clave es
+  // nueva en cada corrida; dentro de la corrida se repite a propósito, para ver
+  // que la idempotencia contra el store de verdad no emite dos.
+  it.skipIf(!process.env.ARCA_CUIT_REPRESENTADO_DE_PRUEBA)(
+    'emite una Factura C de ARS 1 representando a ARCA_CUIT_REPRESENTADO_DE_PRUEBA',
+    async () => {
+      const { puertoArca } = await import('./arca')
+      const arca = puertoArca()!
+      const cuitRepresentado = process.env.ARCA_CUIT_REPRESENTADO_DE_PRUEBA!
+      const fecha = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+      }).format(new Date())
+      const pedido = {
+        emisor: 'MONOTRIBUTO' as const,
+        puntoDeVenta: 1,
+        fecha,
+        concepto: 'PRODUCTOS' as const,
+        receptor: { condicion: 'CONSUMIDOR_FINAL' as const, documento: null },
+        items: [{ descripcion: 'Prueba de integración', centavos: 100, alicuota: null }],
+        totalCentavos: 100,
+      }
+      const clave = `integracion-${crypto.randomUUID()}`
+
+      arca.validar({ cuitRepresentado, pedido })
+      const primera = await arca.emitir({ cuitRepresentado, pedido, clave })
+      expect(primera).toMatchObject({ tipo: 'AUTORIZADO', tipoDeComprobante: 11, clase: 'C' })
+      const numero = primera.tipo === 'AUTORIZADO' ? primera.numero : -1
+      // Para anotar en el spec: fecha, últimos 4 del CUIT y número.
+      console.info(`[integracion] Factura C ${fecha} …${cuitRepresentado.slice(-4)} n° ${numero}`)
+
+      const segunda = await arca.emitir({ cuitRepresentado, pedido, clave })
+      expect(segunda).toMatchObject({ tipo: 'AUTORIZADO', numero })
+
+      const recuperada = await arca.recuperar({ cuitRepresentado, clave })
+      expect(recuperada).toMatchObject({ tipo: 'AUTORIZADO', numero })
+    },
+    120_000,
   )
 })

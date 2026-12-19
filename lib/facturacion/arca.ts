@@ -2,13 +2,26 @@ import {
   createArcaClient,
   createPostgresStore,
   ArcaAuthenticationError,
+  ArcaInputError,
   ArcaInvalidSoapResponseError,
   ArcaLockTimeoutError,
   ArcaTransportError,
+  type IssueInput,
+  type IssueOutcome,
+  type VatItem,
 } from 'facturas'
 import { pool } from '@/lib/db'
 import { entornoArca } from './entorno'
-import { ErrorDeArca, type FallaDeArca, type PuertoArca } from './puerto'
+import {
+  ErrorDeArca,
+  ErrorDeDatosFiscales,
+  type ConsultaPendiente,
+  type FallaDeArca,
+  type FallaDeDatos,
+  type PedidoDeFactura,
+  type PuertoArca,
+  type ResultadoDeEmision,
+} from './puerto'
 import { log } from '@/lib/observabilidad/log'
 
 /**
@@ -100,6 +113,153 @@ export function fallaDe(e: unknown): FallaDeArca {
   return 'OTRA'
 }
 
+/** Condición frente al IVA, del emisor o del receptor (salvo consumidor final). */
+const CONDICION = {
+  MONOTRIBUTO: 'monotributo',
+  RESPONSABLE_INSCRIPTO: 'responsable_inscripto',
+  EXENTO: 'exento',
+  NO_ALCANZADO: 'no_alcanzado',
+} as const
+
+const CONCEPTO = {
+  PRODUCTOS: 'products',
+  SERVICIOS: 'services',
+  PRODUCTOS_Y_SERVICIOS: 'products_and_services',
+} as const
+
+type Fecha = NonNullable<IssueInput['date']>
+
+/**
+ * Nuestro pedido → el `IssueInput` de `facturas`. Exportada sólo para
+ * test/facturacion-traduccion.test.ts, como `fallaDe`.
+ *
+ * - Los importes van tal cual, en centavos: la librería trabaja en unidades
+ *   menores, y el pedido ya es exactamente lo cobrado.
+ * - Un ítem sin alícuota (clase C: monotributo, exento) es un `amount`; uno con
+ *   alícuota (responsable inscripto) es un `gross`, IVA incluido — así se cobró.
+ * - Con servicios, ARCA pide el período facturado y el vencimiento del pago:
+ *   es una venta de mostrador ya cobrada, así que las tres son la fecha del
+ *   comprobante.
+ * - El receptor que no es consumidor final va siempre con CUIT: la librería no
+ *   acepta otro documento ahí. Si llegara sin documento, viaja vacío y la
+ *   librería lo rechaza como error de input (`validar` → `OTRA`).
+ */
+export function aInputDeFacturas(p: PedidoDeFactura): IssueInput {
+  const fecha = p.fecha as Fecha
+  const doc = p.receptor.documento
+  const to: IssueInput['to'] =
+    p.receptor.condicion === 'CONSUMIDOR_FINAL'
+      ? {
+          condition: 'consumidor_final',
+          ...(doc?.tipo === 'DNI' ? { dni: doc.numero } : {}),
+          ...(doc?.tipo === 'CUIT' ? { cuit: doc.numero } : {}),
+        }
+      : { condition: CONDICION[p.receptor.condicion], cuit: doc?.numero ?? '' }
+  const comun = {
+    salesPoint: p.puntoDeVenta,
+    date: fecha,
+    concept: CONCEPTO[p.concepto],
+    to,
+    ...(p.concepto === 'PRODUCTOS' ? {} : { service: { from: fecha, to: fecha, dueDate: fecha } }),
+  }
+  const items = p.items.map((i) =>
+    i.alicuota === null
+      ? { amount: i.centavos, description: i.descripcion }
+      : { gross: i.centavos, vat: Number(i.alicuota) as VatItem['vat'], description: i.descripcion },
+  )
+  // Un cast, y no dos ramas por emisor: `pedido.ts` ya garantiza que sólo el
+  // responsable inscripto lleva alícuota. Si algún día no fuera así, el input
+  // mezclado no viaja: la librería lo rechaza con ARCA_INPUT_INVALID_VALUE
+  // (probado contra 0.28.0), y `validar` lo devuelve como ErrorDeDatosFiscales.
+  return { issuer: CONDICION[p.emisor], ...comun, items } as IssueInput
+}
+
+/** Lo que devuelven `issue` y `recover` para un comprobante nacional, por WSFE
+ *  o WSMTXCA (`recover` no sabe de antemano cuál de los dos lo emitió). */
+type OutcomeNacional = IssueOutcome<{ service?: 'wsfe' | 'wsmtxca' }>
+
+const CONSULTA: Record<Extract<OutcomeNacional, { kind: 'indeterminate' }>['lookup']['kind'], ConsultaPendiente> = {
+  not_found: 'NO_ENCONTRADO',
+  incomplete: 'INCOMPLETO',
+  failed: 'FALLO',
+  aborted: 'CORTADO',
+  blocked: 'BLOQUEADO',
+  superseded: 'SUPERADO',
+}
+
+/**
+ * El `IssueOutcome` de `facturas` → nuestro resultado. Exportada sólo para
+ * test/facturacion-traduccion.test.ts.
+ *
+ * Las dos variantes de `authorized` son la misma cosa para nosotros: con
+ * `recoveredByMatch` la librería encontró en ARCA el comprobante que este
+ * intento había mandado sin saber si llegó, y lo dio por autorizado.
+ */
+export function resultadoDe(o: OutcomeNacional): ResultadoDeEmision {
+  switch (o.kind) {
+    case 'authorized':
+      return {
+        tipo: 'AUTORIZADO',
+        tipoDeComprobante: o.voucher.voucherType,
+        clase: o.voucher.voucherClass,
+        numero: o.voucher.number,
+        cae: o.voucher.cae,
+        caeVence: o.voucher.caeExpiry,
+        fecha: o.voucher.date,
+        qrUrl: o.voucher.qr ?? null,
+      }
+    case 'rejected':
+      return {
+        tipo: 'RECHAZADO',
+        motivos: o.issues.map((i) => ({ codigo: i.code ?? null, mensaje: i.message })),
+      }
+    case 'indeterminate':
+      return { tipo: 'INDETERMINADO', consulta: CONSULTA[o.lookup.kind] }
+    case 'conflict':
+      return { tipo: 'EN_CONFLICTO', numero: o.attempted.number }
+  }
+}
+
+/**
+ * Un error de input de `facturas` → nuestra falla de datos; `null` si no es
+ * un `ArcaInputError` (entonces es de red o de ARCA, y va por `fallaDe`).
+ *
+ * El umbral de identificación del consumidor final (RG 5866) no tiene código
+ * propio: la librería lanza `ARCA_INPUT_MISSING_FIELD` con `field: 'to'`. Se
+ * leyó del código de `facturas` 0.28.0 y lo fija
+ * test/facturacion-traduccion.test.ts con un `preview` de verdad.
+ */
+export function fallaDeDatos(e: unknown): FallaDeDatos | null {
+  if (!(e instanceof ArcaInputError)) return null
+  if (e.code === 'ARCA_INPUT_DATE_OUTSIDE_WINDOW') return 'FUERA_DE_FECHA'
+  if (e.code === 'ARCA_INPUT_MISSING_FIELD' && e.field === 'to') return 'FALTA_IDENTIFICAR'
+  return 'OTRA'
+}
+
+/**
+ * Un error que no es de input → `ErrorDeArca`, con el rechazo de
+ * autenticación al log: es la única forma de que Arándano vea si el problema
+ * es la delegación de un local (600/601) o su propio certificado. Los errores
+ * de la librería son "seguros" por diseño: no llevan credenciales.
+ */
+function errorDeArca(e: unknown): ErrorDeArca {
+  const falla = fallaDe(e)
+  if (e instanceof ArcaAuthenticationError) {
+    log.warn('[facturacion] ARCA rechazó la autenticación', {
+      falla: String(falla),
+      reason: e.reason,
+      provider_code: e.providerCode == null ? undefined : String(e.providerCode),
+      operation: e.operation == null ? undefined : String(e.operation),
+    })
+  }
+  // El mensaje no se le muestra al dueño: sólo viaja para el log.
+  return new ErrorDeArca(falla, e instanceof Error ? e.message : String(e))
+}
+
+function errorDeDatos(e: ArcaInputError): ErrorDeDatosFiscales {
+  return new ErrorDeDatosFiscales(fallaDeDatos(e) ?? 'OTRA', e.message)
+}
+
 /**
  * El puerto real, o `null` si la facturación está apagada (faltan las ARCA_*).
  * Quien lo llama tiene que tratar el `null`: es el estado normal de producción
@@ -116,21 +276,62 @@ export function puertoArca(): PuertoArca | null {
           { representedTaxId: cuitRepresentado, abortSignal: AbortSignal.timeout(TOPE_MS) },
         )
       } catch (e) {
-        const falla = fallaDe(e)
-        // Todo rechazo de autenticación queda en el log con su motivo: es la
-        // única forma de que Arándano vea si el problema es la delegación de
-        // un local (600/601) o su propio certificado. Los errores de la
-        // librería son "seguros" por diseño: no llevan credenciales.
-        if (e instanceof ArcaAuthenticationError) {
-          log.warn('[facturacion] ARCA rechazó la autenticación', {
-            falla: String(falla),
-            reason: e.reason,
-            provider_code: e.providerCode == null ? undefined : String(e.providerCode),
-            operation: e.operation == null ? undefined : String(e.operation),
-          })
+        throw errorDeArca(e)
+      }
+    },
+
+    validar({ cuitRepresentado, pedido }) {
+      let enviado: number
+      try {
+        // `preview` no hace I/O y lanza todo error de input que lanzaría `issue`.
+        enviado = arca.preview(aInputDeFacturas(pedido), { representedTaxId: cuitRepresentado }).amounts
+          .sentTotal
+      } catch (e) {
+        if (e instanceof ArcaInputError) throw errorDeDatos(e)
+        throw e
+      }
+      if (enviado !== pedido.totalCentavos) {
+        throw new ErrorDeDatosFiscales(
+          'IMPORTE_DISTINTO',
+          `el comprobante sumaría ${enviado} centavos y lo cobrado es ${pedido.totalCentavos}`,
+        )
+      }
+    },
+
+    async emitir({ cuitRepresentado, pedido, clave }) {
+      try {
+        const o = await arca.issue(aInputDeFacturas(pedido), {
+          idempotencyKey: clave,
+          representedTaxId: cuitRepresentado,
+          abortSignal: AbortSignal.timeout(TOPE_MS),
+        })
+        return resultadoDe(o)
+      } catch (e) {
+        if (e instanceof ArcaInputError) throw errorDeDatos(e)
+        throw errorDeArca(e)
+      }
+    },
+
+    async recuperar({ cuitRepresentado, clave }) {
+      try {
+        const o = await arca.recover(clave, {
+          representedTaxId: cuitRepresentado,
+          abortSignal: AbortSignal.timeout(TOPE_MS),
+        })
+        // Sólo emitimos comprobantes nacionales: un resultado de exportación
+        // (WSFEX) bajo una clave nuestra no tiene sentido.
+        if ('service' in o) throw new ErrorDeArca('OTRA', 'la reserva es de un comprobante de exportación')
+        return resultadoDe(o)
+      } catch (e) {
+        if (e instanceof ErrorDeArca) throw e
+        if (e instanceof ArcaInputError && e.code === 'ARCA_INPUT_RESERVATION_NOT_FOUND') {
+          return { tipo: 'SIN_RESERVA' as const }
         }
-        // El mensaje no se le muestra al dueño: sólo viaja para el log.
-        throw new ErrorDeArca(falla, e instanceof Error ? e.message : String(e))
+        // `recuperar` no manda input: otro error de input habla de la reserva
+        // (por ejemplo, una clave reservada con otro contenido), no de datos
+        // que el usuario pueda corregir.
+        if (e instanceof ArcaInputError) throw new ErrorDeArca('OTRA', e.message)
+        throw errorDeArca(e)
       }
     },
   }

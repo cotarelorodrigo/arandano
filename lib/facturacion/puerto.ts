@@ -54,6 +54,102 @@ export type PuertoArca = {
     puntoDeVenta: number
     tipoDeComprobante: number
   }): Promise<number>
+
+  /**
+   * Comprueba, **sin I/O**, que `facturas` aceptaría el pedido tal cual. Se
+   * llama al crear la fila del comprobante, antes de guardar el pedido: un
+   * dato que ARCA nunca aceptaría se le dice al usuario ahí, y no queda una
+   * fila esperando un reintento que va a fallar igual.
+   *
+   * Lanza `ErrorDeDatosFiscales` si la librería rechaza el input, o si el
+   * total que mandaría difiere de `pedido.totalCentavos` (`IMPORTE_DISTINTO`):
+   * lo que se factura tiene que ser exactamente lo cobrado, y un ajuste de IVA
+   * silencioso de la librería lo movería.
+   */
+  validar(e: { cuitRepresentado: string; pedido: PedidoDeFactura }): void
+
+  /**
+   * Emite el comprobante. `clave` es la clave de idempotencia (el id del
+   * comprobante): reintentar con la misma clave nunca emite un segundo
+   * comprobante, devuelve lo que pasó con el primero.
+   *
+   * Lo que ARCA contestó vuelve como `ResultadoDeEmision`, también un rechazo.
+   * Lanza `ErrorDeArca` cuando la llamada no llegó a ARCA (red, autenticación),
+   * y `ErrorDeDatosFiscales` cuando la librería rechazó el input antes de
+   * mandar nada.
+   */
+  emitir(e: { cuitRepresentado: string; pedido: PedidoDeFactura; clave: string }): Promise<ResultadoDeEmision>
+
+  /**
+   * Qué pasó con la emisión de esa clave. **Nunca emite**: sólo consulta la
+   * reserva y a ARCA. `SIN_RESERVA` quiere decir que esa clave nunca llegó a
+   * reservar número —el intento murió antes—, así que emitir de nuevo con ella
+   * es seguro. Lanza `ErrorDeArca`.
+   */
+  recuperar(e: { cuitRepresentado: string; clave: string }): Promise<ResultadoDeEmision | { tipo: 'SIN_RESERVA' }>
+}
+
+/**
+ * Lo que se sabe de una emisión que ARCA no resolvió (`INDETERMINADO`):
+ *
+ * - `NO_ENCONTRADO`: ARCA no tiene ese número. Un reintento con la misma clave
+ *   puede escribirlo.
+ * - `INCOMPLETO`: ARCA lo tiene pero sin CAE o sin aprobación.
+ * - `FALLO`: no se pudo consultar a ARCA.
+ * - `CORTADO`: se acabó nuestro tope de tiempo; la reserva queda para recuperar.
+ * - `BLOQUEADO`: otra emisión sin resolver ocupa la secuencia.
+ * - `SUPERADO`: la secuencia pasó de largo esta clave: con ella ya no se puede
+ *   emitir nunca, hace falta otra.
+ */
+export type ConsultaPendiente =
+  | 'NO_ENCONTRADO'
+  | 'INCOMPLETO'
+  | 'FALLO'
+  | 'CORTADO'
+  | 'BLOQUEADO'
+  | 'SUPERADO'
+
+/**
+ * Lo que contestó ARCA a una emisión. Fechas `YYYY-MM-DD`. `EN_CONFLICTO`: el
+ * número reservado existe en ARCA pero con otro contenido que el pedido.
+ */
+export type ResultadoDeEmision =
+  | {
+      tipo: 'AUTORIZADO'
+      tipoDeComprobante: number
+      clase: 'A' | 'B' | 'C'
+      numero: number
+      cae: string
+      caeVence: string
+      fecha: string
+      // null sólo si ARCA dio un CAE que la especificación del QR no codifica.
+      qrUrl: string | null
+    }
+  | { tipo: 'RECHAZADO'; motivos: { codigo: string | null; mensaje: string }[] }
+  | { tipo: 'INDETERMINADO'; consulta: ConsultaPendiente }
+  | { tipo: 'EN_CONFLICTO'; numero: number }
+
+/**
+ * Por qué un pedido no se puede mandar, en los casos que cambian lo que se le
+ * dice al usuario:
+ *
+ * - `FUERA_DE_FECHA`: la fecha cae fuera de la ventana que ARCA acepta hoy.
+ * - `FALTA_IDENTIFICAR`: consumidor final sin documento desde el umbral de la
+ *   RG 5866 (ARS 10.000.000).
+ * - `IMPORTE_DISTINTO`: lo que se mandaría no es lo cobrado.
+ * - `OTRA`: cualquier otro rechazo del input.
+ */
+export type FallaDeDatos = 'FUERA_DE_FECHA' | 'FALTA_IDENTIFICAR' | 'IMPORTE_DISTINTO' | 'OTRA'
+
+/** El pedido no llegó a ARCA porque sus datos no pasan: nada se emitió. */
+export class ErrorDeDatosFiscales extends Error {
+  constructor(
+    readonly falla: FallaDeDatos,
+    mensaje: string,
+  ) {
+    super(mensaje)
+    this.name = 'ErrorDeDatosFiscales'
+  }
 }
 
 /**

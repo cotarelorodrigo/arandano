@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
 import { Client } from 'pg'
 import { urlOwner, urlApp } from './postgres-efimero'
 import { crearTenant } from './datos'
 import { ErrorFiscal } from '@/lib/facturacion/errores'
-import { ErrorDeArca, type FallaDeArca, type PuertoArca } from '@/lib/facturacion/puerto'
+import type { FallaDeArca } from '@/lib/facturacion/puerto'
+import { arcaDeMentira } from './arca-de-mentira'
 
 let configuracionFiscal: typeof import('@/lib/facturacion/configuracion').configuracionFiscal
 let guardarConfiguracionFiscal: typeof import('@/lib/facturacion/configuracion').guardarConfiguracionFiscal
@@ -18,21 +19,9 @@ let vacio: string
 const CUIT_MONO = '20111111112'
 const CUIT_RI = '30700000016'
 
-type Pedido = Parameters<PuertoArca['ultimoAutorizado']>[0]
-
-/** Un ARCA de mentira: responde un número o falla como se le diga, y anota qué
- *  le pidieron. Es un doble del PUERTO propio, no de `facturas`. */
-function arcaQue(responde: number | FallaDeArca): PuertoArca & { pedidos: Pedido[] } {
-  const pedidos: Pedido[] = []
-  return {
-    pedidos,
-    async ultimoAutorizado(e) {
-      pedidos.push(e)
-      if (typeof responde === 'number') return responde
-      throw new ErrorDeArca(responde, `falla simulada: ${responde}`)
-    },
-  }
-}
+/** El ARCA de mentira compartido (test/arca-de-mentira.ts), con `ultimoAutorizado`
+ *  respondiendo un número o fallando como se le diga. */
+const arcaQue = (responde: number | FallaDeArca) => arcaDeMentira({ ultimoAutorizado: responde })
 
 async function aceptar(tenantId: string) {
   await owner.query(
@@ -136,17 +125,19 @@ describe('verificarDelegacion: ARCA responde', () => {
 
   it('le pregunta a ARCA por el CUIT y el punto de venta GUARDADOS, con Factura C para un monotributista', async () => {
     const arca = arcaQue(12)
+    const ultimoAutorizado = vi.spyOn(arca, 'ultimoAutorizado')
     await verificarDelegacion({ tenantId: mono, arca })
-    expect(arca.pedidos).toEqual([
-      { cuitRepresentado: CUIT_MONO, puntoDeVenta: 7, tipoDeComprobante: 11 },
+    expect(ultimoAutorizado.mock.calls).toEqual([
+      [{ cuitRepresentado: CUIT_MONO, puntoDeVenta: 7, tipoDeComprobante: 11 }],
     ])
   })
 
   it('para un responsable inscripto pregunta por Factura B', async () => {
     const arca = arcaQue(0)
+    const ultimoAutorizado = vi.spyOn(arca, 'ultimoAutorizado')
     await verificarDelegacion({ tenantId: ri, arca })
-    expect(arca.pedidos).toEqual([
-      { cuitRepresentado: CUIT_RI, puntoDeVenta: 2, tipoDeComprobante: 6 },
+    expect(ultimoAutorizado.mock.calls).toEqual([
+      [{ cuitRepresentado: CUIT_RI, puntoDeVenta: 2, tipoDeComprobante: 6 }],
     ])
   })
 })
@@ -223,6 +214,6 @@ describe('verificarDelegacion: cuándo ni siquiera llama a ARCA', () => {
     const intento = verificarDelegacion({ tenantId: vacio, arca })
     await expect(intento).rejects.toBeInstanceOf(ErrorFiscal)
     await expect(intento).rejects.toMatchObject({ codigo: 'SIN_CONFIGURAR' })
-    expect(arca.pedidos).toEqual([])
+    expect(arca.llamadas).toEqual([])
   })
 })

@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 import { Client } from 'pg'
 import { urlOwner, urlApp } from '@/test/postgres-efimero'
 import { crearTenant } from '@/test/datos'
-import { ErrorDeArca, type PuertoArca } from '@/lib/facturacion/puerto'
+import type { PuertoArca } from '@/lib/facturacion/puerto'
+import { arcaDeMentira } from '@/test/arca-de-mentira'
 
 /**
  * Las tres actions de /facturacion, contra la base de verdad.
@@ -59,12 +60,8 @@ function formulario(campos: Record<string, string>): FormData {
   return f
 }
 
-const arcaQueResponde: PuertoArca = { ultimoAutorizado: async () => 0 }
-const arcaQueNoAutoriza: PuertoArca = {
-  ultimoAutorizado: async () => {
-    throw new ErrorDeArca('NO_AUTORIZADO', 'simulado')
-  },
-}
+const arcaQueResponde = arcaDeMentira({ ultimoAutorizado: 0 })
+const arcaQueNoAutoriza = arcaDeMentira({ ultimoAutorizado: 'NO_AUTORIZADO' })
 
 beforeAll(async () => {
   process.env.DATABASE_URL = urlApp()
@@ -253,11 +250,11 @@ describe('sin ARCA en el plan', () => {
   it('verificar no le pregunta a ARCA', async () => {
     await guardar(INICIAL, formulario(DATOS))
     enBasico()
-    const ultimoAutorizado = vi.fn(async () => 0)
-    estado.arca = { ultimoAutorizado }
+    const arca = arcaDeMentira()
+    estado.arca = arca
     const r = await verificar()
     expect(r.error).toMatch(/disponible en el plan Profesional/)
-    expect(ultimoAutorizado).not.toHaveBeenCalled()
+    expect(arca.llamadas).toEqual([])
     expect((await configuracionFiscal(local))?.estado).toBe('SIN_VERIFICAR')
   })
 
