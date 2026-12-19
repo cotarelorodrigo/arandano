@@ -863,6 +863,11 @@ model ConfiguracionFiscal {
   // deja distinguir "no delegó" de "delegó y falta nuestra parte": esta fecha
   // es lo que arma la lista de `npm run delegaciones`.
   delegacionAvisadaEn DateTime?       @map("delegacion_avisada_en") @db.Timestamptz(3)
+  // Cuándo Arándano confirmó a mano que ese CUIT es del local
+  // (`npm run delegaciones -- --aceptar`). Que ARCA conteste no lo prueba:
+  // con un solo certificado, contesta por cualquier CUIT que delegue. Sin esta
+  // fecha el local no factura (`puedeFacturar`); cambiar el CUIT la borra.
+  delegacionAceptadaEn DateTime?      @map("delegacion_aceptada_en") @db.Timestamptz(3)
   verificadaEn        DateTime?       @map("verificada_en") @db.Timestamptz(3)
   // El mensaje de la última verificación que ARCA rechazó, tal cual se le
   // mostró al dueño. NULL si nunca falló o si la última pasó.

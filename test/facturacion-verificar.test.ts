@@ -34,6 +34,13 @@ function arcaQue(responde: number | FallaDeArca): PuertoArca & { pedidos: Pedido
   }
 }
 
+async function aceptar(tenantId: string) {
+  await owner.query(
+    `UPDATE configuraciones_fiscales SET delegacion_aceptada_en = now() WHERE tenant_id = $1`,
+    [tenantId],
+  )
+}
+
 async function marcarVerificada(tenantId: string) {
   await owner.query(
     `UPDATE configuraciones_fiscales
@@ -83,6 +90,7 @@ afterAll(async () => {
 
 describe('verificarDelegacion: ARCA responde', () => {
   it('queda verificada, con fecha', async () => {
+    await aceptar(mono)
     const r = await verificarDelegacion({ tenantId: mono, arca: arcaQue(0) })
     expect(r).toEqual({ estado: 'VERIFICADA' })
     expect(await configuracionFiscal(mono)).toMatchObject({ estado: 'VERIFICADA', ultimoError: null })
@@ -94,11 +102,36 @@ describe('verificarDelegacion: ARCA responde', () => {
   // —mentira: el que tiene que volver a delegar es él— y reaparecía primero en
   // `npm run delegaciones` con la fecha del aviso viejo.
   it('al verificar se da por cumplido el aviso "Ya delegué"', async () => {
+    await aceptar(mono)
     await avisarDelegacion(mono)
     await verificarDelegacion({ tenantId: mono, arca: arcaQue(0) })
     expect((await configuracionFiscal(mono))?.delegacionAvisadaEn).toBeNull()
     const r = await verificarDelegacion({ tenantId: mono, arca: arcaQue('NO_AUTORIZADO') })
     expect(r.estado === 'SIN_VERIFICAR' && r.mensaje).toMatch(/Falta que delegues/)
+  })
+
+  it('ARCA contesta pero Arándano no confirmó: queda sin verificar y en la lista de Arándano', async () => {
+    const r = await verificarDelegacion({ tenantId: mono, arca: arcaQue(0) })
+    expect(r).toMatchObject({ estado: 'SIN_VERIFICAR', codigo: 'CONFIRMACION_FALTA' })
+    const c = await configuracionFiscal(mono)
+    expect(c).toMatchObject({ estado: 'SIN_VERIFICAR', verificadaEn: null, delegacionAceptadaEn: null })
+    expect(c?.ultimoError).toBe(r.estado === 'SIN_VERIFICAR' ? r.mensaje : null)
+    expect(c?.ultimoError).toMatch(/Arándano confirme/)
+    // Aparece en `npm run delegaciones` aunque el dueño no haya tocado "Ya delegué".
+    expect(c?.delegacionAvisadaEn).toBeInstanceOf(Date)
+  })
+
+  it('el aviso que ya tenía no se pisa al faltar la confirmación', async () => {
+    await avisarDelegacion(mono)
+    const antes = (await configuracionFiscal(mono))?.delegacionAvisadaEn
+    await verificarDelegacion({ tenantId: mono, arca: arcaQue(0) })
+    expect((await configuracionFiscal(mono))?.delegacionAvisadaEn).toEqual(antes)
+  })
+
+  it('ARCA contesta y Arándano confirmó: verificada', async () => {
+    await aceptar(mono)
+    expect(await verificarDelegacion({ tenantId: mono, arca: arcaQue(0) })).toEqual({ estado: 'VERIFICADA' })
+    expect(await configuracionFiscal(mono)).toMatchObject({ estado: 'VERIFICADA', ultimoError: null })
   })
 
   it('le pregunta a ARCA por el CUIT y el punto de venta GUARDADOS, con Factura C para un monotributista', async () => {

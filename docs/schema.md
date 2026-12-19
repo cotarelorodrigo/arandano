@@ -148,6 +148,7 @@ erDiagram
     decimal(4,2) alicuota_por_defecto "opcional"
     estado_fiscal estado
     timestamptz(3) delegacion_avisada_en "opcional"
+    timestamptz(3) delegacion_aceptada_en "opcional"
     timestamptz(3) verificada_en "opcional"
     text ultimo_error "opcional"
     timestamptz(3) creado_en

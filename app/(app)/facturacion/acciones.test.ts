@@ -175,8 +175,16 @@ describe('yaDelegue', () => {
 })
 
 describe('verificar', () => {
-  it('cuando ARCA contesta, queda verificada', async () => {
+  it('cuando ARCA contesta y Arándano no confirmó, falta la confirmación', async () => {
     await guardar(INICIAL, formulario(DATOS))
+    const r = await verificar()
+    expect(r.error).toMatch(/Arándano confirme/)
+    expect((await configuracionFiscal(local))?.estado).toBe('SIN_VERIFICAR')
+  })
+
+  it('cuando ARCA contesta y Arándano confirmó, queda verificada', async () => {
+    await guardar(INICIAL, formulario(DATOS))
+    await owner.query(`UPDATE configuraciones_fiscales SET delegacion_aceptada_en = now() WHERE tenant_id = $1`, [local])
     const r = await verificar()
     expect(r.error).toBeNull()
     expect(r.aviso).toMatch(/verificad/i)

@@ -9,6 +9,7 @@ import { ErrorFiscal, type CodigoErrorFiscal } from '@/lib/facturacion/errores'
 let configuracionFiscal: typeof import('@/lib/facturacion/configuracion').configuracionFiscal
 let guardarConfiguracionFiscal: typeof import('@/lib/facturacion/configuracion').guardarConfiguracionFiscal
 let avisarDelegacion: typeof import('@/lib/facturacion/configuracion').avisarDelegacion
+let puedeFacturar: typeof import('@/lib/facturacion/configuracion').puedeFacturar
 
 let owner: Client
 let local: string
@@ -32,7 +33,7 @@ async function codigoDe(promesa: Promise<unknown>): Promise<CodigoErrorFiscal | 
 
 beforeAll(async () => {
   process.env.DATABASE_URL = urlApp()
-  ;({ configuracionFiscal, guardarConfiguracionFiscal, avisarDelegacion } = await import(
+  ;({ configuracionFiscal, guardarConfiguracionFiscal, avisarDelegacion, puedeFacturar } = await import(
     '@/lib/facturacion/configuracion'
   ))
   owner = new Client({ connectionString: urlOwner() })
@@ -177,7 +178,8 @@ describe('qué ediciones vuelven a "sin verificar"', () => {
   async function marcarVerificada(tenantId: string) {
     await owner.query(
       `UPDATE configuraciones_fiscales
-          SET estado = 'VERIFICADA', verificada_en = now(), delegacion_avisada_en = now()
+          SET estado = 'VERIFICADA', verificada_en = now(), delegacion_avisada_en = now(),
+            delegacion_aceptada_en = now()
         WHERE tenant_id = $1`,
       [tenantId],
     )
@@ -222,7 +224,32 @@ describe('qué ediciones vuelven a "sin verificar"', () => {
       condicion: 'MONOTRIBUTO',
       puntoDeVenta: '4',
     })
-    expect(c).toMatchObject({ estado: 'SIN_VERIFICAR', verificadaEn: null, cuit: '27000000014' })
+    expect(c).toMatchObject({
+      estado: 'SIN_VERIFICAR',
+      verificadaEn: null,
+      cuit: '27000000014',
+      delegacionAceptadaEn: null,
+    })
+  })
+
+  it('cambiar el CUIT borra la confirmación de Arándano; cambiar sólo el punto de venta no', async () => {
+    // Arranca de un CUIT conocido: los casos de arriba dejan el que quedó.
+    await guardarConfiguracionFiscal({ tenantId: local, cuit: CUIT, condicion: 'MONOTRIBUTO', puntoDeVenta: '4' })
+    await marcarVerificada(local)
+    const sinCuit = await guardarConfiguracionFiscal({
+      tenantId: local,
+      cuit: CUIT,
+      condicion: 'MONOTRIBUTO',
+      puntoDeVenta: '5',
+    })
+    expect(sinCuit.delegacionAceptadaEn).toBeInstanceOf(Date)
+    const conCuit = await guardarConfiguracionFiscal({
+      tenantId: local,
+      cuit: '27000000014',
+      condicion: 'MONOTRIBUTO',
+      puntoDeVenta: '5',
+    })
+    expect(conCuit.delegacionAceptadaEn).toBeNull()
   })
 })
 
@@ -247,5 +274,26 @@ describe('avisarDelegacion', () => {
 
   it('sin configuración, no hay nada que avisar', async () => {
     expect(await codigoDe(avisarDelegacion(localVacio))).toBe('SIN_CONFIGURAR')
+  })
+})
+
+describe('puedeFacturar', () => {
+  const base = {
+    cuit: CUIT,
+    condicion: 'MONOTRIBUTO',
+    puntoDeVenta: 1,
+    alicuotaPorDefecto: null,
+    estado: 'VERIFICADA',
+    delegacionAvisadaEn: null,
+    delegacionAceptadaEn: new Date(),
+    verificadaEn: new Date(),
+    ultimoError: null,
+  } as const
+
+  it('sólo con las dos cosas: verificada y confirmada por Arándano', () => {
+    expect(puedeFacturar(null)).toBe(false)
+    expect(puedeFacturar({ ...base, estado: 'SIN_VERIFICAR' })).toBe(false)
+    expect(puedeFacturar({ ...base, delegacionAceptadaEn: null })).toBe(false)
+    expect(puedeFacturar(base)).toBe(true)
   })
 })

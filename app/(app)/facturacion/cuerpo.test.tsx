@@ -21,6 +21,7 @@ function config(c: Partial<ConfiguracionFiscalDelLocal> = {}): ConfiguracionFisc
     alicuotaPorDefecto: null,
     estado: 'SIN_VERIFICAR',
     delegacionAvisadaEn: null,
+    delegacionAceptadaEn: null,
     verificadaEn: null,
     ultimoError: null,
     ...c,

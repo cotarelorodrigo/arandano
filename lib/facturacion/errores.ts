@@ -26,6 +26,8 @@ export type CodigoErrorFiscal =
   // ARCA no nos deja operar por ese CUIT: falta la delegación, o la parte de
   // Arándano.
   | 'DELEGACION_FALTA'
+  // ARCA contesta, pero Arándano todavía no confirmó que el CUIT es del local.
+  | 'CONFIRMACION_FALTA'
   // ARCA no contestó. No dice nada sobre la configuración del local.
   | 'ARCA_NO_RESPONDE'
 

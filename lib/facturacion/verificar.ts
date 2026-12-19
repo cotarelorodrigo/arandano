@@ -8,7 +8,7 @@ import { log } from '@/lib/observabilidad/log'
 
 export type ResultadoDeVerificar =
   | { estado: 'VERIFICADA' }
-  | { estado: 'SIN_VERIFICAR'; codigo: 'DELEGACION_FALTA' | 'ARCA_NO_RESPONDE'; mensaje: string }
+  | { estado: 'SIN_VERIFICAR'; codigo: 'DELEGACION_FALTA' | 'CONFIRMACION_FALTA' | 'ARCA_NO_RESPONDE'; mensaje: string }
 
 // Los tres textos que lee el dueño del local (plan 1, Task 5). El segundo
 // existe porque la delegación tiene un paso de Arándano y ARCA contesta lo
@@ -17,6 +17,9 @@ const FALTA_DELEGAR =
   'ARCA todavía no nos deja facturar por tu CUIT. Falta que delegues el servicio Facturación Electrónica a Arándano desde el Administrador de Relaciones.'
 const FALTA_ARANDANO =
   'Ya recibimos tu aviso. Falta que Arándano acepte la delegación de su lado; te avisamos cuando esté. Si pasaron más de 48 horas, escribinos.'
+// ARCA contestó, pero Arándano todavía no confirmó que ese CUIT es del local.
+const CONFIRMACION_FALTA_TEXTO =
+  'ARCA ya nos deja facturar por tu CUIT. Falta que Arándano confirme que ese CUIT es de tu local; te avisamos cuando esté. Si pasaron más de 48 horas, escribinos.'
 const ARCA_NO_RESPONDE =
   'ARCA no está respondiendo. No es un problema de tu configuración: probá de nuevo en unos minutos.'
 
@@ -107,6 +110,27 @@ export async function verificarDelegacion(e: {
       }),
     )
     return { estado: 'SIN_VERIFICAR', codigo: 'DELEGACION_FALTA', mensaje }
+  }
+
+  // Que ARCA conteste no prueba que el CUIT sea del local: con un solo
+  // certificado contesta por cualquier CUIT que delegue. Sin la confirmación de
+  // Arándano no se verifica; el local queda en la lista de `npm run delegaciones`
+  // aunque no haya tocado "Ya delegué". Mismo WHERE que la verificación: si el
+  // dueño cambió el CUIT o el punto de venta mientras ARCA contestaba, no se
+  // toca la fila nueva.
+  if (config.delegacionAceptadaEn === null) {
+    await enTransaccionDeTenant(e.tenantId, (tx) =>
+      tx.configuracionFiscal.updateMany({
+        where: { cuit: config.cuit, puntoDeVenta: config.puntoDeVenta },
+        data: {
+          estado: 'SIN_VERIFICAR',
+          verificadaEn: null,
+          ultimoError: CONFIRMACION_FALTA_TEXTO,
+          delegacionAvisadaEn: config.delegacionAvisadaEn ?? new Date(),
+        },
+      }),
+    )
+    return { estado: 'SIN_VERIFICAR', codigo: 'CONFIRMACION_FALTA', mensaje: CONFIRMACION_FALTA_TEXTO }
   }
 
   await enTransaccionDeTenant(e.tenantId, (tx) =>

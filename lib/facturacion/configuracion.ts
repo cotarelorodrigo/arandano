@@ -19,6 +19,7 @@ export type ConfiguracionFiscalDelLocal = {
   alicuotaPorDefecto: string | null
   estado: EstadoFiscal
   delegacionAvisadaEn: Date | null
+  delegacionAceptadaEn: Date | null
   verificadaEn: Date | null
   ultimoError: string | null
 }
@@ -30,6 +31,7 @@ const CAMPOS = {
   alicuotaPorDefecto: true,
   estado: true,
   delegacionAvisadaEn: true,
+  delegacionAceptadaEn: true,
   verificadaEn: true,
   ultimoError: true,
 } as const
@@ -42,6 +44,16 @@ function delLocal(f: Fila): ConfiguracionFiscalDelLocal {
     // `toString()` de un Decimal(4,2) no arrastra ceros: 21.00 → '21'.
     alicuotaPorDefecto: f.alicuotaPorDefecto ? f.alicuotaPorDefecto.toString() : null,
   }
+}
+
+/**
+ * La única pregunta que hace quien emite. Pide las dos cosas: que ARCA haya
+ * contestado por ese CUIT (`VERIFICADA`) Y que Arándano haya confirmado que el
+ * CUIT es del local. Con una sola no alcanza: una fila verificada antes de que
+ * existiera la confirmación no factura hasta que se la dé.
+ */
+export function puedeFacturar(c: ConfiguracionFiscalDelLocal | null): boolean {
+  return c !== null && c.estado === 'VERIFICADA' && c.delegacionAceptadaEn !== null
 }
 
 export async function configuracionFiscal(
@@ -86,7 +98,7 @@ function esP2002(e: unknown): boolean {
  * **Qué edición hace perder la verificación.** "Verificada" significa que ARCA
  * contestó representando a ESE CUIT en ESE punto de venta. Si cambia cualquiera
  * de los dos, lo verificado ya no es lo guardado: vuelve a "sin verificar" y se
- * borra también el aviso de delegación, que era por el CUIT anterior. La
+ * borra también el aviso de delegación, que era por el CUIT anterior. Si lo que cambia es el CUIT, se borra además la confirmación de Arándano. La
  * condición fiscal y la alícuota no son parte de lo que ARCA verificó, así que
  * corregirlas no obliga a rehacer nada.
  *
@@ -145,6 +157,9 @@ export async function guardarConfiguracionFiscal(e: {
                 ultimoError: null,
               }
             : {}),
+          // La confirmación de Arándano es por CUIT, no por punto de venta:
+          // otro CUIT es otra persona que hay que volver a confirmar.
+          ...(actual.cuit !== cuit ? { delegacionAceptadaEn: null } : {}),
         },
         select: CAMPOS,
       })
