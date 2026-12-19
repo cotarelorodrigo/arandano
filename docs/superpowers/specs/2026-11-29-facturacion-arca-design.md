@@ -194,6 +194,14 @@ otro entorno puede usar ese mismo certificado.
 Por eso **(llamada propia)**:
 
 
+- **Arándano confirma cada CUIT para cada local** *(dueño, 2026-12-19, plan 2)*.
+  Que ARCA conteste no alcanza para "Verificada": Arándano tiene que haber
+  confirmado con `npm run delegaciones -- --aceptar` que ese CUIT es de ese
+  local (queda en `delegacion_aceptada_en`), y `puedeFacturar` pide las dos
+  cosas. Sin la confirmación el estado queda "sin verificar" con el código
+  `CONFIRMACION_FALTA`. Cierra que un CUIT cuyo local fue borrado lo cargue otro
+  y quede verificado solo; no cierra que alguien cargue un CUIT ajeno primero
+  y bloquee a su dueño con "ya está en uso".
 - "Sin verificar" distingue en su mensaje dos situaciones: el local todavía no
   delegó, o delegó y falta que Arándano lo habilite. Como ARCA no deja
   distinguirlas con certeza, el local marca "Ya delegué" y eso deja un aviso
@@ -453,6 +461,14 @@ emitir representando —el punto 1 pedía una factura de prueba—, porque es lo
 que construye el plan 2 y su test de integración lo cubre ahí. Que WSASS acepte
 un CUIT ajeno sin su titular es propio de homologación; en producción la
 delegación la inicia el local (decisión 5).
+
+**Pendiente (2026-12-19): emitir representando, contra homologación.** El test
+de integración `lib/facturacion/arca.integracion.test.ts` ("emite una Factura
+C…") no se corrió: lo corre el dueño, porque necesita su certificado y un CUIT
+representado. Comando:
+`ARCA_INTEGRACION=1 ARCA_CUIT_REPRESENTADO_DE_PRUEBA=<cuit> npx vitest run lib/facturacion/arca.integracion.test.ts`
+(con las `ARCA_*` de homologación de `.env.dev` cargadas). Hasta que corra,
+emitir representando no tiene prueba real; no es un resultado.
 
 El resultado se anota en el plan, y si contradice lo que este spec
 asume, el spec se corrige antes de planear.

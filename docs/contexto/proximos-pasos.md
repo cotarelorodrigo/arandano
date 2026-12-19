@@ -4203,7 +4203,9 @@ Y del producto:
 
   1. ~~Configuración fiscal y delegación.~~ **Hecho** (2026-11-30). Plan en
      `docs/superpowers/plans/2026-11-30-facturacion-arca-1-configuracion-fiscal.md`.
-  2. Emisión desde el cobro (decisiones 2, 3, 4, 6, 7, 8, 9 y 10 del spec).
+  2. ~~Emisión desde el cobro~~ **Hecho** (2026-12-19; decisiones 2, 3, 4, 6, 7,
+     8, 9 y 10 del spec). Plan en
+     `docs/superpowers/plans/2026-12-19-facturacion-arca-2-emision-desde-el-cobro.md`.
   3. Nota de crédito al anular una venta facturada (decisión 11).
 
   **Qué quedó del plan 1.** `lib/facturacion/`: el CUIT, el entorno que falla
@@ -4239,6 +4241,51 @@ Y del producto:
   cambia). Eso deja configurar y verificar; facturar es el plan 2.
   Vigilar el vencimiento del certificado. Que el contador revise la regla de
   reparto del importe entre alícuotas antes del plan 2.
+
+  **Qué quedó del plan 2.** La emisión desde el cobro, en `lib/facturacion/`:
+  el cajero marca "Facturar" al cobrar y la venta se cobra primero, la factura
+  nunca la frena. Tabla `comprobantes` (con RLS; el número fiscal vive ahí, lo
+  asigna ARCA) y su motor: arma el pedido fiscal una vez y lo congela en la
+  fila, usa el id del comprobante como clave de idempotencia, emite fuera de
+  toda transacción con tope de 20 s, y reintenta o concilia sin duplicar
+  (`recover()` primero ante un indeterminado). Una sola factura viva por venta,
+  garantizada en la base. El detalle y el listado de ventas muestran el estado
+  del comprobante; una venta con factura viva no se corrige ni se anula.
+  Alícuota de IVA por artículo para responsables inscriptos. Confirmación de
+  Arándano por CUIT (`delegacion_aceptada_en`).
+
+  **Las decisiones del plan 2.** *(dueño)* Arándano confirma cada CUIT para
+  cada local con `npm run delegaciones -- --aceptar` (cierra la entrada de
+  `riesgos-y-decisiones-abiertas.md`; queda el riesgo del CUIT ajeno cargado
+  primero). *(dueño)* La revisión del contador de la regla de reparto es
+  condición para **encender la facturación en producción**, no para construir:
+  la regla es una sola función pura con sus tests. *(dueño)* En producción
+  Arándano opera con el CUIT personal del dueño por ahora. *(llamada propia)*
+  Hasta el plan 3, una venta con factura viva no se anula (dejaría un
+  comprobante fiscal vivo por una venta que el sistema dice que no existió).
+  *(llamada propia)* `EN_CONFLICTO` cuenta como factura viva. *(llamada propia)*
+  Los errores de input se atajan con `validar` (el `preview` de `facturas`,
+  sin I/O) antes de crear la fila, sin dejar comprobantes muertos. *(llamada
+  propia)* Se queda en `facturas` 0.28.0 (la última es 0.29.0): actualizar es su
+  propio cambio, con el changelog leído.
+
+  **Lo que quedó pendiente del plan 2.**
+  - **Revisión del contador de la regla de reparto, antes de encender
+    producción.**
+  - **Certificado de producción con el CUIT personal del dueño** y las cuatro
+    `ARCA_*` en `/srv/arandano/prod/.env`. Hasta entonces producción factura
+    apagado. **Vigilar su vencimiento** (punto único de falla).
+  - **Verificación manual en dev, después del merge** (el stack de dev monta
+    `/root/arandano`, no el worktree): configurar un local monotributo contra
+    homologación, confirmarlo con `npm run delegaciones -- --aceptar`, cobrar con
+    "Facturar", ver el CAE en el detalle y forzar un reintento cortando la red
+    del contenedor. No se hizo; lo observado se anota acá.
+  - **Corrida del test de integración** (no se ejecutó, la hace el dueño):
+    `ARCA_INTEGRACION=1 ARCA_CUIT_REPRESENTADO_DE_PRUEBA=<cuit> npx vitest run lib/facturacion/arca.integracion.test.ts`.
+    Es la primera emisión representando contra homologación (ver *Lo primero que
+    hay que verificar* del spec).
+  - **Plan 3**: la nota de crédito al anular una venta facturada, que levanta
+    el bloqueo de anular.
 
 - **Cobrarle el plan a cada local con una suscripción de Mercado Pago.**
   **Deployado apagado en `v1.39.0` (2026-12-02, sin credenciales y con todos
