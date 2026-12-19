@@ -169,7 +169,9 @@ export function RevisaTuMail({ email }: { email: string }) {
  * hace el 'Probá de nuevo' cuando Knock falla"), que responde ok para
  * cualquier mail; con eso se pasa a "Revisá tu mail".
  */
-export function NoSalioElMail({ email, error }: { email: string; error: string }) {
+// El texto del error de la action (MENSAJE_ENVIO) no se repite: el título ya
+// lo dice, y lo útil al lado del botón es revisar el mail tipeado.
+export function NoSalioElMail({ email }: { email: string }) {
   const [enviado, setEnviado] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [reintentando, empezar] = useTransition()
@@ -183,7 +185,7 @@ export function NoSalioElMail({ email, error }: { email: string; error: string }
         No pudimos mandarte el mail
       </h1>
       <p className={c('state-body')}>
-        {error} Te lo vamos a mandar a <strong>{email}</strong>.
+        Revisá que <strong>{email}</strong> esté bien y probá de nuevo en un rato.
       </p>
       <button
           type="button"
@@ -261,7 +263,7 @@ export function FormularioDeRegistro({
   }, [estado])
 
   if (estado.fase === 'enviado') return <RevisaTuMail email={estado.email} />
-  if (estado.fase === 'sin-envio') return <NoSalioElMail email={estado.email} error={estado.error} />
+  if (estado.fase === 'sin-envio') return <NoSalioElMail email={estado.email} />
 
   const errorDe = (campo: string) => (estado.campo === campo ? estado.error : null)
   const errorGeneral = estado.campo === null ? estado.error : null
@@ -331,7 +333,9 @@ export function FormularioDeRegistro({
                 setEditada(limpio.length > 0)
               }}
               aria-invalid={errorDe('subdominio') ? true : undefined}
-              aria-describedby="registro-subdominio-estado"
+              aria-describedby={
+                errorDe('subdominio') ? 'registro-subdominio-estado registro-subdominio-error' : 'registro-subdominio-estado'
+              }
             />
             <span className={c('domain-suffix')}>.{dominio}</span>
           </div>
@@ -356,9 +360,11 @@ export function FormularioDeRegistro({
           </span>
           <input type="hidden" name="rubro" value={rubro} />
           <div className={c('segmented')} role="radiogroup" aria-labelledby="registro-rubro">
-            {(Object.keys(RUBROS) as Rubro[]).map((clave) => (
+            {(Object.keys(RUBROS) as Rubro[]).map((clave, i) => (
               <button
                 key={clave}
+                // El primer radio del grupo recibe el foco si el rubro vuelve con error.
+                data-campo={i === 0 ? 'rubro' : undefined}
                 type="button"
                 className={c(`segmented-btn${rubro === clave ? ' is-active' : ''}`)}
                 role="radio"
@@ -469,6 +475,8 @@ export function FormularioDeRegistro({
                 className={c('mode-head')}
                 role="radio"
                 aria-checked={modo === 'prueba'}
+                // Primer radio del grupo: recibe el foco si el plan vuelve con error.
+                data-campo="planId"
                 onClick={() => setModo('prueba')}
               >
                 <span className={c('radio-circle')} aria-hidden="true" />

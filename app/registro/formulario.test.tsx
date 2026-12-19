@@ -48,11 +48,13 @@ describe('después de mandar', () => {
   it('si el mail no salió, lo dice y ofrece probar de nuevo', () => {
     const t = texto(
       renderToStaticMarkup(
-        <NoSalioElMail email="flor@gmail.com" error="No pudimos mandarte el mail. Probá de nuevo en un rato." />,
+        <NoSalioElMail email="flor@gmail.com" />,
       ),
     )
     expect(t).toContain('No pudimos mandarte el mail')
-    expect(t).toContain('flor@gmail.com')
+    expect(t).toContain('Revisá que flor@gmail.com esté bien')
     expect(t).toContain('Probá de nuevo')
+    // No promete un envío que acaba de fallar.
+    expect(t).not.toContain('Te lo vamos a mandar')
   })
 })
