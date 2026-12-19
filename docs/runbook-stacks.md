@@ -766,6 +766,39 @@ curl -s -o /dev/null -w 'ssl_verify=%{ssl_verify_result}\n' \
 Un `ssl_verify=0` sin `-k` ni `--cacert` es lo único equivalente a lo que hace un
 navegador.
 
+### La IP del visitante, detrás de Cloudflare
+
+Desde el 2026-12-19 (ciclo del registro público) el site block de los clientes
+tiene dos ramas: si el par TCP está en un rango publicado de Cloudflare, Caddy
+le pasa a la app en `X-Forwarded-For` lo que trae `CF-Connecting-IP`; con
+cualquier otro par, la IP del par, como siempre. Antes de eso la app veía la IP
+del borde de Cloudflare, y los frenos por IP —intentos de login, formulario de
+la landing, registro público— agrupaban en un cupo a todos los que entraban por
+el mismo borde. El porqué de hacerlo con un matcher y no con
+`servers { trusted_proxies … }` está en el comentario del `Caddyfile`: esa
+opción le cree también el `X-Forwarded-Host`, que elige el tenant.
+
+`test/caddyfile.test.ts` mide las dos ramas con la imagen de Caddy de
+producción y el site block real. Lo que no puede medir es el último tramo de
+producción: que Docker le entregue a Caddy la IP del borde y no la del gateway
+de la red de Docker. Por IPv4 lo hace (el `ports:` publica con DNAT de
+iptables, que conserva el origen); si alguna vez el borde entrara por IPv6 sin
+IPv6 en Docker, el `docker-proxy` haría de intermediario y el par sería el
+gateway — que no es Cloudflare, así que la app recibiría la IP del gateway para
+todos (el modo de falla de antes, no uno más abierto). Se verifica en el
+deploy, después de copiar el `Caddyfile` y recargar:
+
+```bash
+# Los pares que ve Caddy tienen que ser rangos de Cloudflare
+# (104.16.0.0/13, 172.64.0.0/13, 162.158.0.0/15, ...), no 172.x de Docker.
+docker exec arandano-prod-caddy-1 netstat -tn | awk '$4 ~ /:443$/ {print $5}' | sort | uniq -c | sort -rn | head
+```
+
+**Los rangos se copian a mano** de https://www.cloudflare.com/ips-v4 y
+https://www.cloudflare.com/ips-v6, con la fecha en el comentario del
+`Caddyfile`. Si Cloudflare suma uno y no se copia, los visitantes que entren
+por él vuelven a contar como la IP del borde.
+
 ## Facturación ARCA: el certificado y las delegaciones
 
 Arándano le habla a ARCA con **un solo certificado propio** y representa el CUIT

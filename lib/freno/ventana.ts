@@ -38,9 +38,13 @@ export const TOPE_ANTES_DE_PODAR = 5_000
  * de la que ya existe.
  *
  * Ese `getIp` sólo resuelve un `X-Forwarded-For` de UN hop, así que esto se
- * apoya en que Caddy pise el header del cliente en vez de appendearle la IP
- * real. Lo hace, está medido, y `test/caddyfile.test.ts` fija la condición de
- * la que depende —que no se declare `trusted_proxies`— con el detalle completo.
+ * apoya en que Caddy escriba el header entero en vez de appendearle a lo que
+ * mandó el cliente: con el par en un rango de Cloudflare, la IP del visitante
+ * que trae `CF-Connecting-IP`; con cualquier otro par, la IP del par. Sin lo
+ * primero, todos los que entran por el mismo borde de Cloudflare compartirían
+ * cupo. `test/caddyfile.test.ts` mide las dos ramas contra el `Caddyfile` real
+ * y fija la condición de la que dependen —que no se declare `trusted_proxies`—,
+ * con el detalle completo.
  */
 export function claveDeIp(cabeceras: Headers): string {
   return getIp(cabeceras, OPCIONES_BASE) ?? SIN_IP
