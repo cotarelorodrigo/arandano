@@ -4231,7 +4231,11 @@ Y del producto:
   CUIT~~ **hecho el 2026-12-14**, sólo lectura: con la autorización de WSASS
   para un CUIT ajeno, ARCA contestó representándolo (detalle en *Lo primero que
   hay que verificar* del spec); emitir representando queda para el plan 2.
-  Decidir con qué CUIT opera Arándano en producción.
+  ~~Decidir con qué CUIT opera Arándano en producción.~~ *(dueño, 2026-12-19)*
+  con su CUIT personal por el momento (riesgo en
+  `riesgos-y-decisiones-abiertas.md`). Para encender la facturación en prod
+  falta el certificado de producción para ese CUIT y las cuatro `ARCA_*` en el
+  `environment:` de `docker/compose.prod.yml` y en `/srv/arandano/prod/.env`.
   Vigilar el vencimiento del certificado. Que el contador revise la regla de
   reparto del importe entre alícuotas antes del plan 2.
 
