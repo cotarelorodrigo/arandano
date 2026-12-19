@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 /**
- * Los dos limitadores por IP —`lib/leads/limite.ts` y
- * `lib/auth/limite-de-intentos.ts`— resuelven la IP con el `getIp` de Better
+ * Los limitadores por IP —`lib/auth/limite-de-intentos.ts` y los frenos del
+ * ápex de `lib/freno/ventana.ts` (landing y registro)— resuelven la IP con el `getIp` de Better
  * Auth, y ése sólo sabe leer un `X-Forwarded-For` de **un solo hop**: sin
  * `trustedProxies` configurados, `getIPFromHeader` considera irresoluble toda
  * cadena más larga y devuelve `null`, lo que manda la request al bucket
@@ -25,7 +25,7 @@ import path from 'node:path'
  *
  * **Lo que rompería el supuesto es declarar `trusted_proxies`.** Ahí Caddy
  * empieza a creerle al header entrante y a appendear, la cadena pasa a tener dos
- * entradas, y los dos limitadores se degradan en silencio a `sin-ip` — donde
+ * entradas, y los limitadores se degradan en silencio a `sin-ip` — donde
  * cualquiera que mande un `X-Forwarded-For` inventado puede agotarle el cupo al
  * resto. No hay forma de notarlo desde afuera: la app no devuelve por ninguna
  * ruta la IP que resolvió.
