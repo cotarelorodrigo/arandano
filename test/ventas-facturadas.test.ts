@@ -20,7 +20,7 @@ vi.mock('@/lib/auth/sesion', () => ({ exigirSesion: async () => sesion.valor }))
 vi.mock('@/lib/permisos/guarda', () => ({ exigirPermiso: async () => sesion.valor }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
-const VENTA_FACTURADA = 'Esta venta ya tiene factura. Para cambiar sus pagos hay que anularla y cobrarla de nuevo.'
+const VENTA_FACTURADA = 'Esta venta ya tiene factura ARCA. Sus pagos no se pueden corregir.'
 const VENTA_FACTURADA_SIN_NC =
   'Esta venta tiene factura ARCA. Anularla tiene que emitir su nota de crédito, y eso todavía no está ' +
   'disponible: por ahora no se puede anular.'

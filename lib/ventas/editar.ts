@@ -100,7 +100,9 @@ export async function reemplazarPagos(entrada: {
       if (await tieneFacturaViva(tx, ventaId)) {
         throw new ErrorDeVenta(
           'VENTA_FACTURADA',
-          'Esta venta ya tiene factura. Para cambiar sus pagos hay que anularla y cobrarla de nuevo.',
+          // No manda a anular: hasta la nota de crédito (plan 3), una venta
+          // facturada tampoco se anula (VENTA_FACTURADA_SIN_NC).
+          'Esta venta ya tiene factura ARCA. Sus pagos no se pueden corregir.',
         )
       }
 

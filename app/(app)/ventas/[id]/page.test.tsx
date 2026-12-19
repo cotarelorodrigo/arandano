@@ -23,7 +23,7 @@ import {
 } from './page'
 import { CONSUMIDOR_FINAL } from '@/lib/ventas/medios'
 import { TarjetaComprobante } from './comprobante'
-import { tarjetaDeComprobante, seOfreceFacturar, textoDeComprobante } from '@/lib/ventas/factura'
+import { tarjetaDeComprobante, seOfreceFacturar, textoDeComprobante, conFacturaViva } from '@/lib/ventas/factura'
 import type { ComprobanteDeVenta } from '@/lib/facturacion/comprobantes'
 import { formatearPrecio, formatearCantidad } from '@/lib/formato/mostrar'
 // Las MISMAS funciones con las que el motor arma y valida una venta: el caso
@@ -719,7 +719,7 @@ describe('Detalle: el botón de corregir cómo se pagó', () => {
    */
   it('la pantalla combina el permiso con anuladaEn antes de pasarlo a Detalle', () => {
     const fuente = readFileSync('app/(app)/ventas/[id]/page.tsx', 'utf8')
-    expect(fuente).toContain('ofreceCorregir={seOfreceCorregir(puedeEditarVenta, datos.anuladaEn)}')
+    expect(fuente).toContain('ofreceCorregir={seOfreceCorregir(puedeEditarVenta, datos.anuladaEn, datos.facturada)}')
     expect(fuente).not.toContain('ofreceCorregir={puedeEditarVenta}')
   })
 })
@@ -731,6 +731,42 @@ describe('seOfreceCorregir', () => {
     // Anulada: no hay nada que corregir sobre cómo se pagó algo que se dio de
     // baja, y el motor la rechaza con VENTA_ANULADA.
     expect(seOfreceCorregir(true, new Date('2026-09-10T12:00:00Z'))).toBe(false)
+  })
+
+  // Hasta el plan 3 (nota de crédito): una venta con factura viva no se
+  // corrige — el motor la rechaza con VENTA_FACTURADA.
+  it('con factura ARCA viva no se ofrece', () => {
+    expect(seOfreceCorregir(true, null, true)).toBe(false)
+    expect(seOfreceCorregir(true, null, false)).toBe(true)
+  })
+})
+
+describe('seOfreceAnular con factura ARCA', () => {
+  it('con factura viva no se ofrece: el motor la rechaza con VENTA_FACTURADA_SIN_NC', () => {
+    expect(seOfreceAnular(true, null, true)).toBe(false)
+    expect(seOfreceAnular(true, null, false)).toBe(true)
+  })
+})
+
+describe('Detalle: una venta con factura ARCA', () => {
+  const LINEA = 'Esta venta tiene factura ARCA: no se puede anular ni corregir hasta que esté disponible la nota de crédito.'
+
+  it('explica en una línea por qué no se anula ni se corrige', () => {
+    const html = renderDetalle({ facturada: true })
+    expect(html).toContain(LINEA)
+    expect(html.split(LINEA)).toHaveLength(2)
+  })
+
+  it('sin factura viva, la línea no está', () => {
+    expect(renderDetalle({ facturada: false })).not.toContain(LINEA)
+    expect(renderDetalle()).not.toContain(LINEA)
+  })
+
+  it('la factura viva sale de la tarjeta: viva sí, rechazada no', () => {
+    expect(conFacturaViva({ estado: 'AUTORIZADO' })).toBe(true)
+    expect(conFacturaViva({ estado: 'PENDIENTE' })).toBe(true)
+    expect(conFacturaViva({ estado: 'RECHAZADO' })).toBe(false)
+    expect(conFacturaViva(null)).toBe(false)
   })
 })
 
@@ -950,7 +986,7 @@ describe('Detalle: Zona de riesgo', () => {
     // Task 10: `anuladaEn` viaja en `datos` —lo que devuelve `datosDelDetalle`—
     // desde que la consulta se extrajo del Server Component, ya no en
     // `venta.anuladaEn` a secas.
-    expect(fuente).toContain('ofreceAnular={seOfreceAnular(puedeAnularVenta, datos.anuladaEn)}')
+    expect(fuente).toContain('ofreceAnular={seOfreceAnular(puedeAnularVenta, datos.anuladaEn, datos.facturada)}')
     // Y al revés: el permiso pelado nunca llega solo al componente.
     expect(fuente).not.toContain('ofreceAnular={puedeAnularVenta}')
   })

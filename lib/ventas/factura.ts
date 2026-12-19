@@ -158,6 +158,20 @@ export function seOfreceFacturar(e: {
   return e.principal === null || !VIVAS.includes(e.principal.estado)
 }
 
+/**
+ * Si la venta tiene una factura viva: hasta el plan 3 (nota de crédito) no se
+ * anula ni se corrigen sus pagos. El motor lo rechaza igual
+ * (`VENTA_FACTURADA_SIN_NC`, `VENTA_FACTURADA`); esto es para no ofrecer los
+ * controles.
+ */
+export function conFacturaViva(principal: Pick<ComprobanteVisible, 'estado'> | null): boolean {
+  return principal !== null && VIVAS.includes(principal.estado)
+}
+
+/** Lo que dice el detalle en lugar de los controles de anular y corregir. */
+export const BLOQUEO_POR_FACTURA =
+  'Esta venta tiene factura ARCA: no se puede anular ni corregir hasta que esté disponible la nota de crédito.'
+
 /** La fila "Comprobante" del panel Resumen. */
 export function textoDeComprobante(principal: ComprobanteVisible | null): string {
   if (principal?.titulo) return principal.titulo

@@ -28,6 +28,7 @@ import type { Receptor } from '@/lib/facturacion/puerto'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
 import {
   receptorDelCliente, seOfreceFacturar, SIN_FACTURA, tarjetaDeComprobante, textoDeComprobante,
+  conFacturaViva, BLOQUEO_POR_FACTURA,
   type ComprobanteVisible,
 } from '@/lib/ventas/factura'
 import { TarjetaComprobante } from './comprobante'
@@ -47,9 +48,14 @@ const ROTULO_MONEDA: Record<'ARS' | 'USD', string> = { ARS: 'Pesos', USD: 'Dóla
  * app/(app)/ventas/page.tsx) — el guard de verdad, el que protege, sigue
  * viviendo en `exigirPermiso('VENTAS_ANULAR')` adentro de la action
  * `anular()`; esto es sólo comodidad, para no ofrecer lo que va a fallar.
+ *
+ * `facturada` (factura ARCA viva, `conFacturaViva`): hasta el plan 3 una venta
+ * facturada no se anula — anularla tiene que emitir su nota de crédito, y el
+ * motor la rechaza con `VENTA_FACTURADA_SIN_NC`. Lo mismo vale para corregir
+ * sus pagos (`seOfreceCorregir`, `VENTA_FACTURADA`).
  */
-export function seOfreceAnular(puedeAnular: boolean, anuladaEn: Date | null): boolean {
-  return puedeAnular && anuladaEn === null
+export function seOfreceAnular(puedeAnular: boolean, anuladaEn: Date | null, facturada = false): boolean {
+  return puedeAnular && anuladaEn === null && !facturada
 }
 
 /**
@@ -63,8 +69,8 @@ export function seOfreceAnular(puedeAnular: boolean, anuladaEn: Date | null): bo
  * arriba; el guard de verdad, el que protege, sigue viviendo en
  * `exigirPermiso('VENTAS_EDITAR')` adentro de la action `corregirPagos()`.
  */
-export function seOfreceCorregir(puedeEditar: boolean, anuladaEn: Date | null): boolean {
-  return puedeEditar && anuladaEn === null
+export function seOfreceCorregir(puedeEditar: boolean, anuladaEn: Date | null, facturada = false): boolean {
+  return puedeEditar && anuladaEn === null && !facturada
 }
 
 /**
@@ -558,6 +564,7 @@ export type EdicionVisible = {
 export function Detalle({
   resumen, anulada, notaDeAnulacionTexto, items, totalFormateado, lineasDeTotal = null, pagos,
   ofreceAnular, ofreceCorregir, correccion, ventaId, detalle, ediciones, cliente, comprobante,
+  facturada = false,
 }: {
   resumen: ResumenTexto
   anulada: boolean
@@ -592,6 +599,11 @@ export function Detalle({
    *  Se llama `ofreceCorregir` y no `puedeEditarVenta` por lo mismo que
    *  `ofreceAnular` de acá arriba: el permiso pelado es otra cosa. */
   ofreceCorregir: boolean
+  /** Si la venta tiene factura ARCA viva (`conFacturaViva`): la Zona de riesgo
+   *  explica en una línea por qué no se ofrece anular ni corregir. Los dos
+   *  `ofrece*` ya vienen en falso por eso (`seOfreceAnular`,
+   *  `seOfreceCorregir`); esto sólo pone el texto. */
+  facturada?: boolean
   /** Todo lo que el diálogo de corrección necesita para precargarse. Viaja
    *  SIEMPRE, con `ofreceCorregir` en falso también: es una decisión de
    *  presentación, no un secreto — son los mismos pagos que la tabla de al
@@ -1090,6 +1102,9 @@ export function Detalle({
                 El stock vuelve al inventario con movimientos compensatorios. Los
                 movimientos originales no se borran. Sólo el dueño puede hacerlo.
               </p>
+              {facturada && (
+                <p className="text-[11px] leading-[1.45] font-semibold text-destructive">{BLOQUEO_POR_FACTURA}</p>
+              )}
               {ofreceAnular && <AnularVenta ventaId={ventaId} />}
             </div>
           )}
@@ -1133,6 +1148,8 @@ export type DatosDelDetalle = {
   ediciones: EdicionVisible[]
   /** La factura de la venta, ya resuelta a texto por `tarjetaDeComprobante`. */
   comprobante: ReturnType<typeof tarjetaDeComprobante>
+  /** Si tiene factura ARCA viva: no se anula ni se corrige (`conFacturaViva`). */
+  facturada: boolean
   /** El comprador con el que "Facturar" arranca: el del cliente de la venta,
    *  si su ficha tiene documento. */
   receptorSugerido: Receptor | null
@@ -1350,6 +1367,7 @@ export async function datosDelDetalle(tenantId: string, ventaId: string): Promis
     // (`receptorSugerido`), no para viajar a la fila "Cliente".
     cliente: venta.cliente ? { id: venta.cliente.id, nombre: venta.cliente.nombre } : null,
     comprobante,
+    facturada: conFacturaViva(comprobante.principal),
     receptorSugerido: receptorDelCliente(venta.cliente),
     correccion: {
       // `toString()` del `Decimal`: lo que cruza a un componente cliente no
@@ -1407,8 +1425,9 @@ export default async function DetalleDeVenta({ params }: { params: Promise<{ id:
         totalFormateado={datos.totalFormateado}
         lineasDeTotal={datos.lineasDeTotal}
         pagos={datos.pagos}
-        ofreceAnular={seOfreceAnular(puedeAnularVenta, datos.anuladaEn)}
-        ofreceCorregir={seOfreceCorregir(puedeEditarVenta, datos.anuladaEn)}
+        ofreceAnular={seOfreceAnular(puedeAnularVenta, datos.anuladaEn, datos.facturada)}
+        ofreceCorregir={seOfreceCorregir(puedeEditarVenta, datos.anuladaEn, datos.facturada)}
+        facturada={datos.facturada}
         correccion={datos.correccion}
         ventaId={id}
         detalle={datos.detalle}
