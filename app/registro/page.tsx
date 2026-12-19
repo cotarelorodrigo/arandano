@@ -7,6 +7,7 @@ import { largosDeClave } from '@/lib/registro/clave'
 import { LARGO_MAXIMO_NOMBRE } from '@/lib/registro/registrar'
 import { log } from '@/lib/observabilidad/log'
 import { PLANES } from '@/app/sitio/datos'
+import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 import { MarcoDeRegistro } from './marco'
 import { FormularioDeRegistro, type PlanOfrecido } from './formulario'
 
@@ -17,7 +18,7 @@ export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Crear tu negocio — Arándano',
-  description: 'Probá Arándano 7 días gratis, sin tarjeta.',
+  description: `Probá Arándano ${DIAS_DE_TRIAL} días gratis, sin tarjeta.`,
 }
 
 /**

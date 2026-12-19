@@ -108,7 +108,7 @@ function PaginaApex({
 async function preciosDeLaLanding(ahora: Date): Promise<PreciosDeLista> {
   try {
     const planes = await preciosDePlanes(ahora)
-    return Object.fromEntries(planes.map((p) => [p.clave, p.vigente]))
+    return Object.fromEntries(planes.map((p) => [p.clave, { monto: p.vigente, planId: p.planId }]))
   } catch (e) {
     log.error('la landing no pudo leer los precios de los planes', {}, e)
     return {}

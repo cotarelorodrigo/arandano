@@ -3,12 +3,20 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { Landing } from './landing'
-import { MODULOS, RUBROS } from './datos'
+import { MODULOS, RUBROS, type PreciosDeLista } from './datos'
+import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 
 vi.mock('./acciones', () => ({ enviarLead: vi.fn() }))
 
 const BASE = { protocolo: 'https', dominio: 'arandano.app', puerto: '' } as const
-const PRECIOS = { BASICO: 24900, NEGOCIO: 44900, PROFESIONAL: 79900 }
+const PRECIOS: PreciosDeLista = {
+  BASICO: { monto: 24900, planId: 'id-basico' },
+  NEGOCIO: { monto: 44900, planId: 'id-negocio' },
+  PROFESIONAL: { monto: 79900, planId: 'id-profesional' },
+}
+/** Los montos con un id inventado: los casos de precio sólo miran el número. */
+const montos = (m: Record<string, number>): PreciosDeLista =>
+  Object.fromEntries(Object.entries(m).map(([clave, monto]) => [clave, { monto, planId: `id-${clave}` }]))
 const INCLUYE = {
   BASICO: ['3 usuarios', 'Ventas, stock y caja', 'Catálogo público'],
   NEGOCIO: ['5 usuarios', 'Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'],
@@ -17,7 +25,7 @@ const INCLUYE = {
 
 function html({
   whatsapp = '5491155555555',
-  precios = PRECIOS as Partial<typeof PRECIOS>,
+  precios = PRECIOS,
   incluye = INCLUYE as Partial<typeof INCLUYE>,
 } = {}) {
   return renderToStaticMarkup(<Landing base={BASE} whatsapp={whatsapp} precios={precios} incluye={incluye} />)
@@ -91,12 +99,40 @@ describe('la landing', () => {
     expect(smoke).toContain(`grep -q 'name="contacto"'`)
   })
 
-  it('todo lo que invita a probar dice lo mismo', () => {
+  // El registro público (spec 2026-12-19-registro-publico-design) es el
+  // camino principal: cada invitación a probar es un LINK a /registro, que
+  // anda sin JavaScript. El formulario de contacto queda de secundario.
+  it('el camino principal lleva al registro', () => {
+    const salida = html()
+    const prueba = `Probar ${DIAS_DE_TRIAL} días gratis`
+    expect(salida.match(new RegExp(`<a href="/registro" [^>]*>${prueba}</a>`, 'g'))).toHaveLength(2)
+    expect(salida).toMatch(/<a href="\/registro" [^>]*>¡Empezá gratis!<\/a>/)
+    expect(texto(salida).match(/¡Empezá gratis!/g)).toHaveLength(1)
+  })
+
+  it('el formulario de contacto queda de secundario', () => {
     const salida = texto(html())
-    expect(salida.match(/¡Empezá gratis!/g)).toHaveLength(2)
-    expect(salida.match(/Probar 7 días gratis/g)).toHaveLength(3)
-    // El del Cierre y el del diálogo.
-    expect(salida.match(/Que me escriban/g)).toHaveLength(2)
+    // El link del Cierre y el título del diálogo que abre.
+    expect(salida.match(/¿Preferís que te contactemos\?/g)).toHaveLength(2)
+    // Sólo el botón del diálogo: ya no es la invitación del Cierre.
+    expect(salida.match(/Que me escriban/g)).toHaveLength(1)
+  })
+
+  // Una sola fuente para la duración de la prueba: si DIAS_DE_TRIAL cambia,
+  // la landing cambia con él. Un "7 días" escrito a mano es el que quedó
+  // diciendo 5 cuando la prueba pasó a 7.
+  it('los días de prueba salen de DIAS_DE_TRIAL', () => {
+    // Y el registro, que es a donde lleva: las dos pantallas dicen lo mismo.
+    for (const archivo of [
+      'app/sitio/landing.tsx',
+      'app/sitio/formulario.tsx',
+      'app/registro/formulario.tsx',
+      'app/registro/page.tsx',
+    ]) {
+      const fuente = readFileSync(archivo, 'utf8')
+      expect(fuente, archivo).not.toMatch(/\d+ días gratis/)
+    }
+    expect(texto(html())).toContain(`Te damos ${DIAS_DE_TRIAL} días gratis`)
   })
 })
 
@@ -164,7 +200,7 @@ describe('módulos y rubros salen del dato', () => {
 
 describe('¿Cuánto cuesta?', () => {
   it('cotiza el precio que recibe, no uno escrito en el código', () => {
-    const salida = texto(html({ precios: { BASICO: 26900, NEGOCIO: 44900, PROFESIONAL: 89900 } }))
+    const salida = texto(html({ precios: montos({ BASICO: 26900, NEGOCIO: 44900, PROFESIONAL: 89900 }) }))
     expect(salida).toContain('$ 26.900')
     expect(salida).toContain('$ 89.900')
     expect(salida).not.toContain('24.900')
@@ -172,7 +208,7 @@ describe('¿Cuánto cuesta?', () => {
   })
 
   it('un plan sin precio no se ofrece', () => {
-    const salida = texto(html({ precios: { BASICO: 24900, PROFESIONAL: 79900 } }))
+    const salida = texto(html({ precios: montos({ BASICO: 24900, PROFESIONAL: 79900 }) }))
     expect(salida).toContain('Básico')
     expect(salida).not.toContain('El local con equipo')
   })
@@ -182,6 +218,15 @@ describe('¿Cuánto cuesta?', () => {
     for (const linea of INCLUYE.NEGOCIO) expect(salida).toContain(linea)
     expect(salida).not.toContain('Reportes de ventas y stock')
     expect(salida).not.toContain('Hasta 3 usuarios')
+  })
+
+  // El id es el de `planes`, el mismo que /registro valida contra los que
+  // ofrece: un id que no conoce lo ignora y deja elegido "Probar gratis".
+  it('cada tarjeta empieza el registro con su plan elegido', () => {
+    const salida = html()
+    const links = [...salida.matchAll(/<a href="([^"]+)" [^>]*>Empezar con este plan<\/a>/g)].map((m) => m[1])
+    expect(links).toEqual(['/registro?plan=id-basico', '/registro?plan=id-negocio', '/registro?plan=id-profesional'])
+    expect(texto(salida)).not.toMatch(/Probar \d+ días gratis.*Probar \d+ días gratis.*Probar \d+ días gratis/)
   })
 
   it('un plan sin entrada en el catálogo sale con la lista vacía, sin romper', () => {

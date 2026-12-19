@@ -7,6 +7,7 @@ import { sugerirSubdominio } from '@/lib/registro/sugerir-subdominio'
 import { RUBROS, type Rubro } from '@/lib/registro/rubros'
 import type { Disponibilidad } from '@/lib/registro/disponibilidad'
 import { montoDeLista } from '@/app/sitio/datos'
+import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 import { comprobarSubdominio, reenviarConfirmacion, registrarse, type EstadoRegistro } from './acciones'
 import { c } from './clases'
 
@@ -278,7 +279,7 @@ export function FormularioDeRegistro({
     <section className={c('auth-card')} aria-labelledby="registro-titulo">
       <div className={c('auth-header')}>
         <h1 className={c('auth-title')} id="registro-titulo">
-          Probá Arándano 7 días gratis
+          {`Probá Arándano ${DIAS_DE_TRIAL} días gratis`}
         </h1>
         <p className={c('auth-sub')}>Sin tarjeta, tu negocio listo en un minuto.</p>
       </div>
@@ -481,7 +482,7 @@ export function FormularioDeRegistro({
               >
                 <span className={c('radio-circle')} aria-hidden="true" />
                 <span className={c('mode-text')}>
-                  <span className={c('mode-title')}>Probar 7 días gratis</span>
+                  <span className={c('mode-title')}>{`Probar ${DIAS_DE_TRIAL} días gratis`}</span>
                   <span className={c('mode-desc')}>Todo lo del plan Profesional, sin tarjeta.</span>
                 </span>
               </button>

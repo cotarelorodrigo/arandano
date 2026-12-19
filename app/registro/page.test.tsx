@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
+import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 
 /**
  * La página de /registro: dónde existe, qué planes ofrece y con cuál arranca.
@@ -56,9 +57,9 @@ function planMarcado(html: string, id: string): string | undefined {
   return boton.match(/aria-checked="(\w+)"/)?.[1]
 }
 
-/** El aria-checked de la opción "Probar 7 días gratis". */
+/** El aria-checked de la opción "Probar N días gratis". */
 function pruebaMarcada(html: string): string | undefined {
-  const i = html.indexOf('Probar 7 días gratis')
+  const i = html.indexOf(`Probar ${DIAS_DE_TRIAL} días gratis`)
   const inicio = html.lastIndexOf('<button', i)
   return html.slice(inicio, i).match(/aria-checked="(\w+)"/)?.[1]
 }
@@ -97,7 +98,7 @@ describe('/registro', () => {
     const html = await render()
     const t = texto(html)
     for (const rotulo of [
-      'Probá Arándano 7 días gratis',
+      `Probá Arándano ${DIAS_DE_TRIAL} días gratis`,
       'Nombre del negocio',
       'Tu dirección',
       'Rubro',
@@ -165,7 +166,7 @@ describe('/registro', () => {
     const { log } = await import('@/lib/observabilidad/log')
     const error = vi.spyOn(log, 'error').mockImplementation(() => {})
     const html = await render(ID_PROFESIONAL)
-    expect(texto(html)).toContain('Probar 7 días gratis')
+    expect(texto(html)).toContain(`Probar ${DIAS_DE_TRIAL} días gratis`)
     expect(texto(html)).not.toContain('Empezar con un plan')
     expect(pruebaMarcada(html)).toBe('true')
     expect(error).toHaveBeenCalled()

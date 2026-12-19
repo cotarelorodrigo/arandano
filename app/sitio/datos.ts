@@ -158,8 +158,12 @@ export function avisoDeRubro(modulos: ClaveDeModulo[]): string | null {
 }
 
 /** Los vigentes por clave, como los lee la página de `precios_de_plan`. Un
- *  plan que falta acá no se ofrece (ver `Planes` en landing.tsx). */
-export type PreciosDeLista = Partial<Record<ClavePlan, number>>
+ *  plan que falta acá no se ofrece (ver `Planes` en landing.tsx).
+ *
+ *  Con el id del plan al lado del monto, y no en un mapa aparte: la tarjeta
+ *  lleva a `/registro?plan=<id>`, y que los dos salgan de la misma fila es lo
+ *  que impide una tarjeta con precio y sin a dónde ir. */
+export type PreciosDeLista = Partial<Record<ClavePlan, { monto: number; planId: string }>>
 
 /** Lo que da cada plan, como lo arma `incluyeDePlanes` del catálogo. */
 export type IncluyeDePlanes = Partial<Record<ClavePlan, string[]>>
