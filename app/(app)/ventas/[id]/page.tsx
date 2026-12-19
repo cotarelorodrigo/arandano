@@ -22,8 +22,8 @@ import { AnularVenta, ClienteDeLaVenta, DetalleDeLaVenta } from '../formularios'
 import { CorregirPagos, type PagoParaCorregir } from '../corregir-pagos'
 import { planesDelTenant, type PlanVisible } from '@/lib/planes/consultar'
 import { esUuid } from '@/lib/uuid'
-import { puertoArca } from '@/lib/facturacion/arca'
-import { comprobantesDeVenta, facturacionParaCobrar } from '@/lib/facturacion/comprobantes'
+import { comprobantesDeVenta } from '@/lib/facturacion/comprobantes'
+import { facturacionEnPantalla } from '@/lib/facturacion/en-pantalla'
 import type { Receptor } from '@/lib/facturacion/puerto'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
 import {
@@ -1392,11 +1392,9 @@ export default async function DetalleDeVenta({ params }: { params: Promise<{ id:
   const puedeEditarVenta = await puedeConSesion(sesion, 'VENTAS_EDITAR')
   // Las tres puertas de toda emisión, las mismas que pregunta el cobro: si
   // alguna está cerrada, la tarjeta no ofrece facturar (el motor lo vuelve a
-  // preguntar igual).
-  const { lista } = await facturacionParaCobrar(sesion.tenant.id, {
-    arca: puertoArca(),
-    funciones: await funcionesDelRequest(sesion.tenant),
-  })
+  // preguntar igual). Por `facturacionEnPantalla` y nunca `puertoArca()`
+  // directo: un entorno de ARCA mal armado no puede tirar abajo esta pantalla.
+  const { lista } = await facturacionEnPantalla(sesion.tenant.id, await funcionesDelRequest(sesion.tenant))
 
   return (
     <>

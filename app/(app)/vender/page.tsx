@@ -7,8 +7,7 @@ import { planesDelTenant } from '@/lib/planes/consultar'
 import { puedeConSesion } from '@/lib/permisos/guarda'
 import { historialDeCotizaciones } from '@/lib/cotizacion/consultar'
 import { esCotizacionVieja } from '@/lib/cotizacion/reglas'
-import { puertoArca } from '@/lib/facturacion/arca'
-import { facturacionParaCobrar } from '@/lib/facturacion/comprobantes'
+import { facturacionEnPantalla } from '@/lib/facturacion/en-pantalla'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { PuntoDeVenta } from './punto-de-venta'
 
@@ -74,16 +73,16 @@ export default async function Vender() {
   // Y si se ofrece "Facturar" (plan 2 de facturación ARCA): las tres puertas
   // —facturación encendida, ARCA en el plan, local verificado— se resuelven
   // acá, y el control sólo existe si están abiertas. `funcionesDelRequest`
-  // está memorizada por request: el layout ya pagó la consulta.
+  // está memorizada por request: el layout ya pagó la consulta. Por
+  // `facturacionEnPantalla` y nunca `puertoArca()` directo: un entorno de ARCA
+  // mal armado deja la facturación apagada, no el punto de venta caído.
   const [turno, sugerida, historial, puedeCargar, planes, facturacion] = await Promise.all([
     turnoEnCurso(sesion.tenant.id),
     aperturaSugerida(sesion.tenant.id),
     historialDeCotizaciones(sesion.tenant.id),
     puedeConSesion(sesion, 'COTIZACION'),
     planesDelTenant(sesion.tenant.id),
-    funcionesDelRequest(sesion.tenant).then((funciones) =>
-      facturacionParaCobrar(sesion.tenant.id, { arca: puertoArca(), funciones }),
-    ),
+    funcionesDelRequest(sesion.tenant).then((funciones) => facturacionEnPantalla(sesion.tenant.id, funciones)),
   ])
 
   // Esta pantalla NO renderiza su encabezado: lo renderiza `PuntoDeVenta`,

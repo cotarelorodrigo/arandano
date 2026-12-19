@@ -349,3 +349,29 @@ export function puertoArca(): PuertoArca | null {
     },
   }
 }
+
+/**
+ * `puertoArca()` para quien sólo LEE si se puede facturar (el cobro de
+ * /vender y el detalle de una venta, en cada render): nunca lanza.
+ *
+ * `puertoArca()` lanza a propósito con un entorno mal armado —producción de
+ * ARCA fuera del stack de producción (`entornoArca`), una clave o un
+ * certificado que la librería no acepta (`ArcaConfigurationError`)—, y
+ * encender la facturación es un cambio del `.env` que no pasa por deploy.sh.
+ * Sin esto, ese error tiraría abajo el punto de venta de TODOS los locales.
+ * Acá se trata como facturación apagada, y el error va al log —sin el
+ * mensaje: el de la librería nombra los campos, el nuestro el entorno, y
+ * ninguno se arriesga a llevar un PEM—. Quien emite de verdad
+ * (`facturarVenta`, `reintentarComprobante`) sigue llamando a `puertoArca()`
+ * y ataja el error con un texto para el mostrador.
+ */
+export function puertoArcaSiSePuede(): PuertoArca | null {
+  try {
+    return puertoArca()
+  } catch (e) {
+    log.error('[facturacion] el entorno de ARCA no arma un cliente: se trata como apagada', {
+      error: e instanceof Error ? e.constructor.name : typeof e,
+    })
+    return null
+  }
+}
