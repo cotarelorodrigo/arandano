@@ -23,6 +23,10 @@ const TARDE = new Date('2026-12-24T18:00:00.000Z')
 const DIA_MS = 24 * 60 * 60 * 1000
 
 let owner: Client
+// Locales de otros archivos, ya suspendidos por el beforeEach: `resumirTodos`
+// los ve y los cuenta como salteados, así que los totales se comparan contra
+// este piso y no contra un número fijo.
+let ajenos = 0
 
 beforeAll(async () => {
   owner = new Client({ connectionString: urlOwner() })
@@ -36,6 +40,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await owner.query('BEGIN')
   await owner.query(`UPDATE tenants SET estado = 'SUSPENDIDO'`)
+  const { rows } = await owner.query<{ n: string }>(`SELECT count(*) AS n FROM tenants`)
+  ajenos = Number(rows[0].n)
 })
 
 afterEach(async () => {
@@ -91,7 +97,7 @@ describe('resumirTodos', () => {
     const b = await local('resumen-b', 'TRIAL')
     const enviar = vi.fn().mockResolvedValue('enviado')
     const r = await resumirTodos({ cliente: owner, ahora: NOCHE, opciones: sinOpciones, enviar })
-    expect(r).toEqual({ dia: '2026-12-24', enviados: 2, salteados: 0, fallidos: 0 })
+    expect(r).toEqual({ dia: '2026-12-24', enviados: 2, salteados: ajenos, fallidos: 0 })
     expect(enviar).toHaveBeenCalledWith({ id: a, subdominio: 'resumen-a' }, '2026-12-24')
     expect(enviar).toHaveBeenCalledWith({ id: b, subdominio: 'resumen-b' }, '2026-12-24')
   })
@@ -131,7 +137,7 @@ describe('resumirTodos', () => {
     await local('resumen-b')
     const enviar = vi.fn().mockResolvedValueOnce('sin_ventas').mockResolvedValueOnce('sin_duenos')
     const r = await resumirTodos({ cliente: owner, ahora: NOCHE, opciones: sinOpciones, enviar })
-    expect(r).toMatchObject({ enviados: 0, salteados: 2, fallidos: 0 })
+    expect(r).toMatchObject({ enviados: 0, salteados: ajenos + 2, fallidos: 0 })
   })
 
   it('un local que tira no frena a los demás', async () => {
