@@ -541,6 +541,28 @@ secreto_auth_presente() {
   [[ -n "$secreto" ]]
 }
 
+# Si KNOCK_API_KEY está definida y no vacía en el .env del objetivo. Mismo
+# patrón que secreto_auth_presente (subshell, sólo presencia).
+#
+# `docker/compose.prod.yml` ya la pide con `:?`, así que sin ella prod no
+# arranca; pero el primer `docker compose` contra prod del deploy es el de
+# extraer_ca_caddy, que se traga el stderr, y el deploy frenaría con "no se
+# pudo extraer la raíz de la CA interna de Caddy" — un mensaje que manda a
+# buscar el problema en Caddy. Este chequeo va antes y dice cuál es. Sólo
+# contra prod: es el único compose que la pide (dev usa la de Development,
+# stage y el ensayo corren sin mail).
+clave_knock_presente() {
+  local dir="$1" clave
+  clave=$(
+    set -a
+    # shellcheck disable=SC1091
+    . "$dir/.env" 2>/dev/null || true
+    set +a
+    printf '%s' "${KNOCK_API_KEY:-}"
+  )
+  [[ -n "$clave" ]]
+}
+
 # La raíz de la CA interna de Caddy, del volumen del stack.
 #
 # Se valida el certificado en vez de usar `curl -k` porque es lo único que hace

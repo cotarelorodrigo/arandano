@@ -631,6 +631,26 @@ check_false "con la variable vacía" secreto_auth_presente "$DIR_SECRETO_VACIO"
 # script, y el resultado es el mismo que "sin la variable".
 check_false "sin .env en absoluto" secreto_auth_presente "$DIR_SIN_ENV"
 
+printf '\n\033[1mclave_knock_presente\033[0m\n'
+# Mismos cuatro casos que secreto_auth_presente: la vacía falla igual que la
+# ausente, y sin .env no revienta.
+DIR_CON_KNOCK="$(mktemp -d)"
+DIR_SIN_KNOCK="$(mktemp -d)"
+DIR_KNOCK_VACIA="$(mktemp -d)"
+DIR_KNOCK_SIN_ENV="$(mktemp -d)"
+trap 'rm -rf "$DIR_SOLO_PERL" "$DIR_SIN_PERL" "$DIR_SIN_GREP" "$DIR_PERL_MUDO" "$DIR_CON_SECRETO" "$DIR_SIN_SECRETO" "$DIR_SECRETO_VACIO" "$DIR_SIN_ENV" "$DIR_CON_KNOCK" "$DIR_SIN_KNOCK" "$DIR_KNOCK_VACIA" "$DIR_KNOCK_SIN_ENV"' EXIT
+
+printf 'KNOCK_API_KEY=sk_test_algo\n' > "$DIR_CON_KNOCK/.env"
+check_true "con la variable presente y no vacía" clave_knock_presente "$DIR_CON_KNOCK"
+printf 'BETTER_AUTH_SECRET=x\n' > "$DIR_SIN_KNOCK/.env"
+check_false "sin la variable" clave_knock_presente "$DIR_SIN_KNOCK"
+printf 'KNOCK_API_KEY=\n' > "$DIR_KNOCK_VACIA/.env"
+check_false "con la variable vacía" clave_knock_presente "$DIR_KNOCK_VACIA"
+check_false "sin .env en absoluto" clave_knock_presente "$DIR_KNOCK_SIN_ENV"
+# Atado a deploy.sh: el chequeo existe y es sólo contra prod.
+check_true "deploy.sh la exige contra prod" \
+  grep -q '\[\[ "\$OBJETIVO" == prod \]\] && ! clave_knock_presente "\$DIR"' scripts/deploy.sh
+
 printf '\n\033[1mcompose_del_repo\033[0m\n'
 # El compose de cada objetivo se copia a mano a /srv/arandano/<objetivo>/ y,
 # hasta el 2026-09-01, el gate no lo miraba — sólo miraba el Caddyfile. Ese

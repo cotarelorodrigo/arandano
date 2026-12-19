@@ -111,9 +111,11 @@ services:
       # `:?` y NO `:-`, al revés que Mercado Pago: sin ella el registro —el
       # camino principal de la landing— falla para todos con "No pudimos
       # mandarte el mail", y no hay check del healthcheck que lo vea (el cobro
-      # sí lo tiene). Con `:?`, el primer `docker compose` contra prod del
-      # deploy se niega a interpolar el archivo y el deploy frena antes de
-      # promover nada. Lo que esto NO comprueba es que los workflows
+      # sí lo tiene). Con `:?`, ningún `docker compose` contra prod interpola
+      # el archivo sin ella; y deploy.sh la busca en el .env antes de tocar el
+      # stack (clave_knock_presente, scripts/lib/deploy-comun.sh), para frenar
+      # con un mensaje que la nombre y no con el error de Caddy del primer
+      # `docker compose exec`. Lo que esto NO comprueba es que los workflows
       # `confirmar-registro` y `registro-ya-tenes-negocio` estén commiteados en
       # Production de Knock: eso es un paso del deploy (ver
       # docs/contexto/proximos-pasos.md, "Registro público").
