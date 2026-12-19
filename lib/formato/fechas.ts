@@ -118,3 +118,50 @@ export function primerDiaDelMes(iso: string): string {
 export function primerDiaDelAnio(iso: string): string {
   return `${iso.slice(0, 4)}-01-01`
 }
+
+/**
+ * `YYYY-MM-DD` → "viernes 25/12": el día de la semana y `DD/MM`, para el
+ * asunto del resumen diario.
+ *
+ * El día de la semana sale de `Intl` con el huso declarado (por lo mismo que
+ * `fechaLarga`: sin él, la medianoche argentina cae en el día anterior en UTC).
+ * El `DD/MM` se corta del propio ISO y no del `Date`, así no depende del huso
+ * ni del locale para el cero a la izquierda.
+ */
+export function diaDeLaSemanaYFecha(iso: string): string {
+  const diaSemana = new Intl.DateTimeFormat('es-AR', {
+    weekday: 'long',
+    timeZone: 'America/Argentina/Buenos_Aires',
+  }).format(inicioDelDia(iso))
+  return `${diaSemana} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+}
+
+/**
+ * El día de Buenos Aires que `ahora` deja cerrado, o `null` si todavía no hay
+ * ninguno para resumir.
+ *
+ * El resumen sale a las 21:00 con un timer `Persistent=true`: si el servidor
+ * estaba apagado a esa hora, systemd corre la tarea apenas vuelve, que puede
+ * ser de madrugada. Por eso no alcanza con "hoy": entre las 21:00 y las 05:59
+ * el día que cerró es el que empezó antes de ese tramo, y de 06:00 a 20:59 no
+ * cerró ninguno — una corrida en ese rango no tiene nada que mandar (ver spec
+ * "El script y el timer").
+ *
+ * Restar 6 horas alcanza para las dos ramas: 21:00 → 15:00 del mismo día, y
+ * 05:59 → 23:59 del día anterior. Argentina no tiene horario de verano, así
+ * que 6 horas fijas son siempre 6 horas de reloj.
+ *
+ * `ahora` es parámetro, por lo mismo que `esDeHoy`: los bordes se prueban sin
+ * mockear el reloj.
+ */
+export function diaCerrado(ahora: Date): string | null {
+  const hora = Number(
+    new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      hourCycle: 'h23',
+      timeZone: 'America/Argentina/Buenos_Aires',
+    }).format(ahora),
+  )
+  if (hora >= 6 && hora < 21) return null
+  return diaEnArgentina(new Date(ahora.getTime() - 6 * 60 * 60 * 1000))
+}

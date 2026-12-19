@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   inicioDelDia, sumarDias, primerDiaDelMes, primerDiaDelAnio, fechaLarga, fechaOhoy,
-  diaEnArgentina, esDeHoy,
+  diaEnArgentina, esDeHoy, diaDeLaSemanaYFecha, diaCerrado,
 } from './fechas'
 
 describe('las primitivas de fecha anclan a Buenos Aires', () => {
@@ -66,5 +66,25 @@ describe('esDeHoy mide el día en hora argentina', () => {
     const ayerALas22 = new Date('2026-10-18T01:00:00Z') // 22:00 ART del 17/10
     const hoyALas9 = new Date('2026-10-18T12:00:00Z') // 09:00 ART del 18/10
     expect(esDeHoy(ayerALas22, hoyALas9)).toBe(false)
+  })
+})
+
+describe('diaDeLaSemanaYFecha', () => {
+  it('viernes 25/12', () => expect(diaDeLaSemanaYFecha('2026-12-25')).toBe('viernes 25/12'))
+  it('lunes 21/12', () => expect(diaDeLaSemanaYFecha('2026-12-21')).toBe('lunes 21/12'))
+  it('sábado 02/01, con tilde y cero a la izquierda', () =>
+    expect(diaDeLaSemanaYFecha('2027-01-02')).toBe('sábado 02/01'))
+})
+
+describe('diaCerrado', () => {
+  it('a las 00:00 UTC (21:00 ART) es el día de Buenos Aires', () =>
+    expect(diaCerrado(new Date('2026-12-26T00:00:00Z'))).toBe('2026-12-25'))
+  it('una corrida atrasada a las 02:00 ART sigue siendo el día anterior', () =>
+    expect(diaCerrado(new Date('2026-12-26T05:00:00Z'))).toBe('2026-12-25'))
+  it('a las 05:59 ART todavía es el día anterior', () =>
+    expect(diaCerrado(new Date('2026-12-26T08:59:00Z'))).toBe('2026-12-25'))
+  it('de 06:00 a 20:59 ART el día no cerró', () => {
+    expect(diaCerrado(new Date('2026-12-26T09:00:00Z'))).toBeNull()
+    expect(diaCerrado(new Date('2026-12-26T23:59:00Z'))).toBeNull()
   })
 })
