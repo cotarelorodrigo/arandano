@@ -83,6 +83,7 @@ flowchart TD
 | Servidor | **1 VPS en Hetzner** — `ngfacil-ubuntu-8gb-ash-1`, 2 vCPU / 8 GB, Ubuntu 26.04, Ashburn (`178.156.251.41`) | Suficiente para cientos de tenants con este volumen de uso; no se justifica multi-servidor todavía. Con sólo 2 vCPU, los límites de recursos entre dev y prod son obligatorios (ver *Entorno de trabajo*) |
 | Acceso a entornos internos | **Tailscale** (ya instalado y en uso) | Permite exponer el stack de desarrollo sin abrirlo a internet: dev escucha únicamente en la IP de Tailscale del servidor |
 | Orquestación | **Docker Compose** (Next.js + Postgres + Caddy) | Simplicidad operativa para un solo servidor |
+| Notificaciones | **Knock**, por HTTP directo detrás de `lib/notificaciones/knock.ts` (sin SDK, único archivo que conoce su API); canal de email `resend`. La clave (`KNOCK_API_KEY`) vive sólo en `/srv/arandano/prod/.env` para prod, como `RESEND_API_KEY`, y en `.env.dev` para dev | Workflows, canales y preferencias sin construirlos, y notificaciones in-app + email desde un solo lugar |
 | Backups | **pg_dump nocturno** a Hetzner Object Storage / Backblaze B2 | Barato y cubre la promesa de exportación de datos a 30 días |
 
 ## Entorno de trabajo, deploy y cambios en producción
