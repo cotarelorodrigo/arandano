@@ -4295,6 +4295,34 @@ Y del producto:
     hay que verificar* del spec).
   - **Plan 3**: la nota de crédito al anular una venta facturada, que levanta
     el bloqueo de anular.
+  - **Antes de encender la facturación en producción** (review final del
+    plan 2, 2026-12-19). Lo que la review dejó para después; nada de esto
+    bloquea el merge, porque producción queda apagada:
+    - La **corrida del test de integración contra homologación** (arriba): es
+      la primera emisión representando de verdad.
+    - La **revisión del contador** de la regla de reparto entre alícuotas.
+    - Con un entorno de ARCA mal armado, las pantallas ya no se caen
+      (`puertoArcaSiSePuede`), pero las acciones que emiten o verifican
+      (`/vender`, `/ventas`, `/facturacion`) siguen llamando a `puertoArca()`:
+      atajan el error, y el de `entornoArca` (producción fuera de prod) llega
+      al mostrador tal cual, nombrando `ARANDANO_STACK`. Pasarlas también por
+      `puertoArcaSiSePuede` (y ajustar el mock de sus tests).
+    - `blocked`/`superseded` de la librería pierden su `by`/`byTaxId` al
+      traducirse: BLOQUEADO queda INDETERMINADO y se reintenta a mano.
+    - La detección de la factura viva repetida (23505) es amplia: cualquier
+      P2002 o un mensaje que matchee la regex.
+    - El cartel de venta cobrada tiene dos enlaces a `/ventas/<id>`; la prop
+      `condicion` de "Facturar" no se usa; el cobro espera hasta 20 s a ARCA
+      (lo pide el plan).
+    - El aviso "autorizada" de la tarjeta Comprobante es código muerto;
+      `facturacionParaCobrar` corre también sobre ventas anuladas.
+    - Cobertura de tests: el filtro `FACTURA_VIVA` sólo se verifica sobre el
+      fuente; el cableado de `lista` hasta `seOfreceFacturar` y el de
+      `mostrarAlicuota` (`discriminaIva`) no tienen test; `anularVenta` no tiene
+      caso de otro tenant después del `FOR UPDATE`; el test de la carrera de
+      anular espera 200 ms en vez de mirar `pg_locks` (y deja una promesa sin
+      esperar si el COMMIT falla); `EN_CONFLICTO` no está entre los casos de
+      estados que bloquean.
 
 - **Cobrarle el plan a cada local con una suscripción de Mercado Pago.**
   **Deployado apagado en `v1.39.0` (2026-12-02, sin credenciales y con todos
