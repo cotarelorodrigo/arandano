@@ -1,6 +1,7 @@
 import { Prisma } from '@/generated/prisma/client'
 import { enTransaccionDeTenant } from '@/lib/tenant/transaccion'
 import { exigirUsuario } from './pertenencia'
+import { tieneFacturaViva } from './facturada'
 import { ErrorDeVenta, traducirErrorDeBase } from './errores'
 
 export async function anularVenta(entrada: {
@@ -17,19 +18,60 @@ export async function anularVenta(entrada: {
       // impedir.
       await exigirUsuario(tx, usuarioId)
 
+      // El lock de la fila de la venta, ANTES de leer nada más. Es el mismo
+      // que toma `facturarVenta` antes de crear su factura, y es lo que hace
+      // confiable el chequeo de la factura de más abajo: una factura que se
+      // está armando en este momento ya comiteó cuando el lock se suelta, y
+      // una que todavía no empezó espera a que esta anulación termine (y
+      // entonces ve la venta anulada y no factura).
+      //
+      // También serializa dos anulaciones simultáneas de la misma venta.
+      // Bajo READ COMMITTED —el nivel por defecto, que `enTransaccionDeTenant`
+      // no cambia— un `FOR UPDATE` que esperó vuelve a leer la versión
+      // comiteada de la fila, así que la segunda ve `anulada_en` ya puesto y
+      // sale por el camino idempotente sin compensar nada. Un doble click en
+      // "anular" no duplica la devolución de stock.
+      //
+      // La policy de `ventas` es FOR ALL y `enTransaccionDeTenant` setea el
+      // tenant para toda la transacción: la venta de otro negocio no se
+      // bloquea, sencillamente no aparece.
+      const bloqueadas = await tx.$queryRaw<{ anulada: boolean }[]>`
+        SELECT anulada_en IS NOT NULL AS anulada FROM ventas WHERE id = ${ventaId}::uuid FOR UPDATE
+      `
+      if (bloqueadas.length === 0) {
+        throw new ErrorDeVenta(
+          'VENTA_INEXISTENTE',
+          `la venta ${ventaId} no existe en este tenant`,
+        )
+      }
+
       // Idempotente: el reintento de un click es más probable que la mala
       // intención, y anular dos veces no puede duplicar la devolución de stock.
       //
-      // La condición viaja DENTRO del UPDATE, no en un `if` sobre lo que devolvió
-      // un `findUnique`. Leer y después decidir deja una ventana entre las dos
-      // sentencias, y bajo READ COMMITTED —el nivel por defecto, que
-      // `enTransaccionDeTenant` no cambia— dos anulaciones simultáneas de la misma
-      // venta la leen sin anular las dos, y las dos compensan: doble
-      // `ANULACION_VENTA` y stock acreditado dos veces. Un doble click en "anular"
-      // alcanza para producirlo. Así, en cambio, la segunda transacción espera el
-      // lock de la fila, vuelve a evaluar el `WHERE` cuando la primera comitea, se
-      // lleva cero filas y no compensa nada. Es el mismo recurso que usa
-      // `proximoNumero` en `crear.ts` para serializar contra su propia carrera.
+      // Va ANTES del chequeo de la factura a propósito: una venta que ya está
+      // anulada y además tiene una factura viva (datos de antes de que
+      // existiera este chequeo) no tiene nada que anular, y re-anularla tiene
+      // que seguir siendo el no-op de siempre y no un error. Lo que falta en
+      // ese caso —la nota de crédito— no lo resuelve rechazar el click.
+      if (bloqueadas[0].anulada) return
+
+      // Una venta con factura viva no se anula sin su nota de crédito: en
+      // ARCA quedaría facturada una venta que en Arándano no existe. Hasta que
+      // la nota de crédito exista (plan 3 de ARCA), no se anula.
+      if (await tieneFacturaViva(tx, ventaId)) {
+        throw new ErrorDeVenta(
+          'VENTA_FACTURADA_SIN_NC',
+          'Esta venta tiene factura ARCA. Anularla tiene que emitir su nota de crédito, y eso todavía no ' +
+            'está disponible: por ahora no se puede anular.',
+        )
+      }
+
+      // La condición `anulada_en IS NULL` sigue DENTRO del UPDATE aunque el
+      // lock de arriba ya la garantiza: es la misma salvaguarda que tenía
+      // antes de que existiera el lock, y no cuesta nada. Si algún día alguien
+      // saca el `FOR UPDATE`, dos anulaciones simultáneas siguen sin poder
+      // compensar las dos: la segunda espera el lock de la fila en el UPDATE,
+      // vuelve a evaluar el `WHERE` y se lleva cero filas.
       //
       // `now()` acá es el reloj de POSTGRES, mientras que el `creadoEn` de los
       // movimientos compensatorios de más abajo sale del `@default(now())` de
@@ -43,25 +85,7 @@ export async function anularVenta(entrada: {
          WHERE id = ${ventaId}::uuid AND anulada_en IS NULL
         RETURNING id
       `
-
-      if (marcadas.length === 0) {
-        // Cero filas tiene dos causas que el llamador no vive igual: la venta ya
-        // estaba anulada (no-op silencioso) o no existe en este tenant (error).
-        // El UPDATE no las distingue, así que la consulta que las separa va acá y
-        // no antes — sólo corre en el camino excepcional, y como es dentro de la
-        // misma transacción ve el commit de quien haya ganado la carrera.
-        const existe = await tx.venta.findUnique({
-          where: { id: ventaId },
-          select: { id: true },
-        })
-        if (!existe) {
-          throw new ErrorDeVenta(
-            'VENTA_INEXISTENTE',
-            `la venta ${ventaId} no existe en este tenant`,
-          )
-        }
-        return
-      }
+      if (marcadas.length === 0) return
 
       // Se compensan LOS MOVIMIENTOS QUE LA VENTA GENERÓ, no los ítems.
       // Recorrer los ítems de nuevo daría distinto si el tipo del artículo cambió

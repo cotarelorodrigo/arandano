@@ -9,6 +9,7 @@ import {
   type PagoDeVenta,
 } from './pagos'
 import { normalizarNotaDeCorreccion } from './correccion'
+import { tieneFacturaViva } from './facturada'
 
 /**
  * Corregir cómo se pagó una venta ya cobrada.
@@ -88,6 +89,18 @@ export async function reemplazarPagos(entrada: {
         throw new ErrorDeVenta(
           'VENTA_ANULADA',
           'Esta venta está anulada: no hay nada que corregir sobre cómo se pagó.',
+        )
+      }
+
+      // La factura ya dice cómo se cobró: cambiar los pagos la dejaría
+      // mintiendo. Se mira DESPUÉS del lock, que es el mismo que toma
+      // `facturarVenta` antes de crear su fila: una factura que se está
+      // armando en este momento ya comiteó cuando llegamos acá, y una que
+      // todavía no empezó espera a que esta corrección termine.
+      if (await tieneFacturaViva(tx, ventaId)) {
+        throw new ErrorDeVenta(
+          'VENTA_FACTURADA',
+          'Esta venta ya tiene factura. Para cambiar sus pagos hay que anularla y cobrarla de nuevo.',
         )
       }
 

@@ -78,7 +78,9 @@ const TEXTO = {
 
 // Los estados que ocupan el lugar de "la" factura de una venta: los mismos del
 // índice parcial `comprobantes_una_factura_viva`. Exportada para el listado de
-// /ventas (lib/ventas/factura.ts), que tiene que leer la misma factura viva.
+// /ventas (lib/ventas/factura.ts), que tiene que leer la misma factura viva, y
+// para anular y corregir pagos (lib/ventas/facturada.ts), que no tocan una
+// venta con factura viva.
 export const VIVAS: EstadoComprobante[] = ['PENDIENTE', 'INDETERMINADO', 'AUTORIZADO', 'EN_CONFLICTO']
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

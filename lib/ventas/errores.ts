@@ -44,6 +44,12 @@ export type CodigoErrorDeVenta =
   | 'UNIDAD_INEXISTENTE'
   | 'UNIDAD_NO_DISPONIBLE'
   | 'UNIDAD_REPETIDA'
+  // Los dos de una venta con factura ARCA viva (PENDIENTE, INDETERMINADO,
+  // AUTORIZADO o EN_CONFLICTO). Separados porque la salida es distinta:
+  // corregir los pagos se resuelve anulando y cobrando de nuevo; anular
+  // necesita la nota de crédito, que todavía no existe (plan 3 de ARCA).
+  | 'VENTA_FACTURADA'
+  | 'VENTA_FACTURADA_SIN_NC'
 
 /**
  * Con código y no sólo con mensaje: la UI que venga después tiene que poder
