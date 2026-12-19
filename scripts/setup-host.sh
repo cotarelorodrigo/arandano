@@ -469,6 +469,61 @@ UNIT
   systemctl enable --now arandano-aplicar-precios.timer >/dev/null
 }
 
+# El resumen diario de ventas por mail (scripts/resumen-diario.sh, spec
+# 2026-12-19-resumen-diario-por-mail). Un timer del host por lo mismo que el de
+# precios, con su propio dead man's switch (ARANDANO_DMS_RESUMEN_URL en
+# /etc/arandano/backup.env). El dead man's switch sólo lo pinga la corrida sin
+# flags, o sea la del timer.
+#
+# 00:00 UTC son las 21:00 ART: el local ya cerró, así que el día está completo.
+# Persistent=true es seguro por `diaCerrado` (lib/formato/fechas.ts): fuera del
+# tramo 21:00-05:59 ART el script no manda nada, así que un arranque tardío de
+# la máquina no manda el resumen de un día a medio hacer; y dentro del tramo
+# calcula el día cerrado, no "hoy". Lo peor de una corrida tardía es un mail
+# que llega de madrugada, no uno equivocado.
+setup_resumen_timer() {
+  local cambio=false
+
+  _instalar_unidad arandano-resumen-diario.service "$(cat <<'UNIT'
+[Unit]
+Description=Manda el resumen diario de ventas de cada local por mail
+# Corre en un contenedor sobre la red del stack de producción.
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/root/arandano/scripts/resumen-diario.sh
+# Finito por lo mismo que los demás: colgado retendría su lock y ninguna
+# corrida posterior mandaría nada. Es una llamada a Knock por local.
+TimeoutStartSec=900
+StandardOutput=journal
+StandardError=journal
+UNIT
+)"
+
+  _instalar_unidad arandano-resumen-diario.timer "$(cat <<'UNIT'
+[Unit]
+Description=Dispara el resumen diario a las 00:00 UTC (21:00 ART)
+
+[Timer]
+OnCalendar=*-*-* 00:00:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
+UNIT
+)"
+
+  if [[ "$cambio" == true ]]; then
+    systemctl daemon-reload
+  else
+    echo "el timer del resumen diario ya tiene la configuración correcta"
+  fi
+  systemctl enable --now arandano-resumen-diario.timer >/dev/null
+}
+
 setup_swap
 setup_docker
 setup_git_hooks
@@ -478,4 +533,5 @@ setup_build_slice
 setup_backup_tools
 setup_backup_timers
 setup_precios_timer
+setup_resumen_timer
 echo "listo"

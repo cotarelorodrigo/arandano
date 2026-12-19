@@ -4799,6 +4799,43 @@ Y del producto:
     gratuito). El webhook ya le contestó a Kapso
     antes, así que sólo mide cuánto espera el cliente.
 
+- **Resumen diario de ventas por mail.** **Código mergeado, rollout pendiente
+  (timer sin instalar)**, rama `worktree-resumen-diario`, spec
+  `docs/superpowers/specs/2026-12-19-resumen-diario-por-mail-design.md`. Cada
+  noche, a los dueños de cada local, un mail de Knock con las ventas del día.
+  - **Timer del host + script, no las alternativas.** Descartado el *schedule*
+    de Knock con un `fetch` a la app (una URL pública que arma datos de un
+    local, con su autenticación, para ahorrar un script) y pg-boss (todavía no
+    existe; el timer de precios ya fijó el criterio). `scripts/resumen-diario.sh`
+    copia la forma de `aplicar-precios.sh` y suma su propio dead man's switch
+    (`ARANDANO_DMS_RESUMEN_URL`).
+  - **Día cerrado con −6 h** (`diaCerrado`, `lib/formato/fechas.ts`): a las 21:00
+    ART el día está completo; entre 06:00 y 21:00 no hay día cerrado y el script
+    no manda nada. Por eso `Persistent=true` es seguro: una corrida tardía no
+    manda un día a medio hacer.
+  - **Sin mail los días en cero** (`--aunque-sea-cero` para forzarlo): un
+    "vendiste $0" cada noche enseña a ignorar el mail.
+  - **El link va a `/ventas`, no al dashboard**: es donde se ve el detalle de lo
+    que el mail resume.
+  - **NBSP conservado** entre moneda y monto, para que el mail no corte "$ 12.500"
+    en dos renglones.
+  - **Falla fuerte sin `KNOCK_API_KEY`**: el `.sh` se niega a correr (y el `.mts`
+    también) en vez de "andar" sin mandar. Se corrigió el comentario de
+    `.env.example`, que decía "vacía = no se manda nada".
+  - **Flags y dead man's switch**: los flags del `.sh` pasan al `.mts`, y el ping
+    sólo ocurre en una corrida sin flags que salió 0.
+  - **Orden del rollout (con el dueño):** (1) `deploy.sh` — el código no hace
+    nada solo, el timer no existe; (2) cargar `KNOCK_API_KEY` de Production en
+    `/srv/arandano/prod/.env` y crear el check de healthchecks para
+    `ARANDANO_DMS_RESUMEN_URL` en `/etc/arandano/backup.env`; (3) promover el
+    workflow `resumen-diario` a production; (4) corrida a mano contra el canario
+    con `--a=<mail del dueño> --aunque-sea-cero --dia=<ayer>` (el canario no
+    recibe mail ni tiene ventas); (5) `setup-host.sh` instala el timer, y a las
+    21:00 ART siguientes se mira el journal y los mails de un local real.
+    Runbook: *El resumen diario de ventas por mail* en `docs/runbook-stacks.md`.
+  - **Pendiente del dueño**: se le pidió **rotar las credenciales de Knock que se
+    pegaron en el chat** durante el ciclo.
+
 ### Bloqueantes antes del primer tenant real
 
 1. **Completar el healthcheck.** El check de identidad del rol de conexión ya

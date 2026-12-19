@@ -1376,6 +1376,64 @@ Sin `ARANDANO_DMS_PRECIOS_URL` el script se niega a correr (error explícito, no
 silencio): sin alarma, el día que el timer se pare nadie se entera, y una suba
 anunciada quedaría sin aplicar.
 
+### El resumen diario de ventas por mail
+
+Cada noche, a las 00:00 UTC (21:00 ART), un timer del host manda a los dueños de
+cada local el resumen de ventas del día por mail (Knock, workflow
+`resumen-diario`). Es `scripts/resumen-diario.sh`, con la misma forma que
+`aplicar-precios.sh`: corre `scripts/resumen-diario.mts` adentro de la imagen
+`arandano-migrate` del SHA de producción, sobre la red de prod. Un local sin
+ventas ese día no recibe mail. Una sola vez:
+
+1. En healthchecks.io, un check **separado**: `arandano-resumen-diario`, period
+   1 día, grace 2 horas. Anotar la URL.
+2. Agregarla a `/etc/arandano/backup.env`:
+
+   ```
+   ARANDANO_DMS_RESUMEN_URL=https://hc-ping.com/XXXXXXXX
+   ```
+
+3. `KNOCK_API_KEY` de **Production** en `/srv/arandano/prod/.env`, **sin
+   comillas** (`docker run --env-file` no las saca; el script lo chequea). Sin
+   ella el script se niega a correr, igual que sin la URL del dead man's switch.
+4. Que el workflow `resumen-diario` esté promovido al entorno production de
+   Knock (dashboard, o `knock commit promote`).
+5. Probarlo a mano **antes** de instalar el timer (abajo).
+6. Instalar el timer (idempotente): `sudo ./scripts/setup-host.sh`, y
+   `systemctl list-timers arandano-resumen-diario.timer`.
+
+**Corrida a mano.** Los flags pasan al `.mts`; con cualquier flag el script
+**no pinga** el dead man's switch (una corrida a mano no es la del timer):
+
+```bash
+# Un solo local, de un día puntual, a una casilla de prueba, aunque no haya ventas:
+sudo ./scripts/resumen-diario.sh --subdominio=<local> --dia=2026-12-18 \
+  --a=<mail> --aunque-sea-cero
+# Todos los locales de un día (reenvío tras una falla):
+sudo ./scripts/resumen-diario.sh --dia=2026-12-18
+```
+
+Sin `--dia`, fuera del tramo 21:00–05:59 ART el script no manda nada (no hay un
+día cerrado). **Verificación post-deploy contra el canario**: `canario@arandano.app`
+no puede recibir mail y el canario no tiene ventas, así que hace falta `--a=`
+(una casilla real) **y** `--aunque-sea-cero`:
+
+```bash
+sudo ./scripts/resumen-diario.sh --subdominio=<canario> --dia=<ayer> --a=<mail> --aunque-sea-cero
+```
+
+**Verlo en el journal** (el log lleva tenant_id y resultado, nunca mails ni
+nombres):
+
+```bash
+journalctl -u arandano-resumen-diario.service -n 100
+systemctl list-timers arandano-resumen-diario.timer
+```
+
+Si un local falló, el binario sale ≠ 0, no hay ping y healthchecks avisa; el
+reenvío es la corrida a mano con `--dia=` (los locales que ya recibieron el
+mail lo reciben otra vez: acotar con `--subdominio=`).
+
 ### Anunciar una suba de precio
 
 `npm run planes:precio` inserta un precio nuevo con `vigente_desde = ahora + 30
