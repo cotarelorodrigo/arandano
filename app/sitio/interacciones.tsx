@@ -36,7 +36,7 @@ export function useDialogos() {
 }
 
 /**
- * Todo lo que abre el diálogo de prueba ("¡Empezá gratis!", "Probar 5 días
+ * Todo lo que abre el diálogo de prueba ("¡Empezá gratis!", "Probar 7 días
  * gratis", "Que me escriban", "Escribinos y lo armamos a medida"). Con `href`
  * es un link —como lo dibujó Juice— que sin JavaScript igual baja al Cierre.
  */

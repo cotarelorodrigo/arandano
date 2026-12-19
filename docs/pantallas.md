@@ -55,7 +55,7 @@ no cambiaron; el CSS se regeneró con el mismo paso mecánico. Ver
   stock y caja sobre fotos, módulos, rubros con foto, catálogo/ARCA/bot,
   precios y cierre—, cambiar de pestaña en el panel "Ventas de hoy", y dejar
   un contacto (WhatsApp o mail, un solo campo) en el diálogo "Probá Arándano
-  5 días gratis", que abren todos los botones de prueba. "Ya tengo cuenta"
+  7 días gratis", que abren todos los botones de prueba. "Ya tengo cuenta"
   abre un diálogo que lleva a la dirección del local.
 - En `flor.arandano.app`: nada — redirige según el rol de la sesión (o a
   `/login` si no hay una): un `DUENO` a `/dashboard`, un `EMPLEADO` a
@@ -130,9 +130,9 @@ no cambiaron; el CSS se regeneró con el mismo paso mecánico. Ver
   formulario de un campo que guarda `rubro: null`. Ahora promete lo que pasa:
   dejás el contacto y alguien te escribe.
 
-- **Un verbo para navegar y uno para enviar.** Había tres —"Probar 5 días" ×4,
+- **Un verbo para navegar y uno para enviar.** Había tres —"Probar 7 días" ×4,
   "Quiero probarlo", "Empezar"— para la misma acción. Los links dicen "Probar
-  5 días"; el botón dice "Que me escriban", que es exactamente lo que pasa al
+  7 días"; el botón dice "Que me escriban", que es exactamente lo que pasa al
   apretarlo. La prop `textoBoton` de `Formulario` se fue para que no puedan
   volver a divergir.
 

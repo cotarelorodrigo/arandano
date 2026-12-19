@@ -869,8 +869,8 @@ DOMINIO_BASE=dev.arandano.app \
 ```
 
 **Desde el ciclo de cobro, `tenant:crear` crea el local en un trial de 5
-días** (`acceso_hasta = ahora + 5 días`): es lo que va a hacer el registro
-público, y a los 15 días (5 de trial y 10 de gracia) el local se suspende por falta
+días** (`acceso_hasta = ahora + 7 días`): es lo que va a hacer el registro
+público, y a los 17 días (7 de trial y 10 de gracia) el local se suspende por falta
 de pago. Un local que no tiene que pagar nunca (el canario,
 uno propio, una demo que se quiere dejar viva) se da de alta con `--exento`
 (`acceso_hasta` queda en `NULL`). Los locales que ya existían antes del ciclo
@@ -1013,7 +1013,7 @@ de `tenants` y con uno inventado devuelva 0.
 - En **dev** sí hay que crearlo a mano, una vez, con el comando de arriba
   (con `--subdominio=canario` en vez de `flor`, **y con `--exento`**):
   `deploy.sh` nunca corre contra dev, así que ningún paso automático lo va a
-  crear ahí. Sin `--exento`, el canario nace en un trial de 5 días y después
+  crear ahí. Sin `--exento`, el canario nace en un trial de 7 días y después
   entra en la gracia y se suspende por falta de pago, como cualquier local
   (ver *Cobro con Mercado Pago*). En stage, ensayo y prod el gate ya lo pasa.
 

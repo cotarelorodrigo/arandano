@@ -753,7 +753,7 @@ meta, pie · sistema · 12 px · 400" porque describía el pie del shell viejo, 
 ese pie no existe más. Lo que no se fue con él es el tamaño: `text-xs` (12 px)
 sigue en el código, en la aclaración bajo la clave de desbloqueo y bajo el
 buscador de `app/(app)/servicio-tecnico/`, bajo el botón del formulario de
-`app/sitio/formulario.tsx`, bajo la letra chica del Hero ("5 días gratis · sin
+`app/sitio/formulario.tsx`, bajo la letra chica del Hero ("7 días gratis · sin
 tarjeta...") y en el pie de la landing (`Pie()`, `app/sitio/secciones.tsx` —
 se movió de `landing.tsx` en el cierre del rediseño, y pasó de una línea a
 dos: la marca y los links, cada una su propio `<span>`). Todos comparten la

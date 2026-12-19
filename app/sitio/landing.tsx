@@ -635,7 +635,7 @@ function Precios({ precios, incluye }: { precios: PreciosDeLista; incluye: Inclu
                   ))}
                 </ul>
                 <AbrirPrueba className={c(plan.destacado ? 'pill pill-cream' : 'pill pill-outline-light')}>
-                  Probar 5 días gratis
+                  Probar 7 días gratis
                 </AbrirPrueba>
               </div>
               {plan.destacado ? (
@@ -682,7 +682,7 @@ function Cierre() {
           propio negocio
         </h2>
         <p className={c('closing-sub')}>
-          Te damos 5 días gratis para que pruebes Arándano con tus productos, tus precios y tu forma de trabajar. Sin
+          Te damos 7 días gratis para que pruebes Arándano con tus productos, tus precios y tu forma de trabajar. Sin
           tarjeta, sin compromiso.
         </p>
         <AbrirPrueba className={c('pill pill-coral')}>Que me escriban</AbrirPrueba>

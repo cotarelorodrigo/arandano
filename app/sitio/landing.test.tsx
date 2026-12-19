@@ -94,7 +94,7 @@ describe('la landing', () => {
   it('todo lo que invita a probar dice lo mismo', () => {
     const salida = texto(html())
     expect(salida.match(/¡Empezá gratis!/g)).toHaveLength(2)
-    expect(salida.match(/Probar 5 días gratis/g)).toHaveLength(3)
+    expect(salida.match(/Probar 7 días gratis/g)).toHaveLength(3)
     // El del Cierre y el del diálogo.
     expect(salida.match(/Que me escriban/g)).toHaveLength(2)
   })

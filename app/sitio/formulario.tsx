@@ -43,7 +43,7 @@ export function PantallaDeGracias({ whatsapp }: { whatsapp: string }) {
 }
 
 /**
- * El diálogo "Probá Arándano 5 días gratis", conectado a `enviarLead`.
+ * El diálogo "Probá Arándano 7 días gratis", conectado a `enviarLead`.
  *
  * UN SOLO CAMPO. Juice dibujó un segundo, "Nombre o rubro de tu local
  * (opcional)", que el servidor no guarda: `enviarLead` recibe un contacto y
@@ -68,7 +68,7 @@ export function DialogoDePrueba({ whatsapp }: { whatsapp: string }) {
   return (
     <Dialogo cual="prueba" idTitulo={idTitulo}>
       <h3 className={c('modal-title')} id={idTitulo}>
-        Probá Arándano 5 días gratis
+        Probá Arándano 7 días gratis
       </h3>
       <p className={c('modal-desc')}>
         Dejanos tu WhatsApp o mail. Te damos de alta con tu propia dirección (ej. tulocal.arandano.app) y datos de
