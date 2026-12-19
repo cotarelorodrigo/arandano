@@ -122,7 +122,7 @@ for (const turno of historial) {
 console.log(`cliente: ${mensaje}`)
 
 const arranque = Date.now()
-const { texto: respuesta, articulos, busquedas, respaldo, agotoLosPasos } = await responder({
+const { texto: respuesta, articulos, busquedas, respaldo, sinResolver } = await responder({
   tenantId: tenant.id,
   nombreLocal: tenant.nombre,
   aQueSeDedica,
@@ -133,8 +133,8 @@ const { texto: respuesta, articulos, busquedas, respaldo, agotoLosPasos } = awai
 const tardo = ((Date.now() - arranque) / 1000).toFixed(1)
 
 console.log(`bot    : ${respuesta || '(no dijo nada)'}`)
-if (agotoLosPasos) {
-  console.log('AGOTÓ LOS PASOS: el modelo no llegó a contestar; va el traspaso de arriba.')
+if (sinResolver) {
+  console.log(`SIN RESOLVER (${sinResolver}): el modelo no llegó a contestar; va el traspaso de arriba.`)
 }
 if (respaldo) {
   console.log(`modelo : ${MODELO_DE_RESPALDO} (respaldo pago: el gratuito falló con ${respaldo.status ?? 'un error sin status'})`)

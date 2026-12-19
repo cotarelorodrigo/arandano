@@ -45,6 +45,7 @@ describe('un modelo que no deja de buscar', () => {
   it('no deja al cliente sin respuesta: contesta el traspaso', async () => {
     const r = await responder(entrada)
     expect(r.texto).toBe(TRASPASO_SIN_RESOLVER)
+    expect(r.sinResolver).toBe('PASOS')
   })
 
   it('la herramienta deja de consultar la base pasado el tope de búsquedas', async () => {

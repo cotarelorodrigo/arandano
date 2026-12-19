@@ -146,9 +146,34 @@ function agotoLosPasos(e: unknown): boolean {
   return (e as { lc_error_code?: unknown })?.lc_error_code === 'GRAPH_RECURSION_LIMIT'
 }
 
-/** Techo de pared para toda la corrida. Sin esto, una llamada colgada retiene
- *  memoria del proceso indefinidamente. */
-const TIMEOUT_MS = 30_000
+/**
+ * Techo de pared para toda la corrida. Sin esto, una llamada colgada retiene
+ * memoria del proceso indefinidamente. Si se agota, `responder` no tira el
+ * error: devuelve `TRASPASO_SIN_RESOLVER`, porque cortar sin contestar deja al
+ * cliente hablándole a la nada (Waffles Pro, 2026-12-16).
+ *
+ * Sesenta y no los treinta de antes: tiene que entrar un gratuito que se
+ * corta a los `TIEMPO_DEL_GRATUITO_MS` más unos 40 s del pago haciendo las
+ * búsquedas y la respuesta (`agente.test.ts` lo ata). El webhook ya le
+ * contestó a Kapso antes (`after()`), así que esto sólo mide cuánto espera el
+ * cliente, y un traspaso al minuto es mejor que nada a los 30.
+ */
+export const TIMEOUT_MS = 60_000
+
+/**
+ * Cuánto se le espera al gratuito en cada llamada antes de cortarla y pasar al
+ * pago.
+ *
+ * El respaldo entra cuando el gratuito FALLA, y un gratuito degradado no
+ * siempre falla: también contesta lento. El 2026-12-16 venía de dar 503 y la
+ * corrida siguiente agotó los 30 s del techo sin una respuesta. Con este tope
+ * la llamada lenta se convierte en error, y el error en el pago. Veinte
+ * segundos le sobran a una llamada sana (medidas: de 3 a 12 s la corrida
+ * ENTERA, con dos llamadas y una búsqueda); arrancó en diez y el dueño lo
+ * subió, para no mandar al pago un gratuito que sólo está algo lento. El pago no lleva tope propio: después de él no
+ * hay nadie, y lo acota el techo de la corrida.
+ */
+export const TIEMPO_DEL_GRATUITO_MS = 20_000
 
 /** El cliente del modelo, aparte de `responder` para que `agente.test.ts`
  *  pueda leer el cuerpo exacto que se manda (`invocationParams`) sin red. */
@@ -167,6 +192,7 @@ export function crearModelo(modelo: string = MODELO): ChatOpenAI {
     // contesta el pago. El pago sí reintenta un par de veces, porque después
     // de él no hay nadie.
     maxRetries: modelo.endsWith(':free') ? 0 : 2,
+    ...(modelo.endsWith(':free') ? { timeout: TIEMPO_DEL_GRATUITO_MS } : {}),
   })
 }
 
@@ -210,8 +236,9 @@ export type RespuestaDelAgente = {
   busquedas: number
   /** No null si contestó `MODELO_DE_RESPALDO`: cuesta plata, se registra. */
   respaldo: UsoDelRespaldo | null
-  /** El agente agotó `PASOS_MAXIMOS` y `texto` es `TRASPASO_SIN_RESOLVER`. */
-  agotoLosPasos: boolean
+  /** No null si el agente no llegó a una respuesta —agotó `PASOS_MAXIMOS` o
+   *  el `TIMEOUT_MS`— y `texto` es `TRASPASO_SIN_RESOLVER`. */
+  sinResolver: 'PASOS' | 'TIEMPO' | null
 }
 
 export type TurnoDelHistorial = { rol: 'cliente' | 'bot'; texto: string }
@@ -232,7 +259,10 @@ export async function responder(entrada: {
   instrucciones: string
   historial: TurnoDelHistorial[]
   mensaje: string
-}): Promise<RespuestaDelAgente> {
+}, opciones: {
+  /** Sólo para los tests: el `TIMEOUT_MS` real son 45 s. */
+  plazoMs?: number
+} = {}): Promise<RespuestaDelAgente> {
   // Todo lo que la herramienta devolvió en esta corrida, para que
   // `lib/bot/datos.ts` coteje la respuesta contra lo que el bot de verdad leyó.
   const articulos: ArticuloParaElBot[] = []
@@ -273,7 +303,7 @@ export async function responder(entrada: {
     },
   )
 
-  const corte = AbortSignal.timeout(TIMEOUT_MS)
+  const corte = AbortSignal.timeout(opciones.plazoMs ?? TIMEOUT_MS)
   const respaldo = crearRespaldo(crearModelo(MODELO_DE_RESPALDO), () => corte.aborted)
 
   const agente = createAgent({
@@ -307,8 +337,11 @@ export async function responder(entrada: {
       { recursionLimit: PASOS_MAXIMOS, signal: corte },
     )
   } catch (e) {
-    if (!agotoLosPasos(e)) throw e
-    return { texto: TRASPASO_SIN_RESOLVER, articulos, busquedas, respaldo: respaldo.usado(), agotoLosPasos: true }
+    // Por el estado de la señal y no por el tipo del error: el corte llega
+    // como `TimeoutError`, como `AbortError` o envuelto, según dónde lo agarre.
+    const motivo = agotoLosPasos(e) ? 'PASOS' : corte.aborted ? 'TIEMPO' : null
+    if (!motivo) throw e
+    return { texto: TRASPASO_SIN_RESOLVER, articulos, busquedas, respaldo: respaldo.usado(), sinResolver: motivo }
   }
 
   const ultimo = salida.messages.at(-1)
@@ -320,5 +353,5 @@ export async function responder(entrada: {
         )
         .join('')
 
-  return { texto: texto.trim(), articulos, busquedas, respaldo: respaldo.usado(), agotoLosPasos: false }
+  return { texto: texto.trim(), articulos, busquedas, respaldo: respaldo.usado(), sinResolver: null }
 }

@@ -38,7 +38,7 @@ export async function procesarMensaje(entrada: {
   let respuesta = ''
   try {
     const historial = await historialDe(entrada.tenantId, entrada.conversacionId)
-    const { texto, articulos, respaldo, agotoLosPasos } = await responder({
+    const { texto, articulos, respaldo, sinResolver } = await responder({
       tenantId: entrada.tenantId,
       nombreLocal: entrada.nombreLocal,
       aQueSeDedica: entrada.aQueSeDedica,
@@ -48,18 +48,20 @@ export async function procesarMensaje(entrada: {
     })
     respuesta = texto
 
+    // El agente no llegó a contestar —agotó los pasos o el tiempo— y `texto`
+    // ya es el traspaso. Warn: el cliente recibió algo, pero el bot no
+    // resolvió. Si se repite por PASOS, es un modelo que no respeta el tope de
+    // búsquedas; por TIEMPO, un proveedor lento aun con el respaldo.
+    if (sinResolver) {
+      log.warn('[bot] el agente no llegó a resolver: va el traspaso', {
+        tenant_id: entrada.tenantId,
+        conversacion_id: entrada.conversacionId,
+        motivo: sinResolver,
+      })
+    }
     // El gratuito falló y contestó el pago (`MODELO_DE_RESPALDO`): cuesta
     // plata, así que cada vez queda en el log con el porqué (429 = cupo).
     // Info y no warn: es el respaldo haciendo su trabajo, no una falla.
-    // El modelo no llegó a contestar en `PASOS_MAXIMOS` y `texto` ya es el
-    // traspaso. Warn: el cliente recibió algo, pero el bot no resolvió, y si
-    // se repite es un modelo que no respeta el tope de búsquedas.
-    if (agotoLosPasos) {
-      log.warn('[bot] el agente agotó sus pasos: va el traspaso', {
-        tenant_id: entrada.tenantId,
-        conversacion_id: entrada.conversacionId,
-      })
-    }
     if (respaldo) {
       log.info('[bot] contestó el modelo pago: el gratuito falló', {
         tenant_id: entrada.tenantId,

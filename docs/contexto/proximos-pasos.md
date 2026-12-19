@@ -4776,6 +4776,28 @@ Y del producto:
     Pro; sin eso el bot sigue sin encontrarlos. Si las descripciones no
     alcanzan, el paso siguiente es búsqueda semántica (descartada por ahora en
     el spec).
+- ~~**El bot se quedaba mudo cuando se le acababa el tiempo.**~~ **Hecho
+  (2026-12-18)**, rama `worktree-bot-sin-silencio-por-tiempo`. Segunda prueba
+  en Waffles Pro (2026-12-16, `v1.44.4`): el "Hola" lo contestó el pago
+  porque el gratuito dio 503, y "Queria pedir waffles proteicos" agotó los
+  30 s de la corrida (`The operation was aborted due to timeout`) sin mandar
+  nada. Dos defectos, cualquiera de los dos alcanza:
+  - **Un gratuito lento no falla, así que el respaldo no entraba.** Ahora cada
+    llamada al gratuito se corta a los `TIEMPO_DEL_GRATUITO_MS` (20 s; se
+    propuso 10 y el dueño lo subió, para no mandar al pago un gratuito apenas
+    lento): la
+    llamada lenta pasa a ser un `TimeoutError`, y el error, el pago.
+    Verificado contra OpenRouter con un tope forzado de 1 ms.
+  - **Un corte por tiempo terminaba en silencio**, el mismo agujero que el de
+    los pasos por otro camino. `responder` devuelve `TRASPASO_SIN_RESOLVER`
+    con `sinResolver: 'TIEMPO'` (antes `agotoLosPasos`, ahora
+    `'PASOS' | 'TIEMPO' | null`), y `procesarMensaje` lo avisa con el motivo.
+    Reproducido en `lib/bot/agente-lento.test.ts` con un modelo que no
+    contesta nunca.
+  - **`TIMEOUT_MS` de 30 a 60 s**, para que entre un gratuito cortado más
+    40 s del pago haciendo búsquedas y respuesta (un test lo ata al tope del
+    gratuito). El webhook ya le contestó a Kapso
+    antes, así que sólo mide cuánto espera el cliente.
 
 ### Bloqueantes antes del primer tenant real
 
