@@ -27,7 +27,7 @@
  * tenant_id y resultado, nunca mails ni nombres.
  */
 import pg from 'pg'
-import { diaCerrado, ES_FECHA } from '../lib/formato/fechas.ts'
+import { diaCerrado, diaEnArgentina, ES_FECHA, sumarDias } from '../lib/formato/fechas.ts'
 import { accesoEfectivo, type EstadoTenant } from '../lib/suscripcion/acceso.ts'
 import type { Resultado } from '../lib/notificaciones/resumen-diario.ts'
 
@@ -39,11 +39,24 @@ export function leerOpciones(argv: string[]): Opciones {
     if (arg === '--aunque-sea-cero') o.aunqueSeaCero = true
     else if (arg.startsWith('--dia=')) {
       const dia = arg.slice('--dia='.length)
-      if (!ES_FECHA.test(dia)) throw new Error(`--dia tiene que ser YYYY-MM-DD, vino "${dia}"`)
+      // El round-trip descarta lo imposible (2026-13-45, 2026-02-30).
+      const f = new Date(`${dia}T00:00:00Z`)
+      if (!ES_FECHA.test(dia) || Number.isNaN(f.getTime()) || f.toISOString().slice(0, 10) !== dia) {
+        throw new Error(`--dia tiene que ser una fecha YYYY-MM-DD válida, vino "${dia}"`)
+      }
       o.dia = dia
-    } else if (arg.startsWith('--subdominio=')) o.subdominio = arg.slice('--subdominio='.length)
-    else if (arg.startsWith('--a=')) o.a = arg.slice('--a='.length)
-    else throw new Error(`flag desconocido: ${arg}`)
+    } else if (arg.startsWith('--subdominio=')) {
+      // Vacío sería "todos los locales": con una variable sin definir, lo contrario de lo que se quiso.
+      const sub = arg.slice('--subdominio='.length)
+      if (sub === '') throw new Error('--subdominio vacío: pasá un subdominio o sacá el flag')
+      o.subdominio = sub
+    } else if (arg.startsWith('--a=')) {
+      // Vacío es falsy en `enviarResumen` y caería en la rama de los dueños REALES con la clave real:
+      // `--a=$X` con X sin definir mandaría a todos. Por eso se corta acá.
+      const a = arg.slice('--a='.length)
+      if (!a.includes('@')) throw new Error(`--a tiene que ser un mail, vino "${a}"`)
+      o.a = a
+    } else throw new Error(`flag desconocido: ${arg}`)
   }
   return o
 }
@@ -56,6 +69,12 @@ export async function resumirTodos(e: {
   opciones: Opciones
   enviar: (t: { id: string; subdominio: string }, dia: string) => Promise<Resultado>
 }): Promise<{ dia: string | null; enviados: number; salteados: number; fallidos: number }> {
+  const ultimoCerrado = diaCerrado(e.ahora) ?? sumarDias(diaEnArgentina(e.ahora), -1)
+  // Un --dia que no cerró mandaría un día a medias y gastaría la clave real de
+  // idempotencia: Knock (24 h) deduplicaría el mail completo de esa noche.
+  if (e.opciones.dia !== undefined && e.opciones.dia > ultimoCerrado) {
+    throw new Error(`--dia=${e.opciones.dia} todavía no cerró (el último día cerrado es ${ultimoCerrado}); no se manda nada`)
+  }
   const dia = e.opciones.dia ?? diaCerrado(e.ahora)
   if (dia === null) return { dia, enviados: 0, salteados: 0, fallidos: 0 }
 

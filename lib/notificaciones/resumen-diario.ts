@@ -46,10 +46,11 @@ export function datosDelMail(r: Resumen, subdominio: string) {
 /**
  * La clave de idempotencia de Knock: un reintento del job el mismo día no
  * duplica el mail. El envío de prueba lleva sufijo para que probar un día no
- * "gaste" la clave del envío real de ese día.
+ * "gaste" la clave del envío real de ese día, y la casilla, para que repetir la
+ * prueba a una casilla corregida no la deduplique Knock en silencio.
  */
-export function claveDeIdempotencia(tenantId: string, dia: string, prueba: boolean): string {
-  return `${WORKFLOW_RESUMEN}:${tenantId}:${dia}${prueba ? ':prueba' : ''}`
+export function claveDeIdempotencia(tenantId: string, dia: string, a?: string): string {
+  return `${WORKFLOW_RESUMEN}:${tenantId}:${dia}${a ? `:prueba:${a}` : ''}`
 }
 
 export type Resultado = 'enviado' | 'sin_ventas' | 'sin_duenos'
@@ -85,7 +86,7 @@ export async function enviarResumen(
       destinatarios,
       tenant: t.id,
       data: datosDelMail(resumen, t.subdominio),
-      idempotencia: claveDeIdempotencia(t.id, dia, Boolean(o.a)),
+      idempotencia: claveDeIdempotencia(t.id, dia, o.a),
     },
     { apiKey: o.apiKey },
   )

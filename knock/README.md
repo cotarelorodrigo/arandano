@@ -10,10 +10,11 @@ en el próximo `push`.
 
 ## Subir a development
 
-Con `KNOCK_SERVICE_TOKEN` de `.env.dev` (no se escribe en ningún archivo):
+Con `KNOCK_SERVICE_TOKEN` de `.env.dev` (no se escribe en ningún archivo; se
+exporta sólo esa variable, no todo el `.env.dev`):
 
 ```bash
-set -a; . /root/arandano/.env.dev; set +a
+export KNOCK_SERVICE_TOKEN=$(grep '^KNOCK_SERVICE_TOKEN=' /root/arandano/.env.dev | cut -d= -f2-)
 npx -y @knocklabs/cli workflow push --all --environment=development --commit \
   -m "motivo" --service-token "$KNOCK_SERVICE_TOKEN" --workflows-dir knock/workflows
 ```

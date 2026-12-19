@@ -99,8 +99,10 @@ lo que ya está en uso — la forma barata de estrenar una pieza nueva del stack
 criterio que `PuertoArca` y `lib/leads/notificar.ts`: HTTP directo con `fetch`,
 sin SDK, timeout corto. Expone una función para disparar un workflow con
 destinatarios inline (`id` = `User.id`, `email`, `name`), `tenant` = `tenantId`,
-`data` y una clave de idempotencia. Sin `KNOCK_API_KEY` no manda nada y lo
-dice en el log, así que stage y el ensayo no disparan.
+`data` y una clave de idempotencia. La clave la recibe como parámetro
+obligatorio: el puerto no lee el entorno, y quien lo llama decide qué hacer si
+falta (el script nocturno falla fuerte y sale ≠ 0). Stage y el ensayo no
+disparan porque no tienen la clave.
 
 ### El cálculo y el disparo
 

@@ -1397,7 +1397,10 @@ ventas ese día no recibe mail. Una sola vez:
    comillas** (`docker run --env-file` no las saca; el script lo chequea). Sin
    ella el script se niega a correr, igual que sin la URL del dead man's switch.
 4. Que el workflow `resumen-diario` esté promovido al entorno production de
-   Knock (dashboard, o `knock commit promote`).
+   Knock. **Sólo ese commit**: `knock commit promote` sin filtro promueve todos
+   los commits pendientes de development (el workflow `prueba` también existe).
+   Desde el dashboard eligiendo el commit de `resumen-diario`, o por CLI con
+   `knock commit promote --only=<id del commit>`.
 5. Probarlo a mano **antes** de instalar el timer (abajo).
 6. Instalar el timer (idempotente): `sudo ./scripts/setup-host.sh`, y
    `systemctl list-timers arandano-resumen-diario.timer`.
@@ -1431,8 +1434,12 @@ systemctl list-timers arandano-resumen-diario.timer
 ```
 
 Si un local falló, el binario sale ≠ 0, no hay ping y healthchecks avisa; el
-reenvío es la corrida a mano con `--dia=` (los locales que ya recibieron el
-mail lo reciben otra vez: acotar con `--subdominio=`).
+reenvío es la corrida a mano con `--dia=`. Dentro de la ventana de idempotencia
+de Knock (24 h) un reenvío con el mismo `--dia` se deduplica para los locales
+que ya recibieron el mail; recién pasadas las 24 h llegaría duplicado (acotar
+con `--subdominio=`). Un Persistent que se pone al día pasadas las 06:00 ART
+descarta ese día (no cerró ninguno): reenviarlo a mano con `--dia=`. `--dia`
+sólo acepta días ya cerrados, y `--a=` / `--subdominio=` vacíos se rechazan.
 
 ### Anunciar una suba de precio
 

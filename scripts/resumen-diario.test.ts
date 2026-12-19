@@ -78,6 +78,20 @@ describe('leerOpciones', () => {
     expect(() => leerOpciones(['--dia=25/12'])).toThrow(/--dia/)
   })
 
+  it('tira con una fecha imposible', () => {
+    expect(() => leerOpciones(['--dia=2026-13-45'])).toThrow(/--dia/)
+    expect(() => leerOpciones(['--dia=2026-02-30'])).toThrow(/--dia/)
+  })
+
+  it('tira con --a vacío o sin @: una variable sin definir no puede mandarle a los dueños reales', () => {
+    expect(() => leerOpciones(['--a='])).toThrow(/--a/)
+    expect(() => leerOpciones(['--a=sinarroba'])).toThrow(/--a/)
+  })
+
+  it('tira con --subdominio vacío', () => {
+    expect(() => leerOpciones(['--subdominio='])).toThrow(/--subdominio/)
+  })
+
   it('tira con un flag desconocido', () => {
     expect(() => leerOpciones(['--otro'])).toThrow(/--otro/)
   })
@@ -109,6 +123,27 @@ describe('resumirTodos', () => {
     expect(r.dia).toBe('2026-12-20')
     expect(enviar).toHaveBeenCalledTimes(1)
     expect(enviar.mock.calls[0][1]).toBe('2026-12-20')
+  })
+
+  it('--dia de un día que no cerró tira y no manda nada (quemaría la clave real de esta noche)', async () => {
+    await local('resumen-a')
+    const enviar = vi.fn()
+    // 15:00 ART del 24: el 24 todavía está a medias.
+    await expect(
+      resumirTodos({ cliente: owner, ahora: TARDE, opciones: { dia: '2026-12-24', aunqueSeaCero: false }, enviar }),
+    ).rejects.toThrow(/cerr/)
+    await expect(
+      resumirTodos({ cliente: owner, ahora: TARDE, opciones: { dia: '2026-12-30', aunqueSeaCero: false }, enviar }),
+    ).rejects.toThrow(/cerr/)
+    expect(enviar).not.toHaveBeenCalled()
+  })
+
+  it('--dia=ayer a las 15:00 ART funciona', async () => {
+    await local('resumen-a')
+    const enviar = vi.fn().mockResolvedValue('enviado')
+    const r = await resumirTodos({ cliente: owner, ahora: TARDE, opciones: { dia: '2026-12-23', aunqueSeaCero: false }, enviar })
+    expect(r.dia).toBe('2026-12-23')
+    expect(enviar).toHaveBeenCalledTimes(1)
   })
 
   it('--subdominio sólo ese local', async () => {

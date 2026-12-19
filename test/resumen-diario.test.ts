@@ -133,9 +133,15 @@ describe('datosDelMail', () => {
 })
 
 describe('claveDeIdempotencia', () => {
-  it('lleva tenant y día, y :prueba en los envíos de prueba', () => {
-    expect(m.claveDeIdempotencia('t', '2026-12-25', false)).toBe('resumen-diario:t:2026-12-25')
-    expect(m.claveDeIdempotencia('t', '2026-12-25', true)).toBe('resumen-diario:t:2026-12-25:prueba')
+  it('lleva tenant y día, y :prueba:<casilla> en los envíos de prueba', () => {
+    expect(m.claveDeIdempotencia('t', '2026-12-25')).toBe('resumen-diario:t:2026-12-25')
+    expect(m.claveDeIdempotencia('t', '2026-12-25', 'yo@x.test')).toBe('resumen-diario:t:2026-12-25:prueba:yo@x.test')
+  })
+
+  it('la prueba a otra casilla no queda deduplicada por la anterior', () => {
+    expect(m.claveDeIdempotencia('t', '2026-12-25', 'mal@x.test')).not.toBe(
+      m.claveDeIdempotencia('t', '2026-12-25', 'bien@x.test'),
+    )
   })
 })
 
@@ -223,6 +229,6 @@ describe('enviarResumen', () => {
     await m.enviarResumen(conVentas, D, { apiKey: 'k', a: 'yo@x.test', disparar })
     const [disparo] = disparar.mock.calls[0]
     expect(disparo.destinatarios).toEqual([{ id: 'prueba:yo@x.test', email: 'yo@x.test', name: 'yo@x.test' }])
-    expect(disparo.idempotencia).toBe(`resumen-diario:${conVentas.id}:${D}:prueba`)
+    expect(disparo.idempotencia).toBe(`resumen-diario:${conVentas.id}:${D}:prueba:yo@x.test`)
   })
 })

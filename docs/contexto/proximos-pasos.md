@@ -4827,8 +4827,10 @@ Y del producto:
   - **Orden del rollout (con el dueño):** (1) `deploy.sh` — el código no hace
     nada solo, el timer no existe; (2) cargar `KNOCK_API_KEY` de Production en
     `/srv/arandano/prod/.env` y crear el check de healthchecks para
-    `ARANDANO_DMS_RESUMEN_URL` en `/etc/arandano/backup.env`; (3) promover el
-    workflow `resumen-diario` a production; (4) corrida a mano contra el canario
+    `ARANDANO_DMS_RESUMEN_URL` en `/etc/arandano/backup.env`; (3) promover a
+    production sólo el commit de `resumen-diario` (dashboard, o
+    `knock commit promote --only=<id>`: sin filtro promueve todo lo pendiente,
+    incluido el workflow `prueba`); (4) corrida a mano contra el canario
     con `--a=<mail del dueño> --aunque-sea-cero --dia=<ayer>` (el canario no
     recibe mail ni tiene ventas); (5) `setup-host.sh` instala el timer, y a las
     21:00 ART siguientes se mira el journal y los mails de un local real.

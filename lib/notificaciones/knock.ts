@@ -51,4 +51,6 @@ export async function dispararWorkflow(
   if (!respuesta.ok) {
     throw new Error(`Knock respondió ${respuesta.status} al disparar "${d.workflow}"`)
   }
+  // Sin leer ni cancelar el cuerpo el socket queda ocupado: con cientos de locales se agotan.
+  await respuesta.body?.cancel()
 }
