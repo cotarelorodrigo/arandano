@@ -59,9 +59,10 @@ export type Freno = {
    * Medido en la landing: con el registro al final, veinte envíos simultáneos
    * guardaban veinte.
    *
-   * Es la misma forma del contador de SKU (`Tenant.proximoSkuArticulo`, ver
-   * CLAUDE.md): reservar primero y arreglar después es lo único que hace que
-   * dos caminos concurrentes no lean el mismo número.
+   * Es la misma forma del contador de SKU (el comentario de
+   * `Tenant.proximoSkuArticulo` en prisma/schema.prisma): reservar primero y
+   * arreglar después es lo único que hace que dos caminos concurrentes no lean
+   * el mismo número.
    */
   registrar(clave: string, ahora?: number): void
   /**

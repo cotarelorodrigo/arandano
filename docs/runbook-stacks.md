@@ -901,7 +901,7 @@ DOMINIO_BASE=dev.arandano.app \
     --modulos=ORDENES_DE_TRABAJO --duenio=flor@ejemplo.com --duenio-nombre="Flor"
 ```
 
-**Desde el ciclo de cobro, `tenant:crear` crea el local en un trial de 5
+**Desde el ciclo de cobro, `tenant:crear` crea el local en un trial de 7
 días** (`acceso_hasta = ahora + 7 días`): es lo que va a hacer el registro
 público, y a los 17 días (7 de trial y 10 de gracia) el local se suspende por falta
 de pago. Un local que no tiene que pagar nunca (el canario,
