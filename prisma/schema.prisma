@@ -926,6 +926,7 @@ model PlanComercial {
   tenants       Tenant[]
   suscripciones Suscripcion[]
   cobros        CobroDeSuscripcion[]
+  registros     RegistroPendiente[]
 
   @@map("planes_comerciales")
 }
@@ -1904,4 +1905,54 @@ model Lead {
   creadoEn DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   @@map("leads")
+}
+
+// Un alta del registro público esperando que la persona confirme el mail
+// (spec docs/superpowers/specs/2026-12-19-registro-publico-design.md, *Datos*).
+// No es dato de ningún local todavía: el negocio nace recién al confirmar.
+//
+// La aplicación NO tiene ningún privilegio sobre esta tabla —ni SELECT ni
+// INSERT—: scripts/setup-db-roles.sh le revoca lo que el default privilege le
+// da a toda tabla nueva, y todo pasa por las funciones SECURITY DEFINER de la
+// migración 20261219120000_registro_publico. Guarda un hash de clave y un mail
+// de alguien que todavía no es cliente: la misma razón que `leads`, más fuerte.
+//
+// `tenant_id` es la marca de que el token ya se usó y a qué local llevó, y va
+// SIN relación a propósito: no es dato del tenant (borrar el local no tiene
+// por qué tocar esta fila, que igual se purga sola). Como la columna se llama
+// así, test/rls-cobertura.test.ts le exige RLS con la policy de siempre, y la
+// tiene: no cambia nada para las funciones (el owner no está sujeto a sus
+// propias policies) y es una capa más si algún día alguien le devuelve un
+// privilegio a la app.
+//
+// Al confirmar la fila no se borra: se vacía (`email`, `duenioNombre`,
+// `nombreNegocio` y `passwordHash` a NULL), por eso son nullable. Quedan el
+// token, el subdominio efectivo, `confirmadoEn` y `tenantId`, para que un
+// segundo click lleve al login correcto sin guardar datos personales.
+//
+// Un mail tiene a lo sumo un pendiente sin confirmar: índice único parcial
+// escrito a mano en la migración (Prisma no los sabe declarar).
+model RegistroPendiente {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  // sha256 del token del link; el token en claro nunca se guarda.
+  tokenHash     String    @unique @map("token_hash")
+  nombreNegocio String?   @map("nombre_negocio")
+  subdominio    String
+  modulos       Modulo[]  @default([])
+  duenioNombre  String?   @map("duenio_nombre")
+  // En minúsculas, como users.email (ver scripts/crear-tenant.mts).
+  email         String?
+  // Con ctx.password.hash de Better Auth, como scripts/definir-clave.mts.
+  passwordHash  String?   @map("password_hash")
+  // NULL = probar gratis. Si eligió plan, se usa para mandarlo a /suscripcion
+  // después del login; el negocio nace en prueba igual.
+  planId        String?   @map("plan_id") @db.Uuid
+  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  venceEn       DateTime  @map("vence_en") @db.Timestamptz(3)
+  confirmadoEn  DateTime? @map("confirmado_en") @db.Timestamptz(3)
+  tenantId      String?   @map("tenant_id") @db.Uuid
+
+  plan PlanComercial? @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@map("registros_pendientes")
 }
