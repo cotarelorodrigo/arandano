@@ -4798,6 +4798,106 @@ Y del producto:
     40 s del pago haciendo búsquedas y respuesta (un test lo ata al tope del
     gratuito). El webhook ya le contestó a Kapso
     antes, así que sólo mide cuánto espera el cliente.
+- ~~**Registro público con prueba de 7 días.**~~ **Hecho (2026-12-19)**, rama
+  `worktree-registro-publico`, spec
+  `docs/superpowers/specs/2026-12-19-registro-publico-design.md` (ahí cada
+  decisión lleva *(dueño)* o *(llamada propia)*; acá va el resumen). Hasta
+  ahora el alta era `npm run tenant:crear` a mano. Desde este ciclo,
+  `arandano.app/registro` da de alta un negocio sin hablar con nadie.
+  - **La prueba dura 7 días** *(dueño)*, antes 5: `DIAS_DE_TRIAL` en
+    `lib/suscripcion/acceso.ts` es la única fuente, y la landing, `/registro`,
+    `tenant:crear` y el SQL la leen de ahí (un test impide volver a escribir
+    "N días gratis" a mano en la landing y el registro).
+  - **Pendiente que se convierte en negocio al confirmar el mail** *(dueño)*:
+    tabla `registros_pendientes` y cinco funciones `SECURITY DEFINER`
+    (`subdominio_disponible`, `registrar_pendiente`, `reenviar_confirmacion`,
+    `registro_por_token`, `confirmar_registro`). `arandano_app` no gana
+    privilegio directo sobre `tenants`, `users`, `accounts`,
+    `tenant_modules` ni la tabla nueva; `/sign-up/email` sigue cerrado.
+    Al confirmar la fila se vacía, no se borra, para que el segundo click
+    lleve al login correcto *(llamada propia)*.
+  - **Se puede arrancar pagando** *(dueño)*: el plan viaja como
+    `/login?siguiente=/suscripcion?plan=<id>` (lista cerrada, sin open
+    redirect), y el negocio nace en prueba igual *(llamada propia)*.
+  - **Al login, no logueado** *(llamada propia)*: las cookies son host-only,
+    y crear la sesión en el subdominio pediría un ticket propio por fuera de
+    Better Auth.
+  - **Knock como puerto de avisos** (`lib/avisos/`), primer uso de Knock en el
+    repo. Workflows `confirmar-registro` y `registro-ya-tenes-negocio`.
+  - **Freno por IP extraído a `lib/freno/ventana.ts`**, con cubo propio para
+    el registro: 5 por hora por IP *(llamada propia)*.
+  - **La landing lleva al registro**: "¡Empezá gratis!" y "Probar 7 días
+    gratis" son links a `/registro`; cada tarjeta de Planes, "Empezar con este
+    plan", a `/registro?plan=<id>` con el id de la misma fila de
+    `precios_de_plan` que da el monto. El formulario de contacto queda de
+    secundario ("¿Preferís que te contactemos?") en el Cierre y en "a medida".
+  - **Caddy: la IP del visitante detrás de Cloudflare** (hallazgo de la review
+    del Task 4). El `Caddyfile` no sabía que Cloudflare proxea: la app veía la
+    IP del borde, y los frenos de login, landing y registro agrupaban a todos
+    los que entraban por el mismo. Ahora el site block de los clientes, cuando
+    el par es un rango publicado de Cloudflare, pasa `CF-Connecting-IP` como
+    `X-Forwarded-For`; con cualquier otro par, como antes. Con un matcher
+    `remote_ip` y **no** con `servers { trusted_proxies … client_ip_headers }`
+    *(llamada propia)*: esa opción es por listener (alcanza a
+    `localhost:443`) y le cree al borde todos los `X-Forwarded-*`, incluido el
+    `X-Forwarded-Host` que elige el tenant. `test/caddyfile.test.ts` mide las
+    dos ramas con la imagen de Caddy de producción. Detalle y verificación en
+    `docs/runbook-stacks.md`, *La IP del visitante, detrás de Cloudflare*.
+  - **Smoke**: `/registro` da 200 con el formulario en el ápex y 404 en el
+    canario. No se manda un registro: stage corre sin `KNOCK_API_KEY`.
+
+  **Pasos del deploy, en este orden** (los dos primeros son del dueño, que
+  tiene la sk de Production de Knock):
+  1. Crear y **commitear en Production** de Knock los workflows
+     `confirmar-registro` y `registro-ya-tenes-negocio` (y tenerlos también en
+     Development para dev). Sin ellos, todo registro termina en "No pudimos
+     mandarte el mail".
+  2. `KNOCK_API_KEY=<sk de Production>` en `/srv/arandano/prod/.env`.
+     `compose.prod.yml` la pide con `:?`, así que sin ella el deploy frena en
+     el primer `docker compose` contra prod, antes de promover.
+  3. Copiar `docker/compose.prod.yml` a `/srv/arandano/prod/docker-compose.yml`
+     y `docker/Caddyfile` a `/srv/arandano/prod/Caddyfile`, y **recargar
+     Caddy** (`docker compose exec caddy caddy reload --config
+     /etc/caddy/Caddyfile`): el gate compara los dos archivos, pero un `cp`
+     sin `reload` deja a Caddy sirviendo la config vieja.
+  4. Después del reload, mirar que los pares que ve Caddy sean rangos de
+     Cloudflare y no el gateway de Docker (comando en el runbook).
+  5. Ventana de deploy: el registro es una ruta nueva, pero la landing, `/login`
+     y `/suscripcion` cambian código en uso.
+
+  **Verificación manual, después del merge y del deploy** (no hay jsdom ni
+  navegador en los tests):
+  - Las interacciones de cliente de `/registro`: subdominio sugerido y
+    comprobado en vivo, mostrar/ocultar la clave, elegir plan, reenviar.
+  - La redirección cross-subdominio del POST de `/registro/confirmar` al login
+    del local, con el mail precargado — no se probó en un navegador.
+  - Un registro de punta a punta contra Production de Knock con un mail
+    propio, con y sin plan.
+
+  **Riesgos aceptados**, cada uno con su porqué en el spec o en el código:
+  - **El tiempo de respuesta de reenviar** delata si el mail es conocido (con
+    uno desconocido no hay ida y vuelta a Knock). La respuesta es idéntica; la
+    sonda no es silenciosa (le llega un mail al dueño) y el freno la acota.
+  - **`comprobarSubdominio` no tiene freno**: sólo revela lo que revela visitar
+    `<sub>.arandano.app`.
+  - **`confirmar_registro` no re-chequea si el mail se volvió dueño** entre el
+    registro y la confirmación: sólo pasa con un `tenant:crear` manual en esas
+    24 h, y el costo es un mail con dos negocios.
+  - **Un doble click en la confirmación con plan** lleva al login sin
+    `siguiente`: el segundo POST ve `ya_confirmado`, que no trae el plan
+    elegido (spec: "redirect al login igual"). Esa persona elige el plan desde
+    `/suscripcion`.
+  - **ARIA del grupo de planes anidado** de `/registro`: sin roving tabindex.
+  - **Los rangos de Cloudflare se copian a mano** (fecha en el `Caddyfile`).
+    Si suma uno, quien entre por él vuelve a contar como la IP del borde.
+
+  **Pendiente** (cada uno su propio ciclo, fuera de alcance del spec):
+  - **Recupero de contraseña**: ahora hay proveedor de mail; reabre
+    `/request-password-reset` y `/reset-password`.
+  - **Aviso de fin de prueba** ("tu prueba vence en N días") por Knock.
+  - Datos demo y presets de rubro: el negocio nace vacío.
+  - Un check de `deploy.sh` o de `verify-infra.sh` que mire que los workflows
+    de Knock existan en Production: hoy es un paso a mano (1, arriba).
 
 ### Bloqueantes antes del primer tenant real
 
