@@ -122,10 +122,14 @@ export function Facturar({
   )
 }
 
+/** Hay comprobante sin desenlace todavía (la emisión sigue en curso). */
+const EMITIENDO = 'La factura se está emitiendo: mirala en el detalle de la venta.'
+
 /**
  * La línea de la factura en el cartel de venta cobrada. Autorizada, el número
  * y el CAE; si no, lo que dijo el motor —qué hacer— y el enlace a la venta,
- * que es desde donde se reintenta o se vuelve a facturar.
+ * que es desde donde se reintenta o se vuelve a facturar. Sin comprobante
+ * (`estado` null) lo dice primero: no es lo mismo que una factura en curso.
  */
 export function LineaDeFactura({
   factura,
@@ -141,9 +145,11 @@ export function LineaDeFactura({
       </span>
     )
   }
+  const texto =
+    factura.estado === null ? `No se facturó: ${factura.mensaje ?? ''}` : (factura.mensaje ?? EMITIENDO)
   return (
     <span className="block text-warn">
-      {factura.mensaje}{' '}
+      {texto}{' '}
       <Link href={`/ventas/${ventaId}`} className="underline">
         Ver la venta
       </Link>

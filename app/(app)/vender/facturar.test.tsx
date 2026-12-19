@@ -110,6 +110,24 @@ describe('la línea de la factura en el cartel de venta cobrada', () => {
     expect(html).not.toContain('href')
   })
 
+  it('sin comprobante (estado null): dice que no se facturó', () => {
+    const html = linea({
+      estado: null,
+      numero: null,
+      clase: null,
+      cae: null,
+      mensaje: 'Facturar con ARCA no está incluido en tu plan. Facturá la venta desde su detalle.',
+    })
+    expect(html).toContain('No se facturó: Facturar con ARCA no está incluido en tu plan.')
+    expect(html).toContain('href="/ventas/v-1"')
+  })
+
+  it('pendiente sin mensaje: se está emitiendo', () => {
+    const html = linea({ estado: 'PENDIENTE', numero: null, clase: null, cae: null, mensaje: null })
+    expect(html).toContain('La factura se está emitiendo: mirala en el detalle de la venta.')
+    expect(html).not.toContain('No se facturó')
+  })
+
   it('si no, el mensaje y el enlace a la venta', () => {
     const html = linea({ estado: 'PENDIENTE', numero: null, clase: null, cae: null, mensaje: 'ARCA no respondió.' })
     expect(html).toContain('ARCA no respondió.')

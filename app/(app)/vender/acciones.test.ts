@@ -756,10 +756,29 @@ describe('cobrar con "Facturar"', () => {
       const r = await cobrar(INICIAL, conFactura(`ilegible-${crypto.randomUUID()}`, receptor))
       expect(r.error).toBeNull()
       expect(r.venta?.numero).toBeGreaterThan(0)
-      expect(r.factura?.mensaje).toBeTruthy()
+      // Sin comprobante: `estado` null, y el texto dice desde dónde seguir,
+      // una sola vez.
+      expect(r.factura?.estado).toBeNull()
+      expect(r.factura?.mensaje).toMatch(/\S Facturá la venta desde su detalle\.$/)
+      expect(r.factura?.mensaje?.match(/Facturá la venta desde su detalle/g)).toHaveLength(1)
       expect(await comprobantesDe(r.venta!.id)).toEqual([])
     }
     expect(arca.llamadas).toEqual([])
+  })
+
+  it('una puerta cerrada: sin comprobante, y el texto dice desde dónde facturar', async () => {
+    estado.cookie = cookieEmpleado
+    estado.arca = null
+    const r = await cobrar(INICIAL, conFactura(`apagada-${crypto.randomUUID()}`))
+    expect(r.error).toBeNull()
+    expect(r.factura).toEqual({
+      estado: null,
+      numero: null,
+      clase: null,
+      cae: null,
+      mensaje: 'La facturación electrónica todavía no está disponible en Arándano. Facturá la venta desde su detalle.',
+    })
+    expect(await comprobantesDe(r.venta!.id)).toEqual([])
   })
 
   it('un error que no es fiscal tampoco hace fallar el cobro', async () => {
@@ -771,7 +790,7 @@ describe('cobrar con "Facturar"', () => {
     expect(r.error).toBeNull()
     expect(r.venta?.numero).toBeGreaterThan(0)
     expect(r.factura).toMatchObject({
-      estado: 'PENDIENTE',
+      estado: null,
       mensaje: 'No pudimos facturar. La venta está cobrada: facturala desde su detalle.',
     })
   })

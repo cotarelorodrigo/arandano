@@ -32,16 +32,16 @@ export type EstadoCobro = {
   /**
    * La factura que se pidió con "Facturar". null = no se pidió.
    *
-   * `estado` es el del comprobante; cuando no llegó a existir uno (un receptor
-   * ilegible, una puerta cerrada, un error nuestro) es PENDIENTE: no hay
-   * factura y queda por hacer desde el detalle de la venta. La pantalla sólo
-   * distingue AUTORIZADO del resto, y el resto lo explica `mensaje`.
+   * `estado` es el del comprobante; null cuando no llegó a existir uno (un
+   * receptor ilegible, una puerta cerrada, un error nuestro): no hay factura y
+   * queda por hacer desde el detalle de la venta. Antes era PENDIENTE, y el
+   * cartel no podía distinguir "no se facturó" de "se está emitiendo".
    *
    * `cae` va además de lo que pide el plan: el cartel de venta cobrada lo
    * muestra (`Factura C 00003-00000012 · CAE …`).
    */
   factura: {
-    estado: EstadoComprobante
+    estado: EstadoComprobante | null
     numero: string | null
     clase: 'A' | 'B' | 'C' | null
     cae: string | null
@@ -69,6 +69,9 @@ function traducir(e: unknown): EstadoCobro {
  *  local: un bug nuestro, la base. La venta ya está cobrada. */
 const NO_PUDIMOS_FACTURAR = 'No pudimos facturar. La venta está cobrada: facturala desde su detalle.'
 
+/** Desde dónde se sigue cuando la factura no salió en el cobro. */
+const SIGUE_DESDE_EL_DETALLE = 'Facturá la venta desde su detalle.'
+
 /**
  * Factura la venta recién cobrada. **Nunca tira**: la venta ya está cobrada y
  * la caja ya la cuenta, así que nada de la factura puede volver como error del
@@ -85,8 +88,7 @@ async function facturarCobro(
   ventaId: string,
   datos: FormData,
 ): Promise<NonNullable<EstadoCobro['factura']>> {
-  const sinFactura = (mensaje: string) =>
-    ({ estado: 'PENDIENTE', numero: null, clase: null, cae: null, mensaje }) as const
+  const sinFactura = (mensaje: string) => ({ estado: null, numero: null, clase: null, cae: null, mensaje })
   try {
     const c = await facturarVenta({
       tenantId: sesion.tenant.id,
@@ -94,13 +96,20 @@ async function facturarCobro(
       ventaId,
       // La venta ya está cobrada: si el comprador no se entiende, se factura
       // desde su detalle.
-      receptor: receptorDelFormulario(datos, 'Facturá la venta desde su detalle.'),
+      receptor: receptorDelFormulario(datos, SIGUE_DESDE_EL_DETALLE),
       arca: puertoArca(),
       funciones: await funcionesDelRequest(sesion.tenant),
     })
     return { estado: c.estado, numero: numeroVisible(c), clase: c.clase, cae: c.cae, mensaje: c.error }
   } catch (e) {
-    if (e instanceof ErrorFiscal) return sinFactura(e.message)
+    // Todo texto fiscal termina diciendo desde dónde seguir: las puertas y
+    // los datos de la factura no lo dicen (los lee también el detalle, que ya
+    // es ese lugar), los del comprador sí (`receptorDelFormulario`).
+    if (e instanceof ErrorFiscal) {
+      return sinFactura(
+        e.message.endsWith(SIGUE_DESDE_EL_DETALLE) ? e.message : `${e.message} ${SIGUE_DESDE_EL_DETALLE}`,
+      )
+    }
     // El error va como tercer argumento: `atributosDeError` omite el mensaje
     // de los errores de Prisma, que pueden traer datos de la query.
     log.error('[facturacion] no se pudo facturar desde el cobro', { tenant_id: sesion.tenant.id, venta_id: ventaId }, e)
