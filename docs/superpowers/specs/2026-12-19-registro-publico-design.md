@@ -186,7 +186,12 @@ prueba no se acreditan.
 
 ### Tabla `registros_pendientes` (migración aditiva)
 
-Sin `tenant_id`: entra en `SIN_TENANT_ID` de `test/rls-cobertura.test.ts`.
+Tiene una columna `tenant_id` (la marca de qué local nació del token, abajo),
+así que `test/rls-cobertura.test.ts` le exige RLS como a toda tabla con esa
+columna: lleva la policy `tenant_aislamiento` de siempre y **no** entra en
+`SIN_TENANT_ID`. Es una capa extra, no la defensa: las funciones corren como
+el owner, que no está sujeto a sus propias policies, y lo que de verdad la
+protege es el `REVOKE ALL` de `scripts/setup-db-roles.sh`.
 **La app no tiene ningún privilegio directo sobre ella**: ni `INSERT` ni
 `SELECT`. Todo pasa por funciones.
 

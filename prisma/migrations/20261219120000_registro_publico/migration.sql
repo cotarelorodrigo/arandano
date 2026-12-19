@@ -119,6 +119,30 @@ $$;
 REVOKE ALL ON FUNCTION subdominio_valido(text) FROM PUBLIC;
 
 
+-- Argumento obligatorio ausente: NULL o vacío después de trim. Es un bug de
+-- quien llama (la app valida el formulario antes), no un caso esperado, así
+-- que es excepción y no resultado —el mismo criterio que p_dias_trial en
+-- confirmar_registro—. Sin esto, un token vacío o un mail NULL entraban como
+-- fila válida: un pendiente sin mail no lo reemplaza nadie, y un token_hash ''
+-- lo confirma cualquiera que mande ''. Owner-only como subdominio_valido: la
+-- llaman las funciones de abajo, que ya corren como owner. Sin GRANT.
+CREATE FUNCTION exigir_argumento(p_nombre text, p_valor text)
+RETURNS void
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF p_valor IS NULL OR btrim(p_valor) = '' THEN
+    RAISE EXCEPTION 'argumento obligatorio vacío: %', p_nombre
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION exigir_argumento(text, text) FROM PUBLIC;
+
+
 -- Las cinco puertas. Mismo molde que resolver_tenant
 -- (prisma/migrations/20260808203015_resolver_tenant/migration.sql, que explica
 -- cada línea): SECURITY DEFINER, search_path fijado porque sin él quien llama
@@ -181,6 +205,13 @@ DECLARE
   v_existente text;
   v_id uuid;
 BEGIN
+  PERFORM exigir_argumento('p_token_hash', p_token_hash);
+  PERFORM exigir_argumento('p_nombre_negocio', p_nombre_negocio);
+  PERFORM exigir_argumento('p_subdominio', p_subdominio);
+  PERFORM exigir_argumento('p_duenio_nombre', p_duenio_nombre);
+  PERFORM exigir_argumento('p_email', p_email);
+  PERFORM exigir_argumento('p_password_hash', p_password_hash);
+
   DELETE FROM registros_pendientes WHERE vence_en < now() - interval '7 days';
 
   SELECT t.subdominio INTO v_existente
@@ -248,6 +279,9 @@ DECLARE
   v_id uuid;
   v_subdominio text;
 BEGIN
+  PERFORM exigir_argumento('p_email', p_email);
+  PERFORM exigir_argumento('p_token_hash_nuevo', p_token_hash_nuevo);
+
   SELECT t.subdominio INTO v_existente
     FROM users u
     JOIN tenants t ON t.id = u.tenant_id
@@ -355,6 +389,7 @@ BEGIN
     RAISE EXCEPTION 'confirmar_registro: p_dias_trial tiene que ser positivo (llegó %)', p_dias_trial
       USING ERRCODE = 'invalid_parameter_value';
   END IF;
+  PERFORM exigir_argumento('p_token_hash', p_token_hash);
 
   SELECT * INTO v_fila
     FROM registros_pendientes rp

@@ -534,3 +534,56 @@ describe('confirmar_registro', () => {
     expect((await filaPorToken(p.token)).confirmado_en).toBeNull()
   })
 })
+
+describe('argumentos obligatorios', () => {
+  // NULL o vacío después de trim es un bug de quien llama: excepción
+  // invalid_parameter_value (22023), como p_dias_trial, y nada se escribe.
+  const VACIOS: (string | null)[] = [null, '', '   ']
+  const CAMPOS = ['token', 'nombreNegocio', 'subdominio', 'duenioNombre', 'email'] as const
+
+  it('registrar_pendiente rechaza cada obligatorio vacío y no inserta', async () => {
+    for (const campo of CAMPOS) {
+      for (const vacio of VACIOS) {
+        const p = pendienteNuevo()
+        const conVacio = { ...p, [campo]: vacio } as unknown as Pendiente
+        await expect(registrar(conVacio), `${campo}=${JSON.stringify(vacio)}`).rejects.toMatchObject({
+          code: '22023',
+        })
+        const { rows } = await owner.query(
+          `SELECT 1 FROM registros_pendientes WHERE subdominio = $1 OR email = $2`,
+          [p.subdominio, p.email],
+        )
+        expect(rows, campo).toHaveLength(0)
+      }
+    }
+  })
+
+  it('registrar_pendiente rechaza un password_hash vacío', async () => {
+    for (const vacio of VACIOS) {
+      const p = pendienteNuevo()
+      await expect(
+        app.query(
+          `SELECT * FROM registrar_pendiente($1, $2, $3, $4::modulo[], $5, $6, $7, $8)`,
+          [p.token, p.nombreNegocio, p.subdominio, p.modulos, p.duenioNombre, p.email, vacio, null],
+        ),
+      ).rejects.toMatchObject({ code: '22023' })
+      expect(await filaPorToken(p.token)).toBeUndefined()
+    }
+  })
+
+  it('reenviar_confirmacion rechaza mail o token nuevo vacíos, y no rota', async () => {
+    const p = pendienteNuevo()
+    await registrar(p)
+    for (const vacio of VACIOS) {
+      await expect(reenviar(vacio as string, unico('hash'))).rejects.toMatchObject({ code: '22023' })
+      await expect(reenviar(p.email, vacio as string)).rejects.toMatchObject({ code: '22023' })
+    }
+    expect((await porToken(p.token)).estado).toBe('pendiente')
+  })
+
+  it('confirmar_registro rechaza un token vacío', async () => {
+    for (const vacio of VACIOS) {
+      await expect(confirmar(vacio as string)).rejects.toMatchObject({ code: '22023' })
+    }
+  })
+})
