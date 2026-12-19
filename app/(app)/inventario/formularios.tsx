@@ -190,14 +190,49 @@ function CampoDescripcion({ id, valorInicial }: { id: string; valorInicial: stri
   )
 }
 
+/**
+ * La alícuota de IVA propia del artículo, el mismo control en el alta y en la
+ * ficha. Vacío = la del local (`ConfiguracionFiscal.alicuotaPorDefecto`). Sólo
+ * se dibuja para un responsable inscripto: quien no discrimina IVA no tiene qué
+ * elegir. Un texto y no un select porque el vacío es un valor con significado y
+ * la lista válida la valida el servidor (`ALICUOTA_INVALIDA`) — el mismo cartel
+ * que cualquier otro error de este formulario.
+ */
+function CampoAlicuota({ id, valorInicial }: { id: string; valorInicial: string }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>Alícuota de IVA (opcional)</Label>
+      <Input
+        id={id}
+        name="alicuotaIva"
+        inputMode="decimal"
+        autoComplete="off"
+        defaultValue={valorInicial}
+        placeholder="La del local"
+        aria-describedby={`${id}-ayuda`}
+        className="h-10 rounded-[9px]"
+      />
+      <p id={`${id}-ayuda`} className="text-[11px] leading-[1.4] text-muted-foreground">
+        0, 2,5, 5, 10,5, 21 o 27 %. Vacío, usa la del local.
+      </p>
+    </div>
+  )
+}
+
+/** '10.5' (como sale de la base) → '10,5' (como se tipea acá). */
+const alicuotaParaMostrar = (a: string | null) => (a ?? '').replace('.', ',')
+
 export function FormularioDeAlta({
   proximoSku,
   arbol,
   puedeCostos,
+  mostrarAlicuota,
 }: {
   proximoSku: string
   arbol: RamaConHijas[]
   puedeCostos: boolean
+  /** Sólo un responsable inscripto elige la alícuota por artículo. */
+  mostrarAlicuota: boolean
 }) {
   // El aviso va por toast, además del cartel inline: el cartel vive debajo de
   // "Datos del artículo" y el botón arriba (Topbar) o en un pie fijo
@@ -350,6 +385,9 @@ export function FormularioDeAlta({
               />
             </div>
             <CampoDescripcion id="descripcion" valorInicial={valores?.descripcion ?? ''} />
+            {mostrarAlicuota && (
+              <CampoAlicuota id="alicuotaIva" valorInicial={valores?.alicuotaIva ?? ''} />
+            )}
             {/* El par de selectores vive en su propio componente desde el ciclo
                 de la categoría en la ficha: la ficha usa el MISMO, que es lo
                 que impide que las dos pantallas vuelvan a divergir. */}
@@ -556,6 +594,8 @@ export function FichaDeArticulo({
   sku,
   precio,
   moneda,
+  mostrarAlicuota,
+  alicuotaIva,
   arbol,
   categoriaId,
   metricas,
@@ -575,6 +615,10 @@ export function FichaDeArticulo({
   sku: string
   precio: string
   moneda: 'ARS' | 'USD'
+  /** Sólo un responsable inscripto elige la alícuota por artículo. */
+  mostrarAlicuota: boolean
+  /** La propia del artículo ('10.5'), o `null` si usa la del local. */
+  alicuotaIva: string | null
   arbol: RamaConHijas[]
   categoriaId: string | null
   /** La fila de tiles, a TODO el ancho y arriba de las dos columnas (Juice,
@@ -712,6 +756,9 @@ export function FichaDeArticulo({
                         <Input id="e-nombre" name="nombre" defaultValue={nombre} required className="h-10 rounded-[9px]" />
                       </div>
                       <CampoDescripcion id="e-descripcion" valorInicial={descripcion} />
+                      {mostrarAlicuota && (
+                        <CampoAlicuota id="e-alicuotaIva" valorInicial={alicuotaParaMostrar(alicuotaIva)} />
+                      )}
                       <div className="flex flex-col gap-2">
                         <Label htmlFor="e-precio">Precio de venta</Label>
                         {/* Mismo componente que el alta, no una segunda

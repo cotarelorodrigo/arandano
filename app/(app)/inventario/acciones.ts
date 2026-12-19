@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { Prisma } from '@/generated/prisma/client'
 import type { Moneda } from '@/generated/prisma/client'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { exigirPermiso, puede } from '@/lib/permisos/guarda'
@@ -22,6 +23,8 @@ import {
 import { ingresarStock, corregirStock, cargarCosto, darDeBajaUnidad } from '@/lib/inventario/stock'
 import { prenderSerie, apagarSerie, identificarUnidad } from '@/lib/inventario/unidades'
 import { ErrorDeInventario } from '@/lib/inventario/errores'
+import { ErrorFiscal } from '@/lib/facturacion/errores'
+import { alicuotaDeTexto } from '@/lib/facturacion/alicuotas'
 import { aDecimal, aDecimalOpcional, ErrorDeFormato } from '@/lib/formato/numeros'
 import { esUuid } from '@/lib/uuid'
 import { calcularSaldos, detalleDeMovimiento, textoDeMotivo, CAMBIO_SIN_STOCK } from './historial'
@@ -51,6 +54,8 @@ export type ValoresDelAlta = {
   stockInicial: string
   costoUnitario: string
   facturaProveedor: string
+  /** Sólo viaja si el formulario ofreció el campo (responsable inscripto). */
+  alicuotaIva?: string
 }
 
 export type EstadoInventario = {
@@ -105,7 +110,31 @@ function traducir(e: unknown): EstadoInventario {
   if (e instanceof ErrorDeInventario || e instanceof ErrorDeFormato) {
     return { error: e.message, aviso: null }
   }
+  // La alícuota inválida es lo único fiscal que se corrige tipeando distinto;
+  // cualquier otro ErrorFiscal no nace en este formulario y sigue siendo un bug.
+  if (e instanceof ErrorFiscal && e.codigo === 'ALICUOTA_INVALIDA') {
+    return { error: e.message, aviso: null }
+  }
   throw e
+}
+
+/**
+ * La alícuota del formulario: `undefined` si el campo no viajó (el local no
+ * discrimina IVA, la edición no la toca), `null` si vino vacío ("usa la del
+ * local") y el `Decimal` si es una de `ALICUOTAS`.
+ */
+function alicuotaDe(datos: FormData): Prisma.Decimal | null | undefined {
+  if (!datos.has('alicuotaIva')) return undefined
+  const crudo = texto(datos, 'alicuotaIva')
+  if (crudo === '') return null
+  const valida = alicuotaDeTexto(crudo)
+  if (valida === null) {
+    throw new ErrorFiscal(
+      'ALICUOTA_INVALIDA',
+      'La alícuota de IVA tiene que ser 0, 2,5, 5, 10,5, 21 o 27 %. Dejala vacía para usar la del local.',
+    )
+  }
+  return new Prisma.Decimal(valida)
 }
 
 const texto = (datos: FormData, campo: string) => String(datos.get(campo) ?? '').trim()
@@ -171,8 +200,10 @@ export async function altaArticulo(
     // el mismo name. Los vacíos se descartan acá —la lista arranca con una
     // fila en blanco y quien no la usa no debería recibir un IMEI_VACIO.
     const imeis = datos.getAll('imeis').map(String).filter((i) => i.trim() !== '')
+    const alicuotaIva = alicuotaDe(datos)
     const creado = await comoPuede('ARTICULOS_CREAR', async (tenantId, usuarioId) =>
       crearArticulo({
+        alicuotaIva,
         tenantId,
         usuarioId,
         nombre: texto(datos, 'nombre'),
@@ -234,6 +265,7 @@ function valoresDelAlta(datos: FormData): ValoresDelAlta {
     stockInicial: texto(datos, 'stockInicial'),
     costoUnitario: texto(datos, 'costoUnitario'),
     facturaProveedor: texto(datos, 'facturaProveedor'),
+    alicuotaIva: datos.has('alicuotaIva') ? texto(datos, 'alicuotaIva') : undefined,
   }
 }
 
@@ -250,9 +282,11 @@ export async function guardarArticulo(
     // traduce P2007/P2023 con `traducirErrorDeBase` en su propio catch, igual
     // que ya hacen `bajaArticulo` y `reactivarArticuloAccion` más abajo en
     // este archivo, sin guard previo.
+    const alicuotaIva = alicuotaDe(datos)
     await comoPuede('ARTICULOS_EDITAR', (tenantId) =>
       editarArticulo({
         tenantId,
+        alicuotaIva,
         articuloId,
         nombre: texto(datos, 'nombre'),
         descripcion: texto(datos, 'descripcion'),

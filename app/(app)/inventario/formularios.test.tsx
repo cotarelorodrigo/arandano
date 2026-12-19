@@ -44,11 +44,16 @@ function valorDeHidden(html: string, name: string): string | null {
   return tag.match(/value="([^"]*)"/)?.[1] ?? null
 }
 
-async function renderAlta(arbol = ARBOL, puedeCostos = true) {
+async function renderAlta(arbol = ARBOL, puedeCostos = true, mostrarAlicuota = false) {
   const { FormularioDeAlta } = await import('./formularios')
   return renderToStaticMarkup(
     <SidebarProvider>
-      <FormularioDeAlta proximoSku="A-0043" arbol={arbol} puedeCostos={puedeCostos} />
+      <FormularioDeAlta
+        proximoSku="A-0043"
+        arbol={arbol}
+        puedeCostos={puedeCostos}
+        mostrarAlicuota={mostrarAlicuota}
+      />
     </SidebarProvider>,
   )
 }
@@ -60,6 +65,8 @@ async function renderFicha(
     puedeEditar: boolean
     puedeBorrar: boolean
     moneda: 'ARS' | 'USD'
+    mostrarAlicuota: boolean
+    alicuotaIva: string | null
   }> = {},
 ) {
   const { FichaDeArticulo } = await import('./formularios')
@@ -74,6 +81,8 @@ async function renderFicha(
         sku="000412"
         precio="12000"
         moneda={extra.moneda ?? 'ARS'}
+        mostrarAlicuota={extra.mostrarAlicuota ?? false}
+        alicuotaIva={extra.alicuotaIva ?? null}
         arbol={ARBOL}
         categoriaId={categoriaId}
         desactivado={extra.desactivado ?? false}
@@ -105,6 +114,16 @@ describe('FormularioDeAlta', () => {
     expect(control).toContain('maxLength="500"')
     expect(control).not.toContain('required')
     expect(html).toContain('El bot la usa para encontrarlo.')
+  })
+
+  // Task 9 del plan de facturación 2: sólo quien discrimina IVA la ve. La
+  // decisión es de la pantalla; el motor acepta el campo siempre.
+  it('la alícuota de IVA se ofrece a un responsable inscripto y no a los demás', async () => {
+    const ri = await renderAlta(ARBOL, true, true)
+    expect(ri).toMatch(/<input[^>]*name="alicuotaIva"[^>]*>/)
+    expect(ri).toContain('la del local')
+    const otros = await renderAlta(ARBOL, true, false)
+    expect(otros).not.toContain('name="alicuotaIva"')
   })
 
   // Task 3 del rediseño: las tres cards del relevamiento.
@@ -915,6 +934,8 @@ describe('/inventario/[id]: la composición de Juice', () => {
           sku="1"
           precio="1"
           moneda="ARS"
+          mostrarAlicuota={false}
+          alicuotaIva={null}
           arbol={ARBOL}
           categoriaId={null}
           desactivado={false}
@@ -948,5 +969,26 @@ describe('/inventario/[id]: la composición de Juice', () => {
     expect(html).toMatch(/<form[^>]*class="[^"]*lg:flex-row lg:flex-wrap lg:items-center/)
     expect(html).toContain('lg:w-[220px]')
     expect(html).toContain('lg:order-last lg:basis-full')
+  })
+})
+
+describe('FichaDeArticulo: alícuota de IVA (Task 9 del plan de facturación 2)', () => {
+  it('para un responsable inscripto muestra el valor actual del artículo', async () => {
+    const html = await renderFicha(null, { mostrarAlicuota: true, alicuotaIva: '10.5' })
+    const control = html.match(/<input[^>]*name="alicuotaIva"[^>]*>/)?.[0]
+    expect(control, 'no hay campo de alícuota').toBeDefined()
+    expect(control).toContain('value="10,5"')
+  })
+
+  it('sin alícuota propia el campo queda vacío: usa la del local', async () => {
+    const html = await renderFicha(null, { mostrarAlicuota: true, alicuotaIva: null })
+    const control = html.match(/<input[^>]*name="alicuotaIva"[^>]*>/)?.[0]
+    expect(control).toBeDefined()
+    expect(control).toContain('value=""')
+  })
+
+  it('para quien no discrimina IVA no hay campo', async () => {
+    const html = await renderFicha(null, { mostrarAlicuota: false, alicuotaIva: '21' })
+    expect(html).not.toContain('name="alicuotaIva"')
   })
 })

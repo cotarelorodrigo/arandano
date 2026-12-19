@@ -18,6 +18,8 @@ export type EntradaCrearArticulo = {
   nombre: string
   /** Opcional: sin ella el artículo nace con la descripción vacía. */
   descripcion?: string
+  /** Alícuota de IVA propia; `null` o ausente = usa la del local. */
+  alicuotaIva?: Decimal | null
   tipo: 'PRODUCTO' | 'SERVICIO'
   precio: Decimal
   sku?: string
@@ -397,6 +399,7 @@ export async function crearArticulo(
         const articulo = await tx.articulo.create({
           data: {
             tenantId, sku, nombre, descripcion, tipo, precio,
+            alicuotaIva: entrada.alicuotaIva ?? null,
             moneda: entrada.moneda ?? 'ARS',
             categoria: rama.texto,
             categoriaId: rama.id,
@@ -533,6 +536,14 @@ export async function editarArticulo(entrada: {
   descripcion: string
   sku: string
   precio: Decimal
+  /**
+   * La alícuota de IVA propia: `null` la vacía ("usa la del local") y
+   * `undefined` la deja como está. A diferencia de `categoriaId`, acá el
+   * descuido SÍ tiene un valor seguro: el formulario de un local que no
+   * discrimina IVA no manda el campo, y esa edición no puede borrar en
+   * silencio la alícuota que el artículo ya tenía.
+   */
+  alicuotaIva?: Decimal | null
   categoriaId: string | null
   /**
    * Requerida y no opcional, por la misma razón que `categoriaId`: un
@@ -570,7 +581,10 @@ export async function editarArticulo(entrada: {
       // `codigo`. Contar filas afectadas deja decirlo con el error del módulo.
       const { count } = await tx.articulo.updateMany({
         where: { id: articuloId },
-        data: { nombre, descripcion, sku, precio, moneda, categoriaId: rama.id, categoria: rama.texto },
+        data: {
+          nombre, descripcion, sku, precio, moneda, categoriaId: rama.id, categoria: rama.texto,
+          ...(entrada.alicuotaIva !== undefined && { alicuotaIva: entrada.alicuotaIva }),
+        },
       })
       if (count === 0) {
         throw new ErrorDeInventario(

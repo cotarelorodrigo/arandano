@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { puedeConSesion } from '@/lib/permisos/guarda'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
+import { configuracionFiscal, discriminaIva } from '@/lib/facturacion/configuracion'
 import { FichaDeArticulo, MoverStock, CargarCosto, BotonExportarCsv } from '../formularios'
 import { CardDeUnidades, SwitchDeSerie } from '../unidades'
 import { calcularSaldos, filaDeMovimiento, HistorialDeMovimientos } from '../historial'
@@ -312,6 +313,9 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
   const puedeCostos = await puedeConSesion(sesion, 'COSTOS')
   const puedeBorrar = await puedeConSesion(sesion, 'ARTICULOS_BORRAR')
   const esProducto = articulo.tipo === 'PRODUCTO'
+  // Sólo se consulta si hay formulario de edición que lo use. El campo de la
+  // alícuota se ve únicamente si el local es responsable inscripto.
+  const mostrarAlicuota = puedeEditar && discriminaIva(await configuracionFiscal(sesion.tenant.id))
 
   // Seis meses de sobra para "Cómo se movió": agregarVentasPorMes() sólo usa
   // los últimos 6, así que traer un poco más de margen (7) cubre el borde de
@@ -653,6 +657,8 @@ export default async function DetalleDeArticulo({ params }: { params: Promise<{ 
       sku={articulo.sku}
       precio={articulo.precio.toString()}
       moneda={articulo.moneda}
+      mostrarAlicuota={mostrarAlicuota}
+      alicuotaIva={articulo.alicuotaIva ? articulo.alicuotaIva.toString() : null}
       arbol={arbol}
       categoriaId={articulo.categoriaId}
       metricas={metricas}

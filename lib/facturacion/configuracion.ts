@@ -1,7 +1,7 @@
 import { Prisma } from '@/generated/prisma/client'
 import type { CondicionFiscal, EstadoFiscal } from '@/generated/prisma/client'
 import { enTransaccionDeTenant } from '@/lib/tenant/transaccion'
-import { ALICUOTAS } from './alicuotas'
+import { alicuotaDeTexto } from './alicuotas'
 import { normalizarCuit } from './cuit'
 import { ErrorFiscal } from './errores'
 
@@ -56,6 +56,16 @@ export function puedeFacturar(c: ConfiguracionFiscalDelLocal | null): boolean {
   return c !== null && c.estado === 'VERIFICADA' && c.delegacionAceptadaEn !== null
 }
 
+/**
+ * Si la pantalla le ofrece al local elegir la alícuota de IVA de cada artículo:
+ * sólo al responsable inscripto, el único que discrimina IVA. Es una decisión
+ * de la pantalla, no del motor de artículos, que acepta el campo siempre —un
+ * local puede cambiar de condición y su alícuota cargada tiene que sobrevivir—.
+ */
+export function discriminaIva(c: Pick<ConfiguracionFiscalDelLocal, 'condicion'> | null): boolean {
+  return c?.condicion === 'RESPONSABLE_INSCRIPTO'
+}
+
 export async function configuracionFiscal(
   tenantId: string,
 ): Promise<ConfiguracionFiscalDelLocal | null> {
@@ -78,8 +88,8 @@ function leerPuntoDeVenta(texto: string): number {
 }
 
 function leerAlicuota(texto: string | undefined): Prisma.Decimal {
-  const limpio = (texto ?? '').trim().replace(',', '.')
-  if (!(ALICUOTAS as readonly string[]).includes(limpio)) {
+  const limpio = alicuotaDeTexto(texto)
+  if (limpio === null) {
     throw new ErrorFiscal(
       'ALICUOTA_INVALIDA',
       'Elegí la alícuota de IVA que usás por defecto: 0, 2,5, 5, 10,5, 21 o 27 %.',

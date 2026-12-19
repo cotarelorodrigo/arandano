@@ -1695,3 +1695,85 @@ describe('cargarCostoAccion', () => {
     expect(csv).toMatch(/Costo cargado.*—/)
   })
 })
+
+// Task 9 del plan de facturación 2: la alícuota de IVA del artículo, del
+// formulario a la columna. Vacío = NULL ("usa la del local").
+describe('la alícuota de IVA del artículo', () => {
+  async function alicuotaDe(id: string): Promise<string | null> {
+    const { rows } = await owner.query(`SELECT alicuota_iva FROM articulos WHERE id = $1`, [id])
+    return rows[0].alicuota_iva === null ? null : new Prisma.Decimal(rows[0].alicuota_iva).toString()
+  }
+
+  function edicion(id: string, alicuota?: string): FormData {
+    const datos = new FormData()
+    datos.set('articuloId', id)
+    datos.set('nombre', 'Con alícuota')
+    datos.set('sku', `IVA-${id.slice(0, 8)}`)
+    datos.set('precio', '2500')
+    datos.set('moneda', 'ARS')
+    if (alicuota !== undefined) datos.set('alicuotaIva', alicuota)
+    return datos
+  }
+
+  it('guardar "10,5" deja 10.5', async () => {
+    estado.cookie = cookieDuenio
+    const id = await crearArticuloDePrueba('Alícuota con coma')
+    const r = await guardarArticulo(INICIAL, edicion(id, '10,5'))
+    expect(r.error).toBeNull()
+    expect(await alicuotaDe(id)).toBe('10.5')
+  })
+
+  it('vaciar el campo deja NULL', async () => {
+    estado.cookie = cookieDuenio
+    const id = await crearArticuloDePrueba('Alícuota vaciada')
+    await guardarArticulo(INICIAL, edicion(id, '21'))
+    expect(await alicuotaDe(id)).toBe('21')
+    const r = await guardarArticulo(INICIAL, edicion(id, ''))
+    expect(r.error).toBeNull()
+    expect(await alicuotaDe(id)).toBeNull()
+  })
+
+  it('"19" se rechaza en el formulario y no toca la fila', async () => {
+    estado.cookie = cookieDuenio
+    const id = await crearArticuloDePrueba('Alícuota inventada')
+    await guardarArticulo(INICIAL, edicion(id, '27'))
+    const r = await guardarArticulo(INICIAL, edicion(id, '19'))
+    expect(r.error).toMatch(/alícuota/i)
+    expect(await alicuotaDe(id)).toBe('27')
+  })
+
+  // El formulario de un local que no discrimina IVA no manda el campo: una
+  // edición no puede borrar en silencio la alícuota que ya tenía.
+  it('una edición que no manda el campo no toca la alícuota', async () => {
+    estado.cookie = cookieDuenio
+    const id = await crearArticuloDePrueba('Alícuota intacta')
+    await guardarArticulo(INICIAL, edicion(id, '5'))
+    const r = await guardarArticulo(INICIAL, edicion(id))
+    expect(r.error).toBeNull()
+    expect(await alicuotaDe(id)).toBe('5')
+  })
+
+  it('el alta la guarda, y un valor inválido devuelve el error con lo tipeado', async () => {
+    estado.cookie = cookieDuenio
+    const datos = new FormData()
+    datos.set('nombre', 'Alta con IVA reducido')
+    datos.set('tipo', 'PRODUCTO')
+    datos.set('precio', '100')
+    datos.set('moneda', 'ARS')
+    datos.set('alicuotaIva', '10,5')
+    expect((await altaArticulo(INICIAL, datos)).error).toBeNull()
+    const a = await buscarPorNombre('Alta con IVA reducido')
+    expect(await alicuotaDe(a!.id)).toBe('10.5')
+
+    const mala = new FormData()
+    mala.set('nombre', 'Alta con IVA inventado')
+    mala.set('tipo', 'PRODUCTO')
+    mala.set('precio', '100')
+    mala.set('moneda', 'ARS')
+    mala.set('alicuotaIva', '19')
+    const r = await altaArticulo(INICIAL, mala)
+    expect(r.error).toMatch(/alícuota/i)
+    expect(r.valores?.alicuotaIva).toBe('19')
+    await expect(buscarPorNombre('Alta con IVA inventado')).resolves.toBeNull()
+  })
+})
