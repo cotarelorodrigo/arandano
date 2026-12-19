@@ -4240,7 +4240,7 @@ Y del producto:
   `/srv/arandano/prod/.env` (la app las lee por `env_file`; el compose no
   cambia). Eso deja configurar y verificar; facturar es el plan 2.
   Vigilar el vencimiento del certificado. Que el contador revise la regla de
-  reparto del importe entre alícuotas antes del plan 2.
+  reparto del importe entre alícuotas ~~antes del plan 2~~ *(reencuadrado el 2026-12-19: condición para encender la facturación en producción)*.
 
   **Qué quedó del plan 2.** La emisión desde el cobro, en `lib/facturacion/`:
   el cajero marca "Facturar" al cobrar y la venta se cobra primero, la factura
@@ -4275,13 +4275,22 @@ Y del producto:
   - **Certificado de producción con el CUIT personal del dueño** y las cuatro
     `ARCA_*` en `/srv/arandano/prod/.env`. Hasta entonces producción factura
     apagado. **Vigilar su vencimiento** (punto único de falla).
-  - **Verificación manual en dev, después del merge** (el stack de dev monta
-    `/root/arandano`, no el worktree): configurar un local monotributo contra
-    homologación, confirmarlo con `npm run delegaciones -- --aceptar`, cobrar con
-    "Facturar", ver el CAE en el detalle y forzar un reintento cortando la red
-    del contenedor. No se hizo; lo observado se anota acá.
+  - **Verificación manual en dev, después del merge a main** (el stack de dev
+    monta `/root/arandano`, no el worktree). Entorno: stack `arandano-dev`,
+    `.env.dev`, ARCA homologación (`ARCA_ENVIRONMENT=test`). Pasos: configurar
+    un local monotributo en `/facturacion` → `npm run delegaciones -- --aceptar
+    <subdominio> <cuit>` → "Verificar" → cobrar con "Facturar" → ver el CAE en
+    el detalle de la venta → forzar un reintento cortando la red del
+    contenedor. No se hizo; lo observado se anota acá.
   - **Corrida del test de integración** (no se ejecutó, la hace el dueño):
-    `ARCA_INTEGRACION=1 ARCA_CUIT_REPRESENTADO_DE_PRUEBA=<cuit> npx vitest run lib/facturacion/arca.integracion.test.ts`.
+    el comando de la cabecera del test, con las credenciales de `.env.dev`:
+
+    ```
+    ARCA_CUIT_REPRESENTADO_DE_PRUEBA=<cuit> ARCA_INTEGRACION=1 \
+      node --env-file=/root/arandano/.env.dev node_modules/.bin/vitest run lib/facturacion/arca.integracion.test.ts
+    ```
+
+    `DATABASE_URL` tiene que apuntar a `@100.64.81.63:5433`: la de `.env.dev` dice `@postgres:5432`, que desde el host no resuelve y falla como "WSAA session store get failed". Como `--env-file` no pisa lo ya presente en el entorno, se antepone `DATABASE_URL=<la de .env.dev con @100.64.81.63:5433>`.
     Es la primera emisión representando contra homologación (ver *Lo primero que
     hay que verificar* del spec).
   - **Plan 3**: la nota de crédito al anular una venta facturada, que levanta

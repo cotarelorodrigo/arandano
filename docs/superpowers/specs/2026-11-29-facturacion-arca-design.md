@@ -465,9 +465,14 @@ delegación la inicia el local (decisión 5).
 **Pendiente (2026-12-19): emitir representando, contra homologación.** El test
 de integración `lib/facturacion/arca.integracion.test.ts` ("emite una Factura
 C…") no se corrió: lo corre el dueño, porque necesita su certificado y un CUIT
-representado. Comando:
-`ARCA_INTEGRACION=1 ARCA_CUIT_REPRESENTADO_DE_PRUEBA=<cuit> npx vitest run lib/facturacion/arca.integracion.test.ts`
-(con las `ARCA_*` de homologación de `.env.dev` cargadas). Hasta que corra,
+representado. Comando (el de la cabecera del test, con las credenciales de `.env.dev`):
+
+```
+ARCA_CUIT_REPRESENTADO_DE_PRUEBA=<cuit> ARCA_INTEGRACION=1 \
+  node --env-file=/root/arandano/.env.dev node_modules/.bin/vitest run lib/facturacion/arca.integracion.test.ts
+```
+
+`DATABASE_URL` tiene que apuntar a `@100.64.81.63:5433`: la de `.env.dev` dice `@postgres:5432`, que desde el host no resuelve y falla como "WSAA session store get failed". Como `--env-file` no pisa lo ya presente en el entorno, se antepone `DATABASE_URL=<la de .env.dev con @100.64.81.63:5433>`. Hasta que corra,
 emitir representando no tiene prueba real; no es un resultado.
 
 El resultado se anota en el plan, y si contradice lo que este spec
