@@ -30,6 +30,9 @@ export type CodigoErrorFiscal =
   | 'CONFIRMACION_FALTA'
   // ARCA no contestó. No dice nada sobre la configuración del local.
   | 'ARCA_NO_RESPONDE'
+  // La venta no se puede traducir a un comprobante: nada cobrado, o lo
+  // cobrado no tiene ítems entre los que repartirse.
+  | 'IMPORTE_INVALIDO'
 
 /** Con código y no sólo con mensaje, por lo mismo que `ErrorDeCotizacion`: la
  *  action tiene que distinguir los casos sin parsear el texto. El mensaje es el

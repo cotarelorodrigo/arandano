@@ -55,3 +55,28 @@ export type PuertoArca = {
     tipoDeComprobante: number
   }): Promise<number>
 }
+
+/**
+ * Lo que ARCA necesita saber de quien recibe la factura. Tipos propios, sin
+ * nada de `facturas`: `arca.ts` los traduce.
+ */
+export type Receptor = {
+  condicion: 'CONSUMIDOR_FINAL' | 'MONOTRIBUTO' | 'RESPONSABLE_INSCRIPTO' | 'EXENTO' | 'NO_ALCANZADO'
+  // Obligatorio salvo para CONSUMIDOR_FINAL.
+  documento: { tipo: 'CUIT' | 'DNI'; numero: string } | null
+}
+
+/** Una línea del comprobante. `alicuota` es texto ('21', '10.5'); null = sin IVA (clase C). */
+export type ItemFiscal = { descripcion: string; centavos: number; alicuota: string | null }
+
+/** Todo lo que se le pide a ARCA para una factura, en enteros (centavos). */
+export type PedidoDeFactura = {
+  emisor: 'MONOTRIBUTO' | 'RESPONSABLE_INSCRIPTO' | 'EXENTO' | 'NO_ALCANZADO'
+  puntoDeVenta: number
+  // YYYY-MM-DD, hora de Argentina.
+  fecha: string
+  concepto: 'PRODUCTOS' | 'SERVICIOS' | 'PRODUCTOS_Y_SERVICIOS'
+  receptor: Receptor
+  items: ItemFiscal[]
+  totalCentavos: number
+}
