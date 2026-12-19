@@ -169,9 +169,10 @@ export function RevisaTuMail({ email }: { email: string }) {
  * nuevo" pasa por `reenviarConfirmacion` (spec, *Después de mandar*: "Lo mismo
  * hace el 'Probá de nuevo' cuando Knock falla"), que responde ok para
  * cualquier mail; con eso se pasa a "Revisá tu mail".
+ *
+ * El texto del error de la action (MENSAJE_ENVIO) no se repite: el título ya
+ * lo dice, y lo útil al lado del botón es revisar el mail tipeado.
  */
-// El texto del error de la action (MENSAJE_ENVIO) no se repite: el título ya
-// lo dice, y lo útil al lado del botón es revisar el mail tipeado.
 export function NoSalioElMail({ email }: { email: string }) {
   const [enviado, setEnviado] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)

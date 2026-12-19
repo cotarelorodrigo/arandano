@@ -61,7 +61,11 @@ const SUBDOMINIO_INVALIDO = 'Esa dirección no se puede usar. Probá con otra.'
  */
 export async function confirmarRegistro(estado: EstadoConfirmacion, datos: FormData): Promise<EstadoConfirmacion> {
   const token = datos.get('token')
-  // Presente sólo en el reintento: el botón de la primera tarjeta no lo manda.
+  // Lo manda el form de otra dirección, no el botón de la primera tarjeta. Pero
+  // se acepta también en un primer POST, a propósito: no hay estado de
+  // servidor que recuerde que hubo un "tomado", y no hace falta — el token ya
+  // prueba que el mail es suyo, así que elegir la dirección con él no le da a
+  // nadie algo que no tenga. `confirmar` la valida igual.
   const nuevo = datos.get('subdominio')
   const r = await confirmar(typeof token === 'string' ? token : '', typeof nuevo === 'string' ? nuevo : null)
 

@@ -116,9 +116,10 @@ arandano.app, *.arandano.app {
 	#
 	# `header_up X-Forwarded-For` REEMPLAZA el header, no appendea: la app lo
 	# lee con el `getIp` de Better Auth, que sólo resuelve UN hop (ver
-	# test/caddyfile.test.ts, que mide las dos ramas contra este archivo). Si el
-	# header viniera vacío, Caddy lo borra y la app cae al cupo compartido
-	# `sin-ip`: más restrictivo, nunca más abierto.
+	# test/caddyfile.test.ts, que mide las dos ramas contra este archivo). Si
+	# `CF-Connecting-IP` viniera vacío, el `X-Forwarded-For` llega vacío o no
+	# llega; `getIp` da null y la app cae al cupo compartido `sin-ip`: más
+	# restrictivo, nunca más abierto.
 	#
 	# POR QUÉ UN MATCHER Y NO `servers { trusted_proxies … client_ip_headers }`.
 	# La opción global es por listener, no por site: alcanzaría también a

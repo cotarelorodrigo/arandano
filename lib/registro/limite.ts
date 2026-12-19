@@ -39,8 +39,10 @@ export function registroBloqueado(clave: string, ahora: number = Date.now()): bo
  * Knock caído no se queda sin registro.
  *
  * Que una validación no gaste cupo deja que un bot mande formularios inválidos
- * sin freno; no cuesta nada, porque un formulario inválido no llega ni a la
- * base ni a Knock.
+ * sin freno; cuesta poco, porque un formulario inválido no escribe nada, no
+ * llega a scrypt ni a Knock, y a la base va como mucho con dos lecturas
+ * baratas: `subdominio_disponible` (lo mismo que el chequeo en vivo, que
+ * tampoco tiene freno) y el plan elegido en `planes_comerciales`.
  */
 export async function conFreno<T extends { ok: boolean }>(
   clave: string,
