@@ -40,6 +40,7 @@ describe('avisosPorKnock', () => {
     const e = await avisosPorKnock().enviar('w', dest, {}).catch((x: Error) => x)
     expect(e).toBeInstanceOf(Error)
     expect((e as Error).message).toContain('422')
+    expect((e as Error).message).not.toContain('bad')
     expect((e as Error).message).not.toContain('flor@ejemplo.test')
   })
 
@@ -53,6 +54,21 @@ describe('avisosPorKnock', () => {
     fetchMock.mockRejectedValue(new Error('boom flor@ejemplo.test'))
     const e = await avisosPorKnock().enviar('w', dest, {}).catch((x: Error) => x)
     expect((e as Error).message).not.toContain('flor@ejemplo.test')
+    expect((e as Error).message).toMatch(/Knock no respondió/)
+    expect((e as Error).message).toContain('w')
+  })
+
+  it('un timeout deja el nombre del error y el workflow', async () => {
+    fetchMock.mockRejectedValue(new DOMException('x', 'TimeoutError'))
+    const e = await avisosPorKnock().enviar('confirmar-registro', dest, {}).catch((x: Error) => x)
+    expect((e as Error).message).toContain('TimeoutError')
+    expect((e as Error).message).toContain('confirmar-registro')
+  })
+
+  it('recorta la clave: un salto de línea en el .env no rompe el header', async () => {
+    vi.stubEnv('KNOCK_API_KEY', '  sk_test\n')
+    await avisosPorKnock().enviar('w', dest, {})
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer sk_test')
   })
 })
 

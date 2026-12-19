@@ -20,7 +20,8 @@ import type { PuertoAvisos } from './puerto'
 export function avisosPorKnock(): PuertoAvisos {
   return {
     async enviar(workflow, destinatario, datos) {
-      const clave = process.env.KNOCK_API_KEY
+      // trim: un salto de línea pegado en el .env rompería el header Authorization.
+      const clave = process.env.KNOCK_API_KEY?.trim()
       if (!clave) throw new Error('Falta KNOCK_API_KEY: no se puede enviar el aviso')
 
       let respuesta: Response

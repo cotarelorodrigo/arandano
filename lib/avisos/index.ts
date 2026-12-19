@@ -13,6 +13,8 @@ export function avisos(): PuertoAvisos {
 
 /**
  * Sólo para tests: pone un doble (`test/avisos-falso.ts`) y `null` lo saca.
+ * Es sólo para tests: el código de la app debería recibir el puerto como
+ * parámetro (como lib/suscripcion), con `avisos()` como valor por defecto.
  * Vive acá y no en un `vi.mock` para que el test no dependa de la ruta del
  * módulo que importa `avisos()`.
  */
