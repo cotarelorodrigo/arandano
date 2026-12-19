@@ -33,6 +33,20 @@ export type CodigoErrorFiscal =
   // La venta no se puede traducir a un comprobante: nada cobrado, o lo
   // cobrado no tiene ítems entre los que repartirse.
   | 'IMPORTE_INVALIDO'
+  // ARCA no está en el plan del local.
+  | 'SIN_PLAN'
+  // El local no tiene la facturación verificada y confirmada (`puedeFacturar`).
+  | 'SIN_VERIFICAR'
+  // La venta está anulada: no se le emite factura.
+  | 'VENTA_ANULADA'
+  // La venta (o el comprobante) no existe, o es de otro local: RLS no deja
+  // distinguir los dos casos, y el mensaje tampoco tiene por qué.
+  | 'VENTA_INEXISTENTE'
+  // El comprobante ya está resuelto (autorizado, rechazado, cerrado o en
+  // conflicto): no hay nada que reintentar.
+  | 'NO_REINTENTABLE'
+  // `validar` rechazó el pedido antes de crear la fila: nada se emitió.
+  | 'DATOS_DE_FACTURA'
 
 /** Con código y no sólo con mensaje, por lo mismo que `ErrorDeCotizacion`: la
  *  action tiene que distinguir los casos sin parsear el texto. El mensaje es el

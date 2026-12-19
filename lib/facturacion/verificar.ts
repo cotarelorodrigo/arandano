@@ -13,7 +13,9 @@ export type ResultadoDeVerificar =
 // Los tres textos que lee el dueño del local (plan 1, Task 5). El segundo
 // existe porque la delegación tiene un paso de Arándano y ARCA contesta lo
 // mismo en los dos casos: lo único que los distingue es si el local ya avisó.
-const FALTA_DELEGAR =
+// Exportado: el motor de comprobantes lo deja en la configuración cuando ARCA
+// deja de autorizar una emisión, con el mismo texto que la verificación.
+export const FALTA_DELEGAR =
   'ARCA todavía no nos deja facturar por tu CUIT. Falta que delegues el servicio Facturación Electrónica a Arándano desde el Administrador de Relaciones.'
 const FALTA_ARANDANO =
   'Ya recibimos tu aviso. Falta que Arándano acepte la delegación de su lado; te avisamos cuando esté. Si pasaron más de 48 horas, escribinos.'
