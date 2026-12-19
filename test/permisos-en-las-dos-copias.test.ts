@@ -116,11 +116,11 @@ describe('servicio técnico: la ficha guarda sus dos copias con la MISMA expresi
 describe('/ventas/[id]: el permiso se combina con anuladaEn antes de llegar al componente', () => {
   const VENTA = readFileSync('app/(app)/ventas/[id]/page.tsx', 'utf8')
 
-  it('Detalle recibe seOfreceAnular(permiso, anuladaEn), nunca el permiso pelado', () => {
+  it('Detalle recibe seOfreceAnular(permiso, anuladaEn, facturada), nunca el permiso pelado', () => {
     // Task 10: `anuladaEn` viaja en `datos` —lo que devuelve `datosDelDetalle`,
     // extraída del Server Component para poder probar el `select` de los
     // IMEI contra la base—, ya no en `venta.anuladaEn` a secas.
-    expect(VENTA).toContain('ofreceAnular={seOfreceAnular(puedeAnularVenta, datos.anuladaEn)}')
+    expect(VENTA).toContain('ofreceAnular={seOfreceAnular(puedeAnularVenta, datos.anuladaEn, datos.facturada)}')
     expect(VENTA).not.toContain('ofreceAnular={puedeAnularVenta}')
   })
 
@@ -136,8 +136,8 @@ describe('/ventas/[id]: el permiso se combina con anuladaEn antes de llegar al c
   // esta pantalla. El conteo de RENDER en las dos direcciones —con el permiso
   // una aparición, sin él ninguna— vive en `app/(app)/ventas/[id]/page.test.tsx`,
   // que sí puede montar `Detalle`; acá queda lo que aquél no puede ver.
-  it('Detalle recibe seOfreceCorregir(permiso, anuladaEn), nunca el permiso pelado', () => {
-    expect(VENTA).toContain('ofreceCorregir={seOfreceCorregir(puedeEditarVenta, datos.anuladaEn)}')
+  it('Detalle recibe seOfreceCorregir(permiso, anuladaEn, facturada), nunca el permiso pelado', () => {
+    expect(VENTA).toContain('ofreceCorregir={seOfreceCorregir(puedeEditarVenta, datos.anuladaEn, datos.facturada)}')
     expect(VENTA).not.toContain('ofreceCorregir={puedeEditarVenta}')
   })
 
