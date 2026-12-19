@@ -14,7 +14,7 @@
 >
 > **Tampoco muestra los índices únicos escritos a mano en una migración**, por
 > el mismo motivo: `migrate diff` compara contra `schema.prisma`, no contra el
-> SQL de `prisma/migrations/`. Hoy son dos, y los dos son índices únicos
+> SQL de `prisma/migrations/`. Hoy son tres, y los tres son índices únicos
 > PARCIALES que sostienen una invariante que el schema no puede expresar:
 >
 > - `cajas_una_abierta_por_tenant` (`WHERE cerrada_en IS NULL`) — no hay dos
@@ -23,8 +23,11 @@
 >   categorías raíz con el mismo nombre. El `@@unique` que sí está en el schema
 >   lleva `padre_id` adentro, y en Postgres NULL <> NULL, así que a las raíces
 >   no las alcanza.
+> - `comprobantes_una_factura_viva` (`WHERE tipo = 'FACTURA' AND estado IN
+>   (PENDIENTE, INDETERMINADO, AUTORIZADO, EN_CONFLICTO)`) — una venta no tiene
+>   dos facturas vivas.
 >
-> Ninguno de los dos aparece en ninguna parte de este documento.
+> Ninguno de los tres aparece en ninguna parte de este documento.
 
 ```mermaid
 erDiagram
@@ -59,6 +62,7 @@ erDiagram
     text categoria "opcional"
     uuid categoria_id FK "opcional"
     decimal(12,2) precio
+    decimal(4,2) alicuota_iva "opcional"
     moneda moneda
     boolean lleva_serie
     decimal(12,3) stock
@@ -119,6 +123,9 @@ erDiagram
     text notas "opcional"
     boolean acepta_ofertas
     text telefono_clave "opcional"
+    tipo_documento documento_tipo "opcional"
+    text documento_numero "opcional"
+    condicion_receptor condicion_iva "opcional"
     timestamptz(3) creado_en
     timestamptz(3) actualizado_en
   }
@@ -133,6 +140,33 @@ erDiagram
     text estado
     timestamptz(3) fecha_debito
     timestamptz(3) creado_en
+  }
+  comprobantes {
+    uuid id PK
+    uuid tenant_id FK
+    uuid venta_id FK
+    tipo_comprobante tipo
+    estado_comprobante estado
+    text cuit_emisor
+    integer punto_de_venta
+    integer tipo_de_comprobante "opcional"
+    text clase "opcional"
+    integer numero "opcional"
+    text cae "opcional"
+    date cae_vence "opcional"
+    date fecha
+    decimal(12,2) importe
+    condicion_receptor receptor_condicion
+    tipo_documento receptor_doc_tipo "opcional"
+    text receptor_doc_numero "opcional"
+    text qr_url "opcional"
+    jsonb pedido
+    text error "opcional"
+    jsonb motivos "opcional"
+    uuid original_id FK "opcional"
+    uuid pedido_por_id FK
+    timestamptz(3) creado_en
+    timestamptz(3) actualizado_en
   }
   configuraciones_de_canje {
     uuid tenant_id PK, FK
@@ -484,6 +518,7 @@ erDiagram
   categorias |o--o{ categorias : "ON DELETE RESTRICT"
   clientes |o--o{ ventas : "ON DELETE RESTRICT"
   clientes ||--o{ ordenes_de_trabajo : "ON DELETE RESTRICT"
+  comprobantes |o--o{ comprobantes : "ON DELETE RESTRICT"
   conversaciones_bot ||--o{ mensajes_bot : "ON DELETE CASCADE"
   ediciones_venta ||--o{ pagos_archivados : "ON DELETE CASCADE"
   funciones ||--o{ excepciones_de_funcion : "ON DELETE RESTRICT"
@@ -505,6 +540,7 @@ erDiagram
   tenants ||--o{ categorias : "ON DELETE CASCADE"
   tenants ||--o{ clientes : "ON DELETE CASCADE"
   tenants ||--o{ cobros_de_suscripcion : "ON DELETE CASCADE"
+  tenants ||--o{ comprobantes : "ON DELETE CASCADE"
   tenants ||--o{ conversaciones_bot : "ON DELETE CASCADE"
   tenants ||--o{ cotizaciones_del_dolar : "ON DELETE CASCADE"
   tenants ||--o{ ediciones_venta : "ON DELETE CASCADE"
@@ -540,6 +576,7 @@ erDiagram
   users |o--o{ ventas : "ON DELETE RESTRICT"
   users ||--o{ accounts : "ON DELETE CASCADE"
   users ||--o{ cajas : "ON DELETE RESTRICT"
+  users ||--o{ comprobantes : "ON DELETE RESTRICT"
   users ||--o{ cotizaciones_del_dolar : "ON DELETE RESTRICT"
   users ||--o{ ediciones_venta : "ON DELETE RESTRICT"
   users ||--o{ eventos_orden : "ON DELETE RESTRICT"
@@ -552,6 +589,7 @@ erDiagram
   users ||--o{ ventas : "ON DELETE RESTRICT"
   ventas |o--o{ movimientos_stock : "ON DELETE RESTRICT"
   ventas |o--o{ unidades_articulo : "ON DELETE RESTRICT"
+  ventas ||--o{ comprobantes : "ON DELETE RESTRICT"
   ventas ||--o{ ediciones_venta : "ON DELETE CASCADE"
   ventas ||--o{ pagos : "ON DELETE CASCADE"
   ventas ||--o{ venta_items : "ON DELETE CASCADE"
@@ -561,7 +599,9 @@ erDiagram
 
 - **clave_plan**: `BASICO`, `NEGOCIO`, `PROFESIONAL`
 - **condicion_fiscal**: `MONOTRIBUTO`, `RESPONSABLE_INSCRIPTO`, `EXENTO`, `NO_ALCANZADO`
+- **condicion_receptor**: `CONSUMIDOR_FINAL`, `MONOTRIBUTO`, `RESPONSABLE_INSCRIPTO`, `EXENTO`, `NO_ALCANZADO`
 - **direccion_mensaje**: `ENTRANTE`, `SALIENTE`
+- **estado_comprobante**: `PENDIENTE`, `AUTORIZADO`, `RECHAZADO`, `INDETERMINADO`, `EN_CONFLICTO`, `CERRADO_SIN_EMITIR`
 - **estado_fiscal**: `SIN_VERIFICAR`, `VERIFICADA`
 - **estado_orden**: `RECIBIDO`, `EN_DIAGNOSTICO`, `PRESUPUESTADO`, `APROBADO`, `EN_REPARACION`, `LISTO`, `ENTREGADO`, `SIN_REPARACION`, `RECHAZADO`
 - **estado_tenant**: `TRIAL`, `ACTIVO`, `SUSPENDIDO`
@@ -574,6 +614,8 @@ erDiagram
 - **permiso**: `ARTICULOS_CREAR`, `ARTICULOS_EDITAR`, `COSTOS`, `CATEGORIAS`, `VENTAS_ANULAR`, `ORDENES_ANULAR`, `PLANES_PAGO`, `BOT`, `ARTICULOS_BORRAR`, `VENTAS_EDITAR`, `CANJE_VALORES`, `COTIZACION`
 - **rol_usuario**: `DUENO`, `EMPLEADO`
 - **tipo_articulo**: `PRODUCTO`, `SERVICIO`
+- **tipo_comprobante**: `FACTURA`, `NOTA_DE_CREDITO`
+- **tipo_documento**: `CUIT`, `DNI`
 - **tipo_funcion**: `INTERRUPTOR`, `CANTIDAD`
 - **tipo_movimiento_caja**: `INGRESO`, `EGRESO`, `RETIRO`
 
@@ -585,6 +627,7 @@ erDiagram
 - **categorias**: `categorias_tenant_id_padre_id_idx` sobre (`tenant_id`, `padre_id`)
 - **clientes**: `clientes_tenant_id_idx` sobre (`tenant_id`)
 - **clientes**: `clientes_tenant_id_telefono_clave_idx` sobre (`tenant_id`, `telefono_clave`)
+- **comprobantes**: `comprobantes_tenant_id_venta_id_idx` sobre (`tenant_id`, `venta_id`)
 - **conversaciones_bot**: `conversaciones_bot_tenant_id_ultimo_mensaje_en_idx` sobre (`tenant_id`, `ultimo_mensaje_en`)
 - **cotizaciones_del_dolar**: `cotizaciones_del_dolar_tenant_id_creada_en_idx` sobre (`tenant_id`, `creada_en`)
 - **ediciones_venta**: `ediciones_venta_tenant_id_venta_id_creado_en_idx` sobre (`tenant_id`, `venta_id`, `creado_en`)

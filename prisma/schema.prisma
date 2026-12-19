@@ -298,6 +298,7 @@ model Tenant {
   suscripciones       Suscripcion[]
   cobrosDeSuscripcion CobroDeSuscripcion[]
   excepciones         ExcepcionDeFuncion[]
+  comprobantes        Comprobante[]
 
   @@map("tenants")
 }
@@ -346,6 +347,7 @@ model User {
   ventasAnuladas       Venta[]              @relation("VentasAnuladas")
   movimientos          MovimientoStock[]
   sesiones             Session[]
+  comprobantesPedidos  Comprobante[]
   cuentas              Account[]
   ordenesRecibidas     OrdenDeTrabajo[]     @relation("OrdenesRecibidas")
   ordenesAnuladas      OrdenDeTrabajo[]     @relation("OrdenesAnuladas")
@@ -395,28 +397,34 @@ model UsuarioPermiso {
 /// corregirlo y exportarlo. Spec:
 /// docs/superpowers/specs/2026-10-18-clientes-design.md.
 model Cliente {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  tenantId      String   @map("tenant_id") @db.Uuid
-  nombre        String
+  id              String             @id @default(uuid(7)) @db.Uuid
+  tenantId        String             @map("tenant_id") @db.Uuid
+  nombre          String
   // Tal cual se tipeó: "11 2233-4455" se muestra así. La comparación de
   // repetidos usa `telefonoClave`, no esta columna.
-  telefono      String?
-  email         String?
+  telefono        String?
+  email           String?
   // Texto libre del local sobre el cliente ("prefiere que le escriban a la
   // tarde"). Nullable: ningún cliente cargado antes la tiene.
-  notas         String?
+  notas           String?
   // El consentimiento para mandarle ofertas. Default FALSE a propósito: nadie
   // aceptó nada por haber sido cargado antes de que el campo existiera, y
   // escribirle a esa gente sin consentimiento es justo lo que el campo existe
   // para evitar. Lo marca quien carga al cliente, preguntándole.
-  aceptaOfertas Boolean  @default(false) @map("acepta_ofertas")
+  aceptaOfertas   Boolean            @default(false) @map("acepta_ofertas")
   // Los últimos 10 dígitos del teléfono (`claveDeTelefono`,
   // lib/clientes/telefono.ts), o NULL con menos de 10. La escribe la
   // aplicación en cada alta y edición; la migración la rellenó para las filas
   // que ya existían. Es la clave de duplicados.
-  telefonoClave String?  @map("telefono_clave")
-  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  telefonoClave   String?            @map("telefono_clave")
+  // Los datos fiscales del cliente, para facturarle a su nombre. Todo NULL es
+  // consumidor final sin identificar. El CHECK del número vive en la migración
+  // 20261219130000_comprobantes.
+  documentoTipo   TipoDocumento?     @map("documento_tipo")
+  documentoNumero String?            @map("documento_numero")
+  condicionIva    CondicionReceptor? @map("condicion_iva")
+  creadoEn        DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime           @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -467,6 +475,10 @@ model Articulo {
   // Decimal y nunca Float: un flotante binario no representa 0,10 y el error
   // se acumula en cada suma de una caja.
   precio        Decimal      @db.Decimal(12, 2)
+  // La alícuota de IVA propia de este artículo; NULL usa la por defecto de la
+  // configuración fiscal del local. El CHECK vive en la migración
+  // 20261219130000_comprobantes.
+  alicuotaIva   Decimal?     @map("alicuota_iva") @db.Decimal(4, 2)
   // En qué moneda está cargado `precio`. Con USD, `precio` NO son pesos: son
   // dólares, y la conversión se hace recién al vender, con la cotización que
   // se tipea en ese momento. El default cubre todo lo cargado antes de este
@@ -843,37 +855,37 @@ enum EstadoFiscal {
 // certificado ni clave privada de nadie: no guardar claves de clientes es un
 // anti-objetivo escrito del spec.
 model ConfiguracionFiscal {
-  id                  String          @id @default(uuid(7)) @db.Uuid
-  tenantId            String          @unique @map("tenant_id") @db.Uuid
+  id                   String          @id @default(uuid(7)) @db.Uuid
+  tenantId             String          @unique @map("tenant_id") @db.Uuid
   // 11 dígitos, sin guiones (lib/facturacion/cuit.ts). Único GLOBAL, no por
   // tenant: dos locales escribiendo sobre la misma numeración de ARCA sería
   // casi siempre un error de carga. Como RLS impide ver la fila ajena, la
   // colisión llega como violación de este índice y se traduce a CUIT_EN_USO.
-  cuit                String          @unique
-  condicion           CondicionFiscal
+  cuit                 String          @unique
+  condicion            CondicionFiscal
   // Tiene que estar dado de alta en ARCA como "Web Services". Uno por local:
   // no hay sucursales en el schema.
-  puntoDeVenta        Int             @map("punto_de_venta")
+  puntoDeVenta         Int             @map("punto_de_venta")
   // Sólo para RESPONSABLE_INSCRIPTO; NULL en el resto, que no discrimina IVA.
   // Es la alícuota de un artículo que no declara la suya.
-  alicuotaPorDefecto  Decimal?        @map("alicuota_por_defecto") @db.Decimal(4, 2)
-  estado              EstadoFiscal    @default(SIN_VERIFICAR)
+  alicuotaPorDefecto   Decimal?        @map("alicuota_por_defecto") @db.Decimal(4, 2)
+  estado               EstadoFiscal    @default(SIN_VERIFICAR)
   // El "Ya delegué" del dueño. Existe porque la delegación tiene un paso del
   // lado de Arándano (aceptar la designación con su clave fiscal), y ARCA no
   // deja distinguir "no delegó" de "delegó y falta nuestra parte": esta fecha
   // es lo que arma la lista de `npm run delegaciones`.
-  delegacionAvisadaEn DateTime?       @map("delegacion_avisada_en") @db.Timestamptz(3)
+  delegacionAvisadaEn  DateTime?       @map("delegacion_avisada_en") @db.Timestamptz(3)
   // Cuándo Arándano confirmó a mano que ese CUIT es del local
   // (`npm run delegaciones -- --aceptar`). Que ARCA conteste no lo prueba:
   // con un solo certificado, contesta por cualquier CUIT que delegue. Sin esta
   // fecha el local no factura (`puedeFacturar`); cambiar el CUIT la borra.
-  delegacionAceptadaEn DateTime?      @map("delegacion_aceptada_en") @db.Timestamptz(3)
-  verificadaEn        DateTime?       @map("verificada_en") @db.Timestamptz(3)
+  delegacionAceptadaEn DateTime?       @map("delegacion_aceptada_en") @db.Timestamptz(3)
+  verificadaEn         DateTime?       @map("verificada_en") @db.Timestamptz(3)
   // El mensaje de la última verificación que ARCA rechazó, tal cual se le
   // mostró al dueño. NULL si nunca falló o si la última pasó.
-  ultimoError         String?         @map("ultimo_error")
-  creadoEn            DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn       DateTime        @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  ultimoError          String?         @map("ultimo_error")
+  creadoEn             DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn        DateTime        @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1239,11 +1251,12 @@ model Venta {
   usuario    User     @relation("VentasHechas", fields: [usuarioId], references: [id], onDelete: Restrict)
   anuladaPor User?    @relation("VentasAnuladas", fields: [anuladaPorId], references: [id], onDelete: Restrict)
 
-  items       VentaItem[]
-  pagos       Pago[]
-  movimientos MovimientoStock[]
-  unidades    UnidadDeArticulo[]
-  ediciones   EdicionDeVenta[]
+  items        VentaItem[]
+  pagos        Pago[]
+  movimientos  MovimientoStock[]
+  unidades     UnidadDeArticulo[]
+  ediciones    EdicionDeVenta[]
+  comprobantes Comprobante[]
 
   @@unique([tenantId, numero])
   @@unique([tenantId, claveIdempotencia])
@@ -1909,4 +1922,92 @@ model Lead {
   creadoEn DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   @@map("leads")
+}
+
+enum TipoComprobante {
+  FACTURA
+  NOTA_DE_CREDITO
+
+  @@map("tipo_comprobante")
+}
+
+enum EstadoComprobante {
+  PENDIENTE
+  AUTORIZADO
+  RECHAZADO
+  INDETERMINADO
+  EN_CONFLICTO
+  CERRADO_SIN_EMITIR
+
+  @@map("estado_comprobante")
+}
+
+enum CondicionReceptor {
+  CONSUMIDOR_FINAL
+  MONOTRIBUTO
+  RESPONSABLE_INSCRIPTO
+  EXENTO
+  NO_ALCANZADO
+
+  @@map("condicion_receptor")
+}
+
+enum TipoDocumento {
+  CUIT
+  DNI
+
+  @@map("tipo_documento")
+}
+
+// El comprobante fiscal de una venta (plan 2 de ARCA). Una fila nace PENDIENTE
+// antes de hablar con ARCA y su `id` es la clave de idempotencia de la emisión:
+// un reintento reusa la fila, nunca crea otra. El input fiscal se arma una
+// sola vez y queda congelado en `pedido`.
+//
+// Lo que el schema no puede expresar —un único índice parcial de factura viva
+// por venta y los CHECK— está a mano en 20261219130000_comprobantes.
+model Comprobante {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  tenantId          String            @map("tenant_id") @db.Uuid
+  ventaId           String            @map("venta_id") @db.Uuid
+  tipo              TipoComprobante
+  estado            EstadoComprobante @default(PENDIENTE)
+  // El CUIT con el que se emitió, congelado: un reintento usa éste, no el
+  // actual de la configuración.
+  cuitEmisor        String            @map("cuit_emisor")
+  puntoDeVenta      Int               @map("punto_de_venta")
+  // 1, 6, 11…; NULL hasta que ARCA lo asigna.
+  tipoDeComprobante Int?              @map("tipo_de_comprobante")
+  // 'A' | 'B' | 'C'
+  clase             String?
+  numero            Int?
+  cae               String?
+  caeVence          DateTime?         @map("cae_vence") @db.Date
+  // La fecha fiscal del pedido.
+  fecha             DateTime          @db.Date
+  importe           Decimal           @db.Decimal(12, 2)
+  receptorCondicion CondicionReceptor @map("receptor_condicion")
+  receptorDocTipo   TipoDocumento?    @map("receptor_doc_tipo")
+  receptorDocNumero String?           @map("receptor_doc_numero")
+  qrUrl             String?           @map("qr_url")
+  // PedidoDeFactura congelado; los reintentos lo leen de acá.
+  pedido            Json
+  // El mensaje que se le mostró a la persona.
+  error             String?
+  // Los issues de ARCA, para soporte.
+  motivos           Json?
+  // La factura que acredita una nota de crédito.
+  originalId        String?           @map("original_id") @db.Uuid
+  pedidoPorId       String            @map("pedido_por_id") @db.Uuid
+  creadoEn          DateTime          @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime          @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  venta     Venta         @relation(fields: [ventaId], references: [id], onDelete: Restrict)
+  pedidoPor User          @relation(fields: [pedidoPorId], references: [id], onDelete: Restrict)
+  original  Comprobante?  @relation("NotaDeCredito", fields: [originalId], references: [id], onDelete: Restrict)
+  notas     Comprobante[] @relation("NotaDeCredito")
+
+  @@index([tenantId, ventaId])
+  @@map("comprobantes")
 }

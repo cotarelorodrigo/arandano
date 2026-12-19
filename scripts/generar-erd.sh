@@ -80,7 +80,7 @@ componer() {
 >
 > **Tampoco muestra los índices únicos escritos a mano en una migración**, por
 > el mismo motivo: \`migrate diff\` compara contra \`schema.prisma\`, no contra el
-> SQL de \`prisma/migrations/\`. Hoy son dos, y los dos son índices únicos
+> SQL de \`prisma/migrations/\`. Hoy son tres, y los tres son índices únicos
 > PARCIALES que sostienen una invariante que el schema no puede expresar:
 >
 > - \`cajas_una_abierta_por_tenant\` (\`WHERE cerrada_en IS NULL\`) — no hay dos
@@ -89,8 +89,11 @@ componer() {
 >   categorías raíz con el mismo nombre. El \`@@unique\` que sí está en el schema
 >   lleva \`padre_id\` adentro, y en Postgres NULL <> NULL, así que a las raíces
 >   no las alcanza.
+> - \`comprobantes_una_factura_viva\` (\`WHERE tipo = 'FACTURA' AND estado IN
+>   (PENDIENTE, INDETERMINADO, AUTORIZADO, EN_CONFLICTO)\`) — una venta no tiene
+>   dos facturas vivas.
 >
-> Ninguno de los dos aparece en ninguna parte de este documento.
+> Ninguno de los tres aparece en ninguna parte de este documento.
 
 EOF
   erd_desde_ddl "$ddl"
