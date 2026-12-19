@@ -391,6 +391,36 @@ dominio ajeno da 404.
 - **No lleva guard de sesión** (declarada en `test/rutas-con-guard.test.ts`):
   quien llega todavía no tiene cuenta.
 
+## `/registro/confirmar`
+
+El link del mail de confirmación del alta (`?token=…`; spec
+`docs/superpowers/specs/2026-12-19-registro-publico-design.md`, *Al
+confirmar*). Sólo existe en el ápex, como `/registro`.
+
+**Acciones**: `confirmarRegistro` (`app/registro/confirmar/acciones.ts`).
+
+**Qué se puede hacer**
+
+- Ver qué se va a crear ("Vas a crear *Nombre* en *sub*.arandano.app") y
+  confirmarlo con "Confirmar y crear mi negocio". Al confirmar, al login del
+  local con el mail precargado y, si eligió plan, `siguiente=/suscripcion?plan=<id>`.
+- Si otro local tomó la dirección mientras tanto, elegir otra en un solo campo
+  (con el chequeo en vivo del registro) y crear el negocio en el acto.
+- Con el link vencido o desconocido, "El link venció" y el botón a `/registro`.
+- Un link ya confirmado (segundo click) lleva directo al login del local.
+
+**Decisiones**
+
+- **Abrir el link no confirma**: los escáneres de links del correo lo abren
+  antes que la persona. Confirma el POST del botón
+  (`app/registro/confirmar/page.test.tsx`).
+- **Sin freno**: el token son 256 bits al azar; probar tokens no llega a nada.
+- **Al login y no adentro con sesión**: las cookies son por host, y la clave
+  recién tipeada se tipea una vez más (spec).
+- **La página no manda Referer** (`referrer: no-referrer`): el token está en
+  su URL.
+- **No lleva guard de sesión** (declarada en `test/rutas-con-guard.test.ts`).
+
 ## `/vender`
 
 El punto de venta. Es la pantalla más caliente del sistema, la única que se

@@ -78,7 +78,7 @@ export function avisoDeDireccion(chequeo: Chequeo): { clase: string; texto: stri
  * preguntó, y vale sólo si sigue siendo la del campo: una respuesta lenta de
  * "flor" no puede pintar "Disponible" debajo de "florcita".
  */
-function useChequeoDeDireccion(subdominio: string): Chequeo {
+export function useChequeoDeDireccion(subdominio: string): Chequeo {
   const [respuesta, setRespuesta] = useState<{ subdominio: string; resultado: Disponibilidad } | null>(null)
   const formato = subdominio ? validarSubdominio(subdominio) : null
   const consultar = formato?.ok === true

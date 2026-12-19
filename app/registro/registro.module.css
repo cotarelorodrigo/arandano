@@ -859,3 +859,15 @@
 .state-action {
   margin-top: 24px;
 }
+
+/* Un formulario adentro de una tarjeta de estado (/registro/confirmar: el
+   botón de confirmar y el campo de otra dirección). La tarjeta centra a sus
+   hijos, y sin el ancho el form se encogería al botón; el campo vuelve a la
+   izquierda, como en el formulario de registro. */
+.state-form {
+  width: 100%;
+}
+
+.state-form .field {
+  text-align: left;
+}
