@@ -452,6 +452,13 @@ marca es el `Personaje`. Donde Juice afirmó algo que el producto no hace, se
 corrigió el texto y nada más; cada corrección está escrita al lado del dato y
 `app/sitio/landing.test.tsx` la fija.
 
+**El registro del ápex (`/registro`, 2026-12-19) sigue el mismo criterio**:
+es la página de Juice (`docs/diseno/registro/registro.html`) portada 1:1 en
+`app/registro/registro.module.css`, con la raíz `.registro`, la misma paleta
+en hex y el mismo `c()` para nombrar las clases. Es la otra excepción de
+`FUERA_DE_LA_ESCALA`. Los estados que Juice no dibujó (chequeo en curso,
+campo con error) van al final del módulo, armados con sus variables.
+
 **Qué la haría caducar**: un rediseño de la landing que vuelva a salir de este
 sistema, que la paleta de la aplicación cambie (la landing la tiene copiada en
 hex y habría que pedirle a Juice que la repinte otra vez), o que se revise la

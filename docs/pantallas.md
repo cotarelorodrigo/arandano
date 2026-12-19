@@ -354,6 +354,43 @@ navegación, sin que nadie escriba `/sin-conexion` a mano.
   pelado — y no se descubriría en dev, donde la red anda. Los hex están copiados
   de `app/globals.css` y atados por `app/sin-conexion/page.test.tsx`.
 
+## `/registro`
+
+El alta pública de un negocio con prueba de 7 días (spec
+`docs/superpowers/specs/2026-12-19-registro-publico-design.md`). Sólo existe
+en el ápex: en el host de un local, de un subdominio inexistente o en un
+dominio ajeno da 404.
+
+**Acciones**: `registrarse`, `reenviarConfirmacion` y `comprobarSubdominio`
+(`app/registro/acciones.ts`).
+
+**Qué se puede hacer**
+
+- Cargar nombre del negocio, dirección (sugerida del nombre hasta que se la
+  edita, con el chequeo en vivo de si está libre), rubro (celulares / servicio
+  técnico u otro comercio), nombre, mail y contraseña.
+- Elegir cómo empezar: probar 7 días gratis o un plan con su precio vigente.
+  `?plan=<id>` lo llega preseleccionado si es un plan que se ofrece.
+- Después de mandar, "Revisá tu mail" con el mail tipeado y "¿No te llegó?
+  Reenviar". Si el mail no salió, "Probá de nuevo", que pasa por el mismo
+  reenviar.
+
+**Decisiones**
+
+- **Sale de Juice 1:1** (`docs/diseno/registro/registro.html`), como la
+  landing: `app/registro/registro.module.css` es su `<style>` con el alcance
+  colgado de `.registro`, y está exceptuado de la escala en
+  `test/tipografia.test.ts`.
+- **La respuesta después de mandar es la misma** para un mail nuevo, uno que
+  ya es dueño de un local y un bot que completó el honeypot: sólo muestra el
+  mail tipeado, nunca un dato que haya salido de la base
+  (`app/registro/acciones.test.ts`).
+- **Registrar y reenviar comparten el freno por IP** (5 por hora); el chequeo
+  de la dirección no lo gasta, porque contesta lo mismo que visitar la URL y
+  no toca scrypt ni Knock.
+- **No lleva guard de sesión** (declarada en `test/rutas-con-guard.test.ts`):
+  quien llega todavía no tiene cuenta.
+
 ## `/vender`
 
 El punto de venta. Es la pantalla más caliente del sistema, la única que se

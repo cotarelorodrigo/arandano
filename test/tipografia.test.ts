@@ -226,7 +226,7 @@ describe('anchosDelDoc detecta filas con el mismo rótulo y font-stretch distint
 /** Todos los módulos CSS del repo, sin node_modules ni directorios ocultos. */
 /**
  * Módulos que usan Archivo SIN pertenecer a la escala de la aplicación, cada
- * uno con su razón. Hoy, uno solo: la landing, que desde el 2026-12-14 usa la
+ * uno con su razón. Hoy, dos: el registro del ápex (2026-12-19, mismo criterio) y la landing, que desde el 2026-12-14 usa la
  * paleta y la cara de la app (repintada por Juice) pero con los tamaños de la
  * página de Juice, que se porta 1:1 y no se baja a la escala —por eso sus
  * roles salieron de la tabla de `docs/sistema-de-diseno.md` ese mismo día—.
@@ -234,6 +234,8 @@ describe('anchosDelDoc detecta filas con el mismo rótulo y font-stretch distint
 const FUERA_DE_LA_ESCALA: Record<string, string> = {
   [join('app', 'sitio', 'landing.module.css')]:
     'la landing es la página de Juice 1:1; sus tamaños no son roles de la escala',
+  [join('app', 'registro', 'registro.module.css')]:
+    'el registro del ápex es la página de Juice 1:1, como la landing; sus tamaños no son roles de la escala',
 }
 
 function modulosDelRepo(dir = '.', encontrados: string[] = []): string[] {

@@ -16,6 +16,9 @@ const FUERA_DEL_GRUPO: Record<string, string> = {
     'la cachea el service worker y se sirve a alguien SIN conexión: exigir sesión ' +
     'sería exigir un viaje a la base justo cuando no hay red. No muestra ningún ' +
     'dato: es un cartel que no nombra al local',
+  'app/registro/page.tsx':
+    'es el alta pública de un negocio nuevo: quien llega todavía no tiene cuenta. ' +
+    'Sólo existe en el ápex (en el host de un local da 404), donde no hay sesión',
   'app/suscripcion/page.tsx':
     'tiene que abrir para un dueño suspendido por falta de pago, y el layout de (app) ' +
     'lo redirige acá: adentro del grupo sería un bucle; llama a exigirDuenioParaSuscripcion()',
