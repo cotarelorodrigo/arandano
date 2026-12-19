@@ -52,6 +52,9 @@ export async function mandarConfirmacion(
  * Knock, y un id derivado del mail sería una forma de guardarlo. Por la misma
  * razón el log de una falla va sin atributos: no hay ningún id propio que
  * poner que no identifique a la persona.
+ *
+ * El id al azar NO impide que Knock guarde el mail: lo guarda como usuario
+ * igual, aceptado en el spec (*El mail*).
  */
 export async function mandarYaTenesNegocio(
   avisos: PuertoAvisos,
@@ -74,6 +77,7 @@ export async function mandarYaTenesNegocio(
   }
 }
 
-/** El texto de pantalla cuando el mail no salió. Uno solo para los dos mails y
- *  para alta y reenvío: un texto distinto delataría cuál de los dos era. */
+/** El texto de pantalla cuando el mail del ALTA no salió. Uno solo para los
+ *  dos mails: un texto distinto delataría cuál de los dos era. (Reenviar no lo
+ *  usa: responde ok siempre, ver reenviar.ts.) */
 export const MENSAJE_ENVIO = 'No pudimos mandarte el mail. Probá de nuevo en un rato.'

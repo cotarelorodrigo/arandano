@@ -1,7 +1,7 @@
 import { piezasDeOrigen } from '@/lib/auth/origen'
 import { avisos as avisosPorDefecto } from '@/lib/avisos'
 import { pool } from '@/lib/db'
-import { MENSAJE_ENVIO, mandarConfirmacion, mandarYaTenesNegocio } from './mails'
+import { mandarConfirmacion, mandarYaTenesNegocio } from './mails'
 import {
   emailValido,
   normalizarEmail,
@@ -19,6 +19,19 @@ import { generarToken } from './token'
  * los tres, aunque en el último no salga nada —, y el subdominio de un local
  * existente va sólo al mail. Cuenta contra el mismo freno que el alta
  * (`conFreno` en la server action).
+ *
+ * **Una falla de Knock también responde `{ ok: true }`**, a diferencia del
+ * alta. En el alta las dos ramas mandan exactamente un mail, así que un
+ * `ok: false` no distingue nada; acá el mail desconocido no manda ninguno y por
+ * lo tanto nunca puede fallar, de modo que un `ok: false` delataría que el mail
+ * es conocido. La falla igual queda en el log (con el id del pendiente), y la
+ * pantalla ya dice que se reintente si el mail no llega.
+ *
+ * **Riesgo residual aceptado: el tiempo de respuesta.** Con un mail
+ * desconocido no hay ida y vuelta a Knock, así que responde más rápido. No se
+ * disimula (un sleep es adivinar la latencia de un tercero): sondear un mail
+ * conocido le manda un mail real a su dueño, así que la sonda no es silenciosa,
+ * y el freno de 5 por hora la acota. Ver el spec, *Freno y abuso*.
  */
 export async function reenviar(email: string, deps: DependenciasRegistro = {}): Promise<ResultadoRegistro> {
   const normalizado = normalizarEmail(email)
@@ -39,9 +52,8 @@ export async function reenviar(email: string, deps: DependenciasRegistro = {}): 
   )
   const fila = rows[0]
 
-  let salio = true
   if (fila.accion === 'ya_tiene_negocio') {
-    salio = await mandarYaTenesNegocio(avisos, piezas, { email: normalizado, subdominio: fila.subdominio! })
+    await mandarYaTenesNegocio(avisos, piezas, { email: normalizado, subdominio: fila.subdominio! })
   } else if (fila.accion === 'rotado') {
     // reenviar_confirmacion no devuelve el nombre del negocio, y el mail lo
     // lleva: se lee por el token recién rotado, con la misma función que usa
@@ -52,7 +64,7 @@ export async function reenviar(email: string, deps: DependenciasRegistro = {}): 
       'SELECT nombre_negocio FROM registro_por_token($1)',
       [tokenHash],
     )
-    salio = await mandarConfirmacion(avisos, piezas, {
+    await mandarConfirmacion(avisos, piezas, {
       pendienteId: fila.id!,
       email: normalizado,
       nombreNegocio: porToken[0]?.nombre_negocio ?? fila.subdominio!,
@@ -61,5 +73,6 @@ export async function reenviar(email: string, deps: DependenciasRegistro = {}): 
     })
   }
 
-  return salio ? { ok: true } : { ok: false, motivo: 'envio', error: MENSAJE_ENVIO }
+  // Siempre ok, haya salido o no el mail: ver el comentario de arriba.
+  return { ok: true }
 }

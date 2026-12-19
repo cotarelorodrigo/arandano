@@ -277,6 +277,13 @@ mismo mail.
 - Freno por IP con el mismo mecanismo que `lib/leads/limite.ts`, cubo propio:
   **5 registros por hora por IP** *(llamada propia)*, revertido si el mail no
   sale. Reenviar cuenta.
+- **Riesgo residual aceptado: el tiempo de respuesta de reenviar** *(llamada
+  propia, de la revisión de la Task 4)*. Con un mail desconocido no hay nada que
+  mandar, así que responde sin la ida y vuelta a Knock y es más rápido que con
+  un mail que tiene pendiente o negocio. La respuesta es idéntica (también
+  cuando Knock falla: reenviar responde ok siempre), pero el tiempo no. No se
+  disimula: sondear un mail conocido le manda un mail real a su dueño, así que
+  la sonda no es silenciosa, y el freno de 5 por hora la acota.
 - Honeypot.
 - Un mail = una prueba (arriba).
 - El bot, que es lo caro, no corre en un local recién creado hasta que conecta

@@ -315,19 +315,27 @@ describe('reenviar', () => {
     expect(avisos.enviados).toHaveLength(0)
   })
 
-  it('Knock que falla da el mismo error que en el alta, y el log lleva sólo el id', async () => {
+  // Un ok:false acá delataría el mail: el desconocido no manda nada, así que
+  // nunca puede fallar. Reenviar responde ok siempre y la falla va al log.
+  it('con Knock caído responde igual para mail con pendiente, de dueño y desconocido; el log lleva sólo el id', async () => {
     const espia = vi.spyOn(log, 'error')
+    const existente = await localConDuenio()
     const e = entrada()
     await registrar(e, { avisos: avisosFalso(), origen: ORIGEN })
     const falla = avisosFalso({ falla: new Error('knock caído') })
 
-    const r = await reenviar(e.email, { avisos: falla, origen: ORIGEN })
-    const enAlta = await registrar(entrada(), { avisos: falla, origen: ORIGEN })
-    expect(r).toEqual(enAlta)
-    expect(r).toMatchObject({ ok: false, motivo: 'envio' })
+    const desconocido = await reenviar(`${unico('nadie')}@ejemplo.test`, { avisos: falla, origen: ORIGEN })
+    const conPendiente = await reenviar(e.email, { avisos: falla, origen: ORIGEN })
+    const deDuenio = await reenviar(existente.email, { avisos: falla, origen: ORIGEN })
+    expect(conPendiente).toEqual(desconocido)
+    expect(deDuenio).toEqual(desconocido)
+    expect(desconocido).toEqual({ ok: true })
 
     const { rows } = await owner.query('SELECT id FROM registros_pendientes WHERE email = $1', [e.email])
+    expect(espia).toHaveBeenCalledTimes(2)
     expect(espia.mock.calls[0][1]).toEqual({ pendienteId: rows[0].id })
+    const todo = JSON.stringify(espia.mock.calls)
+    for (const dato of [e.email, existente.email, existente.subdominio, e.subdominio]) expect(todo).not.toContain(dato)
   })
 })
 

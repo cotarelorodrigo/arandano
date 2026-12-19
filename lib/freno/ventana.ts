@@ -29,7 +29,7 @@ const SIN_IP = 'sin-ip'
 /** Mismo recurso que el limitador del login: las entradas vencen solas, pero
  *  una rotación de IPs deja una por IP hasta que venza. Podar cuando el Map se
  *  pasa de acá lo acota sin recorrerlo en cada envío. */
-const TOPE_ANTES_DE_PODAR = 5_000
+export const TOPE_ANTES_DE_PODAR = 5_000
 
 /**
  * La IP del request, con el `getIp` de Better Auth —el mismo que usa el
@@ -54,6 +54,10 @@ export type Freno = {
    * paralela desde la misma IP lee todo el contador en cero y entra entera.
    * Medido en la landing: con el registro al final, veinte envíos simultáneos
    * guardaban veinte.
+   *
+   * Es la misma forma del contador de SKU (`Tenant.proximoSkuArticulo`, ver
+   * CLAUDE.md): reservar primero y arreglar después es lo único que hace que
+   * dos caminos concurrentes no lean el mismo número.
    */
   registrar(clave: string, ahora?: number): void
   /**
@@ -64,6 +68,9 @@ export type Freno = {
    * estuvo tomado mientras duraba la operación, que es lo que cierra la ráfaga.
    */
   revertir(clave: string, ahora?: number): void
+  /** Cuántas IPs tiene en memoria. Existe para que el test de la poda pueda
+   *  mirarla; no decide nada. */
+  tamanio(): number
 }
 
 export function crearFreno(opciones: { maximo: number; ventanaMs: number }): Freno {
@@ -103,6 +110,10 @@ export function crearFreno(opciones: { maximo: number; ventanaMs: number }): Fre
       // arranca en cero sola.
       if (!ventana || ventana.venceEn <= ahora) return
       if (ventana.envios > 0) ventana.envios -= 1
+    },
+
+    tamanio() {
+      return ventanas.size
     },
   }
 }
