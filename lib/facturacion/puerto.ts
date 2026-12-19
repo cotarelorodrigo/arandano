@@ -74,9 +74,11 @@ export type PuertoArca = {
    * comprobante, devuelve lo que pasó con el primero.
    *
    * Lo que ARCA contestó vuelve como `ResultadoDeEmision`, también un rechazo.
-   * Lanza `ErrorDeArca` cuando la llamada no llegó a ARCA (red, autenticación),
-   * y `ErrorDeDatosFiscales` cuando la librería rechazó el input antes de
-   * mandar nada.
+   * Lanza `ErrorDeDatosFiscales` cuando la librería rechazó el input antes de
+   * mandar nada. Lanza `ErrorDeArca` cuando no se sabe qué pasó o no se mandó
+   * nada (red, autenticación, el store, una reserva previa con otro pedido):
+   * puede haber un comprobante autorizado detrás, así que se reintenta con la
+   * MISMA clave o se llama a `recuperar`. Nunca se descarta la clave.
    */
   emitir(e: { cuitRepresentado: string; pedido: PedidoDeFactura; clave: string }): Promise<ResultadoDeEmision>
 

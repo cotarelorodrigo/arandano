@@ -307,6 +307,19 @@ export function puertoArca(): PuertoArca | null {
         })
         return resultadoDe(o)
       } catch (e) {
+        // Estos dos códigos no hablan de los datos: la librería los lanza al
+        // re-jugar una reserva que YA existe para esta clave (MISMATCH: la
+        // clave reservó número con otro pedido), así que puede haber un
+        // comprobante autorizado detrás. Como ErrorDeDatosFiscales ("nada se
+        // emitió") invitarían a corregir y emitir con otra clave: un segundo
+        // comprobante. Como ErrorDeArca la clave se conserva y se recupera.
+        // RESERVATION_NOT_FOUND no debería salir de `issue`; va acá por las dudas.
+        if (
+          e instanceof ArcaInputError &&
+          (e.code === 'ARCA_INPUT_IDEMPOTENCY_MISMATCH' || e.code === 'ARCA_INPUT_RESERVATION_NOT_FOUND')
+        ) {
+          throw new ErrorDeArca('OTRA', e.message)
+        }
         if (e instanceof ArcaInputError) throw errorDeDatos(e)
         throw errorDeArca(e)
       }

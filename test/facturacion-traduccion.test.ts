@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { ArcaInputError, createArcaClient } from 'facturas'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
+import { ArcaInputError, ArcaLockTimeoutError, createArcaClient } from 'facturas'
 import { urlApp } from './postgres-efimero'
 import type { PedidoDeFactura } from '@/lib/facturacion/puerto'
 
@@ -356,5 +356,125 @@ describe('validar (puerto real, sin red)', () => {
         },
       }),
     ).toThrow(expect.objectContaining({ falla: 'FALTA_IDENTIFICAR' }))
+  })
+})
+
+// --- emitir y recuperar, con un cliente de mentira -------------------------
+
+/**
+ * Cómo enruta el puerto real los errores y resultados de `issue` y `recover`,
+ * sin red: `puertoArca()` usa el cliente cacheado en `globalThis.arandanoArca`,
+ * y acá se lo reemplaza por uno que contesta lo que diga cada caso.
+ */
+describe('emitir y recuperar (puerto real, cliente de mentira)', () => {
+  type Opciones = { idempotencyKey?: string; representedTaxId?: string; abortSignal?: AbortSignal }
+  const g = globalThis as { arandanoArca?: unknown }
+  let pedidos: { metodo: string; clave?: string; opciones: Opciones }[]
+  let contesta: () => unknown
+
+  const falla = (e: Error) => () => {
+    throw e
+  }
+
+  beforeEach(() => {
+    for (const v of ENV_ARCA) envAntes[v] = process.env[v]
+    process.env.ARCA_TAX_ID = '20111111112'
+    process.env.ARCA_ENVIRONMENT = 'test'
+    process.env.ARCA_CERTIFICATE_PEM = CERT_DE_MENTIRA
+    process.env.ARCA_PRIVATE_KEY_PEM = CLAVE_DE_MENTIRA
+    pedidos = []
+    g.arandanoArca = {
+      issue: async (_input: unknown, opciones: Opciones) => {
+        pedidos.push({ metodo: 'issue', opciones })
+        return contesta()
+      },
+      recover: async (clave: string, opciones: Opciones) => {
+        pedidos.push({ metodo: 'recover', clave, opciones })
+        return contesta()
+      },
+    }
+  })
+
+  afterEach(() => {
+    for (const v of ENV_ARCA) {
+      if (envAntes[v] === undefined) delete process.env[v]
+      else process.env[v] = envAntes[v]
+    }
+    delete g.arandanoArca
+  })
+
+  const CUIT = '20111111112'
+  const puerto = () => arca.puertoArca()!
+  const autorizado = { kind: 'authorized', recoveredByMatch: false, voucher, authorization: {} }
+
+  it('emitir pasa la clave, el CUIT representado y un tope de tiempo', async () => {
+    contesta = () => autorizado
+    expect(await puerto().emitir({ cuitRepresentado: CUIT, pedido: monotributoProductos, clave: 'c-1' })).toEqual(
+      AUTORIZADO,
+    )
+    expect(pedidos).toHaveLength(1)
+    expect(pedidos[0].opciones).toMatchObject({ idempotencyKey: 'c-1', representedTaxId: CUIT })
+    expect(pedidos[0].opciones.abortSignal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('recuperar pasa la clave, el CUIT representado y un tope de tiempo', async () => {
+    contesta = () => autorizado
+    expect(await puerto().recuperar({ cuitRepresentado: CUIT, clave: 'c-1' })).toEqual(AUTORIZADO)
+    expect(pedidos[0]).toMatchObject({ metodo: 'recover', clave: 'c-1', opciones: { representedTaxId: CUIT } })
+    expect(pedidos[0].opciones.abortSignal).toBeInstanceOf(AbortSignal)
+  })
+
+  // Una reserva previa con otro pedido: puede haber un comprobante autorizado
+  // detrás, así que NO es "datos mal, nada se emitió".
+  it.each(['ARCA_INPUT_IDEMPOTENCY_MISMATCH', 'ARCA_INPUT_RESERVATION_NOT_FOUND'] as const)(
+    'emitir: %s es ErrorDeArca OTRA, no un error de datos',
+    async (code) => {
+      contesta = falla(new ArcaInputError('reserva', { code }))
+      await expect(
+        puerto().emitir({ cuitRepresentado: CUIT, pedido: monotributoProductos, clave: 'c-1' }),
+      ).rejects.toMatchObject({ name: 'ErrorDeArca', falla: 'OTRA' })
+    },
+  )
+
+  it('emitir: un error de input de verdad es ErrorDeDatosFiscales', async () => {
+    contesta = falla(new ArcaInputError('fuera', { code: 'ARCA_INPUT_DATE_OUTSIDE_WINDOW', field: 'date' }))
+    await expect(
+      puerto().emitir({ cuitRepresentado: CUIT, pedido: monotributoProductos, clave: 'c-1' }),
+    ).rejects.toMatchObject({ name: 'ErrorDeDatosFiscales', falla: 'FUERA_DE_FECHA' })
+  })
+
+  it('emitir: sin el lock del store es NO_RESPONDE', async () => {
+    contesta = falla(new ArcaLockTimeoutError('lock', { reason: 'held' }))
+    await expect(
+      puerto().emitir({ cuitRepresentado: CUIT, pedido: monotributoProductos, clave: 'c-1' }),
+    ).rejects.toMatchObject({ name: 'ErrorDeArca', falla: 'NO_RESPONDE' })
+  })
+
+  it('recuperar: una clave que nunca reservó es SIN_RESERVA', async () => {
+    contesta = falla(new ArcaInputError('nada', { code: 'ARCA_INPUT_RESERVATION_NOT_FOUND' }))
+    expect(await puerto().recuperar({ cuitRepresentado: CUIT, clave: 'c-1' })).toEqual({ tipo: 'SIN_RESERVA' })
+  })
+
+  it('recuperar: IDEMPOTENCY_MISMATCH es ErrorDeArca OTRA', async () => {
+    contesta = falla(new ArcaInputError('otra', { code: 'ARCA_INPUT_IDEMPOTENCY_MISMATCH' }))
+    await expect(puerto().recuperar({ cuitRepresentado: CUIT, clave: 'c-1' })).rejects.toMatchObject({
+      name: 'ErrorDeArca',
+      falla: 'OTRA',
+    })
+  })
+
+  it('recuperar: un resultado de exportación es ErrorDeArca OTRA', async () => {
+    contesta = () => ({ ...autorizado, service: 'wsfex' })
+    await expect(puerto().recuperar({ cuitRepresentado: CUIT, clave: 'c-1' })).rejects.toMatchObject({
+      name: 'ErrorDeArca',
+      falla: 'OTRA',
+    })
+  })
+
+  it('recuperar: sin el lock del store es NO_RESPONDE', async () => {
+    contesta = falla(new ArcaLockTimeoutError('lock', { reason: 'held' }))
+    await expect(puerto().recuperar({ cuitRepresentado: CUIT, clave: 'c-1' })).rejects.toMatchObject({
+      falla: 'NO_RESPONDE',
+    })
   })
 })
