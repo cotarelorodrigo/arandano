@@ -33,6 +33,11 @@ export type PlanDePantalla = {
   /** La suba anunciada: "Desde el 01/01/2027: $ 89.900,00". */
   proximo: { monto: string; desde: string } | null
   actual: boolean
+  /**
+   * El plan que el dueño eligió al registrarse (`/suscripcion?plan=<id>`):
+   * sólo se resalta en `ElegirPlan`, no cambia qué hace ningún botón.
+   */
+  preseleccionado?: boolean
 }
 
 const ROTULO = 'text-[11px] font-semibold text-foreground-soft'
@@ -108,13 +113,21 @@ export function ElegirPlan({ planes, mailInicial }: { planes: PlanDePantalla[]; 
 
       <ul className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {planes.map((p) => (
-          <li key={p.clave} className="flex flex-col justify-between gap-3 rounded-xl border bg-card p-[14px]">
+          <li
+            key={p.clave}
+            data-preseleccionado={p.preseleccionado ? 'true' : undefined}
+            className={`flex flex-col justify-between gap-3 rounded-xl border bg-card p-[14px] ${p.preseleccionado ? 'border-primary ring-1 ring-primary' : ''}`}
+          >
             <Precio plan={p} />
+            {p.preseleccionado ? (
+              <p className="text-xs font-semibold text-primary">El plan que elegiste al registrarte</p>
+            ) : null}
             <Button
               type="submit"
               name="clave"
               value={p.clave}
               disabled={pendiente}
+              autoFocus={p.preseleccionado}
               className="h-12 rounded-[11px] lg:h-[38px] lg:rounded-[9px]"
             >
               Elegir {p.nombre}

@@ -4,7 +4,7 @@ import { tenantDelRequest } from '@/lib/tenant/desde-request'
 import { authParaTenant } from '@/lib/auth/para-tenant'
 import { origenDelRequest } from '@/lib/auth/origen'
 import { prismaParaTenant } from '@/lib/tenant/prisma'
-import { destinoAlEntrar } from '@/lib/auth/destino'
+import { destinoConSiguiente } from '@/lib/auth/destino'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { claveDeIntento, loginBloqueado, registrarLoginFallido } from '@/lib/auth/limite-de-intentos'
 import { headers } from 'next/headers'
@@ -127,5 +127,16 @@ export async function entrar(_estado: EstadoLogin, datos: FormData): Promise<Est
   // sólo redirige al mismo lugar, así que pasar por ahí sería un salto de
   // servidor de más en cada login.
   const funciones = await funcionesDelRequest(resolucion.tenant)
-  redirect(destinoAlEntrar(usuario?.rol ?? 'EMPLEADO', funciones.tiene('reportes')))
+  //
+  // `siguiente` (lo trae el link del mail de confirmación del registro) se
+  // valida ACÁ, aunque la página ya lo haya validado al pintar el campo
+  // oculto: el campo lo puede escribir cualquiera, y esta action es la que
+  // redirige. Ver destinoConSiguiente por qué sólo cuenta para el dueño.
+  redirect(
+    destinoConSiguiente(
+      usuario?.rol ?? 'EMPLEADO',
+      funciones.tiene('reportes'),
+      datos.get('siguiente'),
+    ),
+  )
 }

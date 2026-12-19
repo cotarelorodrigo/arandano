@@ -243,3 +243,59 @@ describe('el freno de fuerza bruta', () => {
     }
   })
 })
+
+describe('siguiente: a dónde redirige el login con éxito', () => {
+  const UUID = '3f2b8c1e-9a4d-4e6b-8c7a-1d2e3f4a5b6c'
+
+  async function usuario(mail: string, rol: 'DUENO' | 'EMPLEADO') {
+    const origen = await origenDelRequest(estado.subdominio)
+    await authParaTenant(estado.tenantId, origen).api.signUpEmail({
+      body: { email: mail, password: CLAVE_REAL, name: mail },
+    })
+    await owner.query('UPDATE users SET rol = $3 WHERE tenant_id = $1 AND email = $2', [
+      estado.tenantId,
+      mail,
+      rol,
+    ])
+  }
+
+  /** Adónde redirigió la action: el redirect de Next tira un error con el destino en el digest. */
+  async function destino(mail: string, siguiente?: string): Promise<string> {
+    const datos = formulario(mail, CLAVE_REAL)
+    if (siguiente !== undefined) datos.set('siguiente', siguiente)
+    try {
+      await entrar({ error: null }, datos)
+    } catch (e) {
+      const digest = String((e as { digest?: string }).digest ?? '')
+      if (digest.startsWith('NEXT_REDIRECT')) return digest.split(';')[2]
+      throw e
+    }
+    throw new Error('no redirigió')
+  }
+
+  beforeEach(() => {
+    // El freno cuenta por IP+tenant: estos logins exitosos no suman, pero el
+    // bloque anterior sí pudo dejar el contador alto.
+    vi.useRealTimers()
+  })
+
+  it('el dueño con siguiente válido va a /suscripcion?plan=…', async () => {
+    await usuario('dueno-sig@ejemplo.test', 'DUENO')
+    expect(await destino('dueno-sig@ejemplo.test', `/suscripcion?plan=${UUID}`)).toBe(
+      `/suscripcion?plan=${UUID}`,
+    )
+  })
+
+  it.each(['//evil.com', 'https://evil.com', '/suscripcion/../x'])(
+    'el dueño con siguiente %s va al destino de siempre',
+    async (malo) => {
+      await usuario('dueno-mal@ejemplo.test', 'DUENO').catch(() => {})
+      expect(await destino('dueno-mal@ejemplo.test', malo)).toBe('/dashboard')
+    },
+  )
+
+  it('el empleado ignora siguiente', async () => {
+    await usuario('emp-sig@ejemplo.test', 'EMPLEADO')
+    expect(await destino('emp-sig@ejemplo.test', '/suscripcion')).toBe('/vender')
+  })
+})

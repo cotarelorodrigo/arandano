@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound, forbidden, redirect } from 'next/navigation'
 import { tenantDelRequest } from '@/lib/tenant/desde-request'
 import { sesionActual } from '@/lib/auth/sesion'
-import { destinoAlEntrar } from '@/lib/auth/destino'
+import { destinoConSiguiente, siguienteSeguro } from '@/lib/auth/destino'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { piezasDeOrigen } from '@/lib/auth/origen'
 import { FormularioLogin } from './formulario'
@@ -14,7 +14,17 @@ export const dynamic = 'force-dynamic'
 // El login no cuelga de (app), así que no hereda su noindex: lleva el propio.
 export const metadata: Metadata = { robots: { index: false, follow: false } }
 
-export default async function Login() {
+export default async function Login({
+  searchParams,
+}: {
+  searchParams?: Promise<{ email?: string | string[]; siguiente?: string | string[] }>
+} = {}) {
+  // `email` y `siguiente` los trae el link del mail de confirmación del
+  // registro público. Un parámetro repetido llega como array: se ignora.
+  const params = (await searchParams) ?? {}
+  const emailInicial = typeof params.email === 'string' ? params.email : ''
+  const siguiente = siguienteSeguro(params.siguiente)
+
   const resolucion = await tenantDelRequest()
 
   // No hay login en el ápex: entrar es siempre entrar a un local.
@@ -34,7 +44,7 @@ export default async function Login() {
   const sesion = await sesionActual()
   if (sesion) {
     const funciones = await funcionesDelRequest(resolucion.tenant)
-    redirect(destinoAlEntrar(sesion.usuario.rol, funciones.tiene('reportes')))
+    redirect(destinoConSiguiente(sesion.usuario.rol, funciones.tiene('reportes'), siguiente))
   }
 
   // Sólo el dominio base: el pie (design/arandano.pen, nodo `y8KkFc`) muestra
@@ -103,7 +113,7 @@ export default async function Login() {
           centrado es lo que le da al formulario el mismo eje vertical que el
           cartel. */}
       <div className="flex flex-1 px-[22px] py-6 lg:items-center lg:justify-center lg:p-12">
-        <FormularioLogin dominio={dominio} />
+        <FormularioLogin dominio={dominio} emailInicial={emailInicial} siguiente={siguiente} />
       </div>
     </main>
   )
