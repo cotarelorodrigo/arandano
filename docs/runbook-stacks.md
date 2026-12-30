@@ -277,13 +277,41 @@ scripts/deploy.sh --minor             # minor: algo que el cliente ve
 scripts/deploy.sh --objetivo=ensayo   # la secuencia completa, sin tocar prod
 ```
 
+**A producción sólo va lo que está en `main`.** En el paso 1, `deploy.sh` trae
+el `main` de `origin` y aborta (código `1`, sin haber tocado nada) si no
+contiene el commit a publicar. Existe porque v1.45.0 se publicó con 77 commits
+que `main` no tenía. Hay dos mensajes, y se arreglan distinto:
+
+- **"a main le faltan N commit(s) de esta versión"**: pushear la rama, mergear
+  su pull request y deployar desde `main` actualizado (`git checkout main &&
+  git pull --ff-only`). Si el merge fue squash o rebase, el commit de la rama
+  sigue sin estar en `main`: hay que deployar el que quedó en `main`.
+- **"no se pudo comprobar"**: falló la consulta (red, credenciales) o el clon es
+  superficial (`git fetch --unshallow origin`). No dice nada sobre `main`.
+
+`--objetivo=ensayo` no lo exige: no publica ni tagea, y sirve para probar una
+rama antes de mergearla. `arandano-stage` no es un objetivo aparte: es el
+ensayo interno del mismo deploy, y ya pasó por el control. `rollback.sh`, a mano
+o automático, tampoco lo mira.
+
+En una emergencia (GitHub caído, un arreglo que no puede esperar el merge):
+
+```bash
+scripts/deploy.sh --permitir-fuera-de-main
+```
+
+Saltea sólo este control y deja un `AVISO` al principio y al final de la salida.
+Llevar ese commit a `main` antes del próximo deploy: si no, el próximo lo saca
+de producción.
+
 El script frena `arandano-dev` al arrancar (paso 6/18, antes del build — ver
 la regla de arriba) y lo vuelve a levantar al terminar, pase lo que pase.
 Toma un `flock`: si ya hay un deploy corriendo, **aborta** en vez de
 saltearse la corrida — salir con 0 sin haber promovido es cómo alguien cree
 que deployó algo que nunca deployó.
 
-Los 18 pasos, en orden: working tree limpio → migraciones nuevas sin SQL
+Los 18 pasos, en orden: working tree limpio y —sólo en `prod`— el commit
+contenido en el `main` de `origin` → migraciones nuevas sin SQL
 destructivo → `schema.prisma` sincronizado con las migraciones (shadow
 database local, mismo patrón que `verify-backup.sh`), el diagrama al día, —
 sólo con `--objetivo=prod`— el `Caddyfile` de `/srv/arandano/prod` idéntico al
