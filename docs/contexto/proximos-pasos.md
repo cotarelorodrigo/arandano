@@ -4948,6 +4948,23 @@ Y del producto:
     y correr `./scripts/verify-infra.sh network`, que ahora mira `www`. El
     rollback automático no revierte el `Caddyfile`.
 
+- ~~**Dos corridas de la suite se borraban la base entre sí.**~~ **Hecho
+  (2026-12-30)**, ARA-6. `test/postgres-efimero.ts` usaba un contenedor y un
+  puerto fijos; ahora cada corrida tiene nombre al azar y un puerto libre que
+  elige el sistema operativo.
+  - **Sin limpieza de contenedores viejos, a propósito**: decidir cuál es viejo
+    (por antigüedad o por PID) puede llevarse el de una corrida viva. En cambio,
+    el contenedor lee un stdin que sostiene el proceso de vitest: cuando ese
+    proceso termina, también con `kill -9`, el contenedor sale y `--rm` lo borra.
+  - **El puerto no lo elige Docker**: en Docker Desktop un puerto automático
+    queda abierto en la Mac y no dentro de la VM, y `setup-db-roles.sh` entra
+    desde ahí con `--network=host`.
+  - Al levantar se comprueba por `cluster_name` que en el puerto conteste el
+    contenedor propio (antes, un túnel SSH podía quedarse con las conexiones).
+    `PUERTO_TEST_PG` ya no existe: no hace falta.
+  - **Queda igual**: `test/caddyfile.test.ts` ya usaba nombres al azar, pero una
+    corrida matada en el medio deja sus contenedores y su red.
+
 - ~~Sitemap, línea `Sitemap` en `robots.txt` y URL canónica del sitio público
   (ARA-3).~~ **Implementado** (2026-12-30). `app/sitemap.ts` lista a mano la
   portada y `/registro`, que se indexa por decisión de producto; `app/robots.ts`
@@ -4959,9 +4976,24 @@ Y del producto:
   **Al deployar**: mirar `https://arandano.app/robots.txt`, porque Cloudflare le
   antepone su bloque al nuestro, y cargar el sitemap en Search Console.
 
-  **Pendiente**: el `og:image` de `/registro` sale con `http://localhost:…`
-  (medido con un build de producción). Ponerle `metadataBase` a la página no lo
-  arregla: la imagen es del segmento raíz y se resuelve sin esa base.
+  ~~**Pendiente**: el `og:image` de `/registro` sale con `http://localhost:…`.~~
+  Hecho en ARA-5, abajo.
+
+- ~~**`og:image` y `twitter:image` de `/registro` apuntaban a `localhost`**
+  (ARA-5).~~ **Implementado** (2026-12-30). Next vuelve absoluta la imagen de
+  `app/opengraph-image.tsx` al resolver el segmento raíz, que no tiene
+  `metadataBase`; la página la hereda ya escrita, y por eso ponerle
+  `metadataBase` no alcanzaba. La portada se salva porque está en ese mismo
+  segmento y la vuelve a resolver. Ahora `/registro` declara la imagen en su
+  propio `openGraph`.
+  - **No se puso `metadataBase` en el layout raíz**: lo heredarían los locales.
+  - Lo fijan `test/imagen-social.test.ts` y `caso_imagen_social_en_apex` de
+    `scripts/smoke.sh`, que lo mira contra el build de producción. **Toda página
+    pública nueva tiene que declarar su imagen igual** y sumarse a ese caso.
+  - **Pendiente, decisión de producto**: el resto de las páginas sigue heredando
+    la imagen con `localhost`, todas con `noindex` o 404. La única que alguien
+    compartiría es el `/login` de un local: hay que decidir si muestra la
+    imagen de Arándano, una del local o ninguna.
 
 ### Bloqueantes antes del primer tenant real
 
