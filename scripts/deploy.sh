@@ -13,15 +13,21 @@ source scripts/lib/deploy-comun.sh
 
 TIPO_VERSION=patch
 OBJETIVO=prod
+FUERA_DE_MAIN=false
 
 uso() {
   cat >&2 <<'EOF'
-uso: deploy.sh [--minor] [--objetivo=prod|ensayo]
+uso: deploy.sh [--minor] [--objetivo=prod|ensayo] [--permitir-fuera-de-main]
 
   --minor     sube MINOR en vez de PATCH. MINOR es para lo que el cliente ve
               (pantalla nueva, módulo, feature); PATCH para todo lo demás.
   --objetivo  prod (default) o ensayo. Con ensayo corre la secuencia completa
               contra el stack descartable, sin tagear ni pushear.
+  --permitir-fuera-de-main
+              SÓLO EMERGENCIAS. Publica en prod aunque el commit no esté en el
+              main de origin, o aunque no se pueda consultar. Deja un aviso al
+              principio y al final. Después hay que llevar el commit a main: si
+              no, el próximo deploy lo saca de producción.
 
 códigos de salida — lo primero que conviene mirar en un cron o un CI:
   0  deploy ok, sin nada pendiente.
@@ -54,6 +60,7 @@ EOF
 for arg in "$@"; do
   case "$arg" in
     --minor)      TIPO_VERSION=minor ;;
+    --permitir-fuera-de-main) FUERA_DE_MAIN=true ;;
     --objetivo=*)
       OBJETIVO="${arg#*=}"
       # --objetivo= (vacío) no es lo mismo que omitir el flag: omitido, el
@@ -300,6 +307,14 @@ if [[ -n "$estado" ]]; then
   printf '%s\n' "$estado" >&2
   exit 1
 fi
+
+# Dentro del paso 1 y no como paso nuevo, para no renumerar los dieciocho (mismo
+# criterio que el Caddyfile en el paso 3). Es la misma pregunta: ¿lo que se
+# buildea es lo que el repo dice? El rollback automático no pasa por acá: corre
+# después de la promoción, en rollback.sh.
+# 9>&-: `git fetch` puede dejar un `git maintenance` en segundo plano, que se
+# quedaría con el lock del deploy.
+exigir_commit_en_main "$OBJETIVO" "$FUERA_DE_MAIN" "$SHA" 9>&- || exit 1
 
 # Paso 2. El mismo chequeo que el hook de pre-commit, repetido acá porque
 # --no-verify existe.
@@ -1322,6 +1337,10 @@ else
 fi
 
 log "paso 18/18: el trap vuelve a levantar arandano-dev"
+# Otra vez acá: el aviso del paso 1 quedó cientos de líneas arriba.
+if [[ "$OBJETIVO" == prod && "$FUERA_DE_MAIN" == true ]]; then
+  error "AVISO: $SHA se publicó con --permitir-fuera-de-main; llevarlo a main antes del próximo deploy, que si no lo saca de producción"
+fi
 if [[ -n "$PASO17_PENDIENTE" ]]; then
   # Código propio (4): ni el 1 de un aborto normal (acá NO abortó nada, el
   # objetivo está sirviendo el SHA nuevo) ni un 0 que un cron leería como

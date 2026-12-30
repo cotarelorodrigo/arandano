@@ -28,6 +28,11 @@ Los primeros cuatro son de entorno y van antes que cualquier línea de producto,
   el objetivo real, tolerando que ya exista — la fila del canario pasa a ser
   dato de producción load-bearing en cuanto existe el check de tenant del
   healthcheck (ver *Deploy y rollback* de `docs/runbook-stacks.md`).
+  **Sumado después** (2026-12-30): contra prod, el paso 1 exige que el commit
+  esté en el `main` actual de `origin`, porque v1.45.0 se publicó con 77 commits
+  que `main` no tenía. `ensayo` no lo exige (sirve para probar ramas) y
+  `--permitir-fuera-de-main` lo saltea en una emergencia. **No cubre** el caso
+  inverso: deployar un `main` al que le falta algo ya publicado.
 - ~~Montar los backups con `pg_dump` y el restore verificado contra una base
   descartable.~~ **Hecho** (2026-08-04). Ver *Bloqueantes antes del primer
   tenant real*, punto 2, y `docs/runbook-backups.md`.
