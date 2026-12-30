@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -199,6 +199,44 @@ describe('/robots.txt', () => {
     tenantDelRequest.mockResolvedValue(resolucion)
     const { default: robots } = await import('@/app/robots')
     expect(await robots()).toEqual({ rules: { userAgent: '*', allow: '/' } })
+  })
+})
+
+// El mismo caso de dev que la portada tiene más arriba: con el protocolo o el
+// puerto cableados, en producción no se nota y en dev las URLs no existen.
+describe('en dev, con el protocolo y el puerto reales', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    tenantDelRequest.mockReset()
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    process.env.DOMINIO_BASE = 'dev.arandano.app'
+    process.env.PUERTO_PUBLICO = '3000'
+    cabeceras.proto = 'http'
+  })
+  afterEach(() => {
+    delete process.env.PUERTO_PUBLICO
+    cabeceras.proto = 'https'
+  })
+
+  it('el sitemap', async () => {
+    const { default: sitemap } = await import('@/app/sitemap')
+    expect((await sitemap()).map((entrada) => entrada.url)).toEqual([
+      'http://dev.arandano.app:3000',
+      'http://dev.arandano.app:3000/registro',
+    ])
+  })
+
+  it('la línea Sitemap de robots.txt', async () => {
+    const { default: robots } = await import('@/app/robots')
+    expect((await robots()).sitemap).toBe('http://dev.arandano.app:3000/sitemap.xml')
+  })
+
+  // La canónica es relativa: la URL que sale la completa metadataBase.
+  it('la canónica de /registro', async () => {
+    const { generateMetadata } = await import('@/app/registro/page')
+    const meta = await generateMetadata()
+    expect(meta.alternates?.canonical).toBe('/registro')
+    expect(meta.metadataBase).toEqual(new URL('http://dev.arandano.app:3000'))
   })
 })
 
