@@ -4928,6 +4928,19 @@ Y del producto:
   - Un check de `deploy.sh` o de `verify-infra.sh` que mire que los workflows
     de Knock existan en Production: hoy es un paso a mano (1, arriba).
 
+- ~~**`www.arandano.app` daba 404.**~~ **Hecho (2026-12-30)**, ARA-2, rama
+  `cotarelorodrigo/ara-2-redirigir-www`. Caía en el wildcard y llegaba a la
+  app, que lo trata como nombre reservado. Ahora Caddy lo redirige con 308 a
+  `https://arandano.app`, con ruta y parámetros.
+  - **En Caddy y no en la app**: una regla cubre todas las rutas y métodos; en
+    la app habría que cubrir páginas y rutas de API por separado. Tampoco en
+    Cloudflare: quedaría fuera del repo.
+  - `www` ya estaba reservado (app, registro y base); no se tocó la lista.
+  - **Pasos a mano**: copiar `docker/Caddyfile` a `/srv/arandano/prod` y
+    recargar Caddy **antes** del próximo deploy (si difieren, el gate aborta),
+    y correr `./scripts/verify-infra.sh network`, que ahora mira `www`. El
+    rollback automático no revierte el `Caddyfile`.
+
 - ~~Sitemap, línea `Sitemap` en `robots.txt` y URL canónica del sitio público
   (ARA-3).~~ **Implementado** (2026-12-30). `app/sitemap.ts` lista a mano la
   portada y `/registro`, que se indexa por decisión de producto; `app/robots.ts`
