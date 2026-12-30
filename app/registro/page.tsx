@@ -8,6 +8,7 @@ import { LARGO_MAXIMO_NOMBRE } from '@/lib/registro/registrar'
 import { log } from '@/lib/observabilidad/log'
 import { PLANES } from '@/app/sitio/datos'
 import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
+import { alt, contentType, size } from '@/app/opengraph-image'
 import { MarcoDeRegistro } from './marco'
 import { FormularioDeRegistro, type PlanOfrecido } from './formulario'
 
@@ -36,6 +37,12 @@ export async function generateMetadata(): Promise<Metadata> {
     ...textos,
     metadataBase: new URL(await origenDelApex()),
     alternates: { canonical: '/registro' },
+    // La imagen de app/opengraph-image.tsx se declara acá aunque ya se herede:
+    // Next la vuelve absoluta al resolver el segmento raíz, que no tiene
+    // metadataBase, y la página la recibe con http://localhost:… ya escrito. El
+    // metadataBase de arriba sólo alcanza a lo que declara esta página.
+    // twitter:image y los textos salen de acá y de `textos`.
+    openGraph: { images: [{ url: '/opengraph-image', ...size, type: contentType, alt }] },
   }
 }
 
