@@ -414,6 +414,30 @@ BEGIN
 END
 $$;
 
+-- registros_pendientes: las altas del registro público esperando confirmación
+-- (migración 20261219120000_registro_publico). Guarda mails y hashes de clave
+-- de gente que todavía no es cliente, y la app no tiene NINGÚN privilegio
+-- sobre ella —ni siquiera INSERT, a diferencia de leads—: todo pasa por las
+-- funciones SECURITY DEFINER del ciclo, que se otorgan por nombre más abajo.
+-- REVOKE ALL porque el default privilege de más arriba le da SELECT, INSERT,
+-- UPDATE y DELETE a toda tabla nueva del owner, y el GRANT ... ON ALL TABLES
+-- se los vuelve a dar en cada corrida: esta línea tiene que ir después de los
+-- dos, como las de las otras tablas.
+--
+-- Hay una ventana conocida, la misma que leads: entre el `migrate deploy` que
+-- crea la tabla y esta corrida (el paso siguiente del deploy) la app tiene el
+-- default privilege. La tabla nace vacía y la imagen vieja no la conoce, así
+-- que en esa ventana no hay nada que leer ni nadie que escriba.
+--
+-- Mismo guard to_regclass que los otros.
+DO $$
+BEGIN
+  IF to_regclass('public.registros_pendientes') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON public.registros_pendientes FROM arandano_app';
+  END IF;
+END
+$$;
+
 -- Las funciones NO llevan default privilege de EXECUTE, y es deliberado. Una
 -- función SECURITY DEFINER es la vía por la que la app lee lo que RLS le esconde
 -- por diseño: es la superficie que SALTEA el aislamiento, no una que el
@@ -486,6 +510,25 @@ BEGIN
   END IF;
   IF to_regprocedure('public.hay_locales_con_cobro()') IS NOT NULL THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.hay_locales_con_cobro() TO arandano_app';
+  END IF;
+  -- Las cinco del registro público (migración 20261219120000_registro_publico):
+  -- son el ÚNICO camino de la app para crear un negocio. subdominio_valido y
+  -- subdominios_reservados, de la misma migración, NO van: las usa
+  -- confirmar_registro, que ya corre como owner.
+  IF to_regprocedure('public.subdominio_disponible(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.subdominio_disponible(text) TO arandano_app';
+  END IF;
+  IF to_regprocedure('public.registrar_pendiente(text,text,text,modulo[],text,text,text,uuid)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.registrar_pendiente(text,text,text,modulo[],text,text,text,uuid) TO arandano_app';
+  END IF;
+  IF to_regprocedure('public.reenviar_confirmacion(text,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.reenviar_confirmacion(text,text) TO arandano_app';
+  END IF;
+  IF to_regprocedure('public.registro_por_token(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.registro_por_token(text) TO arandano_app';
+  END IF;
+  IF to_regprocedure('public.confirmar_registro(text,text,integer)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.confirmar_registro(text,text,integer) TO arandano_app';
   END IF;
 END
 $$;

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import {
-  Download, GitCompareArrows, Loader2, ShoppingCart, TrendingDown, TrendingUp,
+  Download, Loader2, ShoppingCart, TrendingDown, TrendingUp,
 } from 'lucide-react'
 import { Prisma } from '@/generated/prisma/client'
 import { Encabezado, CLASES_RANURA_MOVIL } from '@/components/shell/encabezado'
@@ -641,20 +641,20 @@ export default async function Dashboard({
         }
       />
       <div className="flex flex-col gap-3 p-[14px] lg:gap-4 lg:p-6">
-        {/* Fila de rango: en el teléfono, sólo el segmentado a ancho
-            completo. En escritorio suma —a la izquierda del segmentado— el
-            texto del período, un espaciador que lo empuja todo a la derecha,
-            y el chip de comparación (nodo `unJCa`). */}
-        <div className="flex items-center gap-2 lg:gap-[10px]">
-          <span className="hidden text-sm text-muted-foreground lg:block">
-            {textoDelPeriodo(periodo)}
-          </span>
-          <div className="hidden flex-1 lg:block" />
-          <div className="hidden items-center gap-[5px] rounded-full bg-muted px-[10px] py-[5px] text-[11px] font-medium text-muted-foreground lg:flex">
-            <GitCompareArrows aria-hidden="true" className="size-[12px]" />
-            {rotuloDeComparacion(rango, hoy)}
-          </div>
+        {/* Fila de rango (composición de Juice, 2026-12-14): el segmentado
+            a la izquierda —es el control, lo primero que se toca— y a la
+            derecha qué período se está mirando, en negrita, y contra qué se
+            compara, en gris. Antes el texto iba a la izquierda y el chip de
+            comparación pegado al segmentado. En el teléfono sigue siendo
+            sólo el segmentado a ancho completo: el período ya lo dice el
+            subtítulo del Encabezado. */}
+        <div className="flex items-center justify-between gap-2 lg:gap-4">
           <SegmentadoDeRango activo={rango} href={hrefRango} />
+          <p className="hidden items-center gap-2 text-sm text-muted-foreground lg:flex">
+            <span className="font-semibold text-foreground">{textoDelPeriodo(periodo)}</span>
+            <span aria-hidden="true">·</span>
+            <span>{rotuloDeComparacion(rango, hoy)}</span>
+          </p>
         </div>
 
         {/* Tiles: en el teléfono el de marca va solo y los otros en una
@@ -662,8 +662,21 @@ export default async function Dashboard({
             cuatro, así que el 2×2 queda cerrado en vez de dejar uno
             huérfano—; en escritorio todos vuelven a ser hermanos de una sola
             fila gracias a `lg:contents` en el envoltorio — mismo patrón que
-            ya usa /ventas para su tile de marca y los dos de al lado. */}
-        <div className="flex flex-col gap-3 lg:h-[116px] lg:flex-row lg:gap-4">
+            ya usa /ventas para su tile de marca y los dos de al lado.
+
+            Los anchos de esa fila salen de Juice (2026-12-14): no son
+            iguales, cada tile ocupa lo que pesa su número — el de marca el
+            que más, "Ticket promedio" el que menos, "Costo del stock" un poco
+            más para que su pie largo entre. Sin el permiso COSTOS quedan
+            tres, con las mismas proporciones de los tres primeros. */}
+        <div
+          className={
+            'flex flex-col gap-3 lg:grid lg:h-[116px] lg:gap-4 ' +
+            (puedeCostos
+              ? 'lg:grid-cols-[1.35fr_1fr_0.95fr_1fr_1.15fr]'
+              : 'lg:grid-cols-[1.35fr_1fr_0.95fr]')
+          }
+        >
           <Tile
             marca
             rotulo="Total del período"
@@ -738,10 +751,14 @@ export default async function Dashboard({
         {/* Los cuatro paneles: el selector $/US$ los gobierna a los cuatro a
             la vez, así que vive una sola vez acá arriba y no dentro de cada
             card — a diferencia de /ventas, donde un solo panel lo necesita.
-            "Ventas por día" ocupa su propia fila —el gráfico de catorce
-            barras pide ancho completo—; los otros tres comparten la
-            segunda fila, apilados en el teléfono y en una sola fila desde
-            `lg:`. */}
+
+            Dos filas cruzadas, composición de Juice (2026-12-14): arriba las
+            barras (7) al lado de cómo entró la plata (5); abajo las
+            categorías (5) al lado del ranking (7). Lo ancho y lo angosto se
+            alternan para que el ojo baje en zigzag en vez de leer dos
+            columnas sueltas. Antes las barras ocupaban una fila entera y los
+            otros tres se apretaban en la segunda con anchos fijos. En el
+            teléfono, los cuatro apilados como siempre. */}
         <div className="flex flex-col gap-3 lg:gap-4">
           {hayDolares && (
             <div className="flex justify-end">
@@ -752,9 +769,11 @@ export default async function Dashboard({
               <SelectorDeMonedaElegida hayDolares={hayDolares} moneda={monedaMostrada} href={hrefDeMoneda} />
             </div>
           )}
-          <VentasPorDia barras={barrasTendencia} pie={pieTendencia} moneda={monedaMostrada} />
-          <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-4">
+            <VentasPorDia barras={barrasTendencia} pie={pieTendencia} moneda={monedaMostrada} />
             <AnilloDeMedios composicion={composicionElegida} moneda={monedaMostrada} />
+          </div>
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-4">
             <VentasPorCategoria
               porCategoria={porCategoria}
               total={totalPorCategoria.toString()}

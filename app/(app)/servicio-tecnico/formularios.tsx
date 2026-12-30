@@ -543,10 +543,13 @@ export function PanelEstado({
     <div
       // p-4 (16px) en el teléfono (design/arandano.pen, frame `B3noN`, nodo
       // `u27AIe`), p-[18px] (el de hoy) en escritorio.
-      className="flex flex-col gap-3 rounded-2xl p-4 lg:p-[18px]"
+      className="flex flex-col gap-3 rounded-2xl p-4 lg:gap-4 lg:px-6 lg:py-[22px]"
       style={{ backgroundColor: 'var(--marca)' }}
     >
-      <div className="flex items-center justify-between">
+      {/* De Juice (2026-12-14, `gen_UND0o3Uj338qE3chI7Pampni`), sólo en
+          escritorio: más aire, una línea que separa "dónde está" de "a dónde
+          puede ir", y la nota en la misma fila que los botones. */}
+      <div className="flex items-center justify-between lg:items-end lg:border-b lg:border-[color-mix(in_srgb,var(--marca-foreground)_20%,transparent)] lg:pb-4">
         <div className="flex flex-col gap-[3px]">
           <span
             className="text-[10px] font-bold tracking-[1.2px]"
@@ -610,50 +613,52 @@ export function PanelEstado({
               tinte translúcido (10%/33% de --marca-foreground) que ya usan
               los botones "fantasma" de este mismo paño para lo que no es el
               camino principal. */}
-          <div className="flex flex-col gap-[5px]">
-            <Label
-              htmlFor={`${id}-nota`}
-              className="text-[11px] font-semibold"
-              style={{ color: 'var(--marca-dim)' }}
-            >
-              Nota (opcional)
-            </Label>
-            <Input
-              id={`${id}-nota`}
-              name="nota"
-              placeholder="qué pasó"
-              className={CAMPO_EN_EL_PANO}
-            />
-          </div>
-          {/* Apilados en el teléfono, lado a lado (con wrap) en escritorio —
-              Task 9 del ciclo móvil, mismo frame `W8tnTz`. */}
-          {cobrando ? (
-            <>
-              <PasoDeCobro precarga={cobro.precarga} pendiente={pendiente} />
-              <button
-                type="button"
-                onClick={() => setCobrandoEn(null)}
-                disabled={pendiente}
-                className="self-start text-[12px] font-semibold underline-offset-2 hover:underline disabled:opacity-50"
+          <div className={cn('flex flex-col gap-3', !cobrando && 'lg:flex-row lg:flex-wrap lg:items-end')}>
+            <div className="flex flex-col gap-[5px] lg:min-w-[220px] lg:flex-1">
+              <Label
+                htmlFor={`${id}-nota`}
+                className="text-[11px] font-semibold"
                 style={{ color: 'var(--marca-dim)' }}
               >
-                Volver
-              </button>
-            </>
-          ) : (
-            <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">
-              {siguientes.map((s, i) => (
-                <BotonDeTransicion
-                  key={s}
-                  hasta={s}
-                  nombre={nombres[s]}
-                  principal={i === 0}
-                  disabled={pendiente}
-                  alAbrir={cobro && s === 'ENTREGADO' ? () => setCobrandoEn(estado) : undefined}
-                />
-              ))}
+                Nota (opcional)
+              </Label>
+              <Input
+                id={`${id}-nota`}
+                name="nota"
+                placeholder="qué pasó"
+                className={CAMPO_EN_EL_PANO}
+              />
             </div>
-          )}
+            {/* Apilados en el teléfono, lado a lado (con wrap) en escritorio —
+                Task 9 del ciclo móvil, mismo frame `W8tnTz`. */}
+            {cobrando ? (
+              <>
+                <PasoDeCobro precarga={cobro.precarga} pendiente={pendiente} />
+                <button
+                  type="button"
+                  onClick={() => setCobrandoEn(null)}
+                  disabled={pendiente}
+                  className="self-start text-[12px] font-semibold underline-offset-2 hover:underline disabled:opacity-50"
+                  style={{ color: 'var(--marca-dim)' }}
+                >
+                  Volver
+                </button>
+              </>
+            ) : (
+              <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">
+                {siguientes.map((s, i) => (
+                  <BotonDeTransicion
+                    key={s}
+                    hasta={s}
+                    nombre={nombres[s]}
+                    principal={i === 0}
+                    disabled={pendiente}
+                    alAbrir={cobro && s === 'ENTREGADO' ? () => setCobrandoEn(estado) : undefined}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
           {/* Copy visible y no sólo comentario de código: es literalmente lo
               que ya explicaba FormularioEstado antes de este ciclo, ahora en
               pantalla (design/arandano.pen, nodo `m0NPy`). */}
@@ -970,7 +975,8 @@ function BotonAnular({ anulando, className }: { anulando: boolean; className?: s
  * La ficha entera de una orden (design/arandano.pen, frame `XVOe5`): el
  * `<Encabezado>` con "Reimprimir ticket" y "Anular orden" en sus acciones, el
  * `<form>` invisible que dispara `anular`, y las dos columnas del cuerpo que
- * `[id]/page.tsx` ya arma (`columnaIzquierda`: paño + Datos + Falla;
+ * `[id]/page.tsx` ya arma (`cabecera`: el aviso de anulada y el paño, a todo el
+ * ancho; `columnaIzquierda`: Cliente, Equipo, Falla y Plata;
  * `columnaDerecha`: la bitácora).
  *
  * Un solo componente y no dos, mismo motivo que `FichaDeArticulo` en
@@ -986,6 +992,7 @@ export function FichaDeOrden({
   anulada,
   puedeAnular,
   accionAnular,
+  cabecera,
   columnaIzquierda,
   columnaDerecha,
 }: {
@@ -995,6 +1002,10 @@ export function FichaDeOrden({
   anulada: boolean
   puedeAnular: boolean
   accionAnular: (e: EstadoServicio, d: FormData) => Promise<EstadoServicio>
+  /** Lo que va a todo el ancho arriba de las dos columnas (el aviso de
+   *  anulada y el paño de estado). Va primero en el DOM, así que en el
+   *  teléfono el orden de lectura no cambia. */
+  cabecera?: ReactNode
   columnaIzquierda: ReactNode
   columnaDerecha: ReactNode
 }) {
@@ -1043,13 +1054,18 @@ export function FichaDeOrden({
 
       <div className="flex flex-col gap-3 px-[14px] py-3 lg:gap-4 lg:p-6">
         <Aviso estado={estadoAnular} />
+        {cabecera}
         {/* Mobile-first (Task 9 del ciclo móvil, frame `B3noN`): las dos
             columnas se apilan en el teléfono —columnaIzquierda (paño, Cliente,
             Equipo, Falla y diagnóstico) antes que columnaDerecha (la
             bitácora)—, y quedan lado a lado en escritorio como hoy. */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
-          <div className="flex flex-col gap-3 lg:flex-1 lg:gap-4">{columnaIzquierda}</div>
-          <div className="flex flex-col gap-3 lg:w-[380px] lg:shrink-0 lg:gap-4">{columnaDerecha}</div>
+          {/* Anchos proporcionales de Juice (1.45 / 1, 2026-12-14,
+              `gen_UND0o3Uj338qE3chI7Pampni`) en vez de la bitácora fija en
+              380 px: con el paño ya a todo el ancho arriba, la izquierda
+              guarda Cliente y Equipo lado a lado sin apretarlos a 1024 px. */}
+          <div className="flex flex-col gap-3 lg:min-w-0 lg:flex-[1.45] lg:gap-4">{columnaIzquierda}</div>
+          <div className="flex flex-col gap-3 lg:min-w-0 lg:flex-1 lg:gap-4">{columnaDerecha}</div>
         </div>
 
         {/* "Anular orden" en el teléfono (corrección del coordinador, frame

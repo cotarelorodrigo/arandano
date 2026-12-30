@@ -109,6 +109,15 @@ export async function piezasDeOrigen(): Promise<PiezasDeOrigen> {
 }
 
 /**
+ * El origen del ápex, sin barra final: el dominio principal, sin subdominio.
+ * Es la base de la canónica, el sitemap y el og:image del sitio público.
+ */
+export async function origenDelApex(): Promise<string> {
+  const { protocolo, dominioBase, puerto } = await piezasDeOrigen()
+  return `${protocolo}://${dominioBase}${puerto}`
+}
+
+/**
  * El `baseURL` que Better Auth necesita para un tenant.
  *
  * Es `piezasDeOrigen()` más el subdominio YA RESUELTO. El porqué de que las tres

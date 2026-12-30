@@ -721,7 +721,38 @@ describe('page.tsx: los cambios de layout del ciclo móvil (Task 4)', () => {
     expect(FUENTE).toContain('lg:flex-none')
   })
 
+  // Desde la composición de Juice (2026-12-14) la fila de escritorio es una
+  // grilla de anchos proporcionales y no un `flex-row` de tres iguales; lo
+  // que este caso protege —apilados en el teléfono, una fila en escritorio—
+  // sigue igual.
   it('los tiles se apilan en el teléfono y vuelven a una fila en escritorio', () => {
-    expect(FUENTE).toContain('flex flex-col gap-3 lg:flex-row lg:gap-4')
+    expect(FUENTE).toContain('flex flex-col gap-3 lg:grid lg:grid-cols-[1.45fr_1fr_1fr] lg:gap-4')
+  })
+})
+
+// La composición de Juice (2026-12-14, `gen_WUf_vSI0allm8ovIpsbC3GvV`),
+// fijada en el fuente porque `Ventas` necesita sesión y base: tres bandas a
+// todo el ancho —tiles, listado, y los dos paneles de análisis lado a lado—.
+describe('/ventas: la composición de Juice', () => {
+  const FUENTE = readFileSync('app/(app)/ventas/page.tsx', 'utf8')
+  const cuerpo = FUENTE.slice(FUENTE.indexOf('export default async function Ventas'))
+
+  it('el orden es tiles, listado, medios, horarios', () => {
+    const enOrden = ['<Tile', '<Listado', '<GraficoDeMedios', '<GraficoDeHorarios']
+      .map((p) => cuerpo.indexOf(p))
+    for (const i of enOrden) expect(i).toBeGreaterThan(-1)
+    expect(enOrden).toEqual([...enOrden].sort((a, b) => a - b))
+  })
+
+  it('el listado ya no comparte fila con el panel de medios', () => {
+    expect(cuerpo).not.toContain('lg:flex-row lg:items-start')
+  })
+
+  it('el tile de marca es el más ancho: 1.45fr contra 1fr y 1fr', () => {
+    expect(cuerpo).toContain('lg:grid-cols-[1.45fr_1fr_1fr]')
+  })
+
+  it('medios y horarios van mitad y mitad, y el que queda solo ocupa la fila entera', () => {
+    expect(cuerpo).toContain("(hayPanelDeMedios && total > 0 ? 'lg:grid-cols-2' : 'lg:grid-cols-1')")
   })
 })

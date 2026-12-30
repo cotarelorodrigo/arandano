@@ -27,6 +27,7 @@ export type CodigoErrorDeInventario =
   | 'SERVICIO_SIN_STOCK'
   | 'COSTO_INVALIDO'
   | 'NOMBRE_VACIO'
+  | 'DESCRIPCION_LARGA'
   | 'PRECIO_INVALIDO'
   | 'SKU_REPETIDO'
   | 'SKU_VACIO'

@@ -438,16 +438,26 @@ export function SwitchDeSerie({
     // `rounded-[10px] p-3`, que lo dejaba visiblemente más chico que la card
     // de al lado.
     <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card px-[14px] py-3 lg:gap-4 lg:px-[18px] lg:py-[14px]">
-      <div className="flex flex-col gap-0.5">
-        <Label htmlFor="lleva-serie">Lleva IMEI o número de serie</Label>
-        <p className="text-[11px] text-muted-foreground">
-          Cada unidad se identifica y se vende por separado
-        </p>
-        {/* Sin condición de diálogo: ya no hay ningún velo de pantalla
-            completa detrás del cual pueda esconderse este cartel, que es la
-            mitad del hallazgo I4 que la Task 6 resolvió sacando el modal en
-            vez de mudando el mensaje. */}
-        {error && <p className="text-[11px] text-destructive">{error}</p>}
+      {/* El ícono en un cuadro de acento, sólo en escritorio (Juice,
+          2026-12-14, `gen_HMXFvH3kEGfHHK94Phmhh6bd`): es el mismo
+          `smartphone` que encabeza la card "Unidades", así que ata el switch a
+          la card que prende. En el teléfono no: a 390 px le comería ancho al
+          texto. */}
+      <div className="flex min-w-0 items-center gap-3">
+        <div aria-hidden="true" className="hidden size-[34px] shrink-0 items-center justify-center rounded-lg bg-accent text-primary lg:flex">
+          <Smartphone className="size-[18px]" />
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <Label htmlFor="lleva-serie">Lleva IMEI o número de serie</Label>
+          <p className="text-[11px] text-muted-foreground">
+            Cada unidad se identifica y se vende por separado
+          </p>
+          {/* Sin condición de diálogo: ya no hay ningún velo de pantalla
+              completa detrás del cual pueda esconderse este cartel, que es la
+              mitad del hallazgo I4 que la Task 6 resolvió sacando el modal en
+              vez de mudando el mensaje. */}
+          {error && <p className="text-[11px] text-destructive">{error}</p>}
+        </div>
       </div>
       <Switch
         id="lleva-serie"

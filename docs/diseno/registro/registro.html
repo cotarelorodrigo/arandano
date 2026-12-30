@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crear tu negocio — Arándano</title>
+  <meta name="claude:search" content="Propuesta de diseño de la pantalla de registro de un sistema de gestión para negocios. Muestra el formulario para crear un negocio con prueba gratis de 7 días, el aviso de revisar el mail y la confirmación. Violeta y lila, pensado para celular.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-page: #F6F5F9;
+      --bg-card: #FFFFFF;
+
+      --ink-main: #171221;
+      --ink-secondary: #6B6478;
+      --ink-btn: #FFFFFF;
+      --ink-dark: #2A1760;
+      --ink-light: #F6F5F9;
+      --ink-white: #FFFFFF;
+
+      --border-color: #E3E0EC;
+      --border-strong: #D0C9E2;
+
+      --accent-primary: #4A2AA5;
+      --accent-primary-hover: #3B208A;
+      --accent-brand: #2A1760;
+      --accent-brand-hover: #381F7D;
+      --accent-light: #B6A6E8;
+      --accent-pill-soft: #EDE8FB;
+      --accent-pill-soft-hover: #DFD6F7;
+
+      --status-ok: #0F7048;
+      --status-ok-bg: #E1F3EA;
+      --status-ok-dot: #26B378;
+      --status-out: #B32318;
+      --status-out-bg: #FDECEB;
+      --status-out-dot: #E0483E;
+
+      --font-display: 'Archivo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-page);
+      color: var(--ink-main);
+      font-family: var(--font-system);
+      font-size: 16px;
+      line-height: 24px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--ink-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    /* ==================== HEADER ==================== */
+    .top-bar {
+      width: 100%;
+      padding: 20px 20px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-display);
+      font-size: 24px;
+      line-height: 28px;
+      font-weight: 600;
+      letter-spacing: -0.8px;
+      color: var(--ink-main);
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+
+    .top-link {
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      transition: color 150ms ease;
+    }
+
+    .top-link:hover {
+      color: var(--accent-primary);
+    }
+
+    /* ==================== MAIN LAYOUT (MOBILE FIRST) ==================== */
+    .page-main {
+      flex: 1;
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 16px 16px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* ==================== CARD ==================== */
+    .auth-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 26px;
+      padding: 28px 20px;
+    }
+
+    .auth-header {
+      margin-bottom: 24px;
+    }
+
+    .auth-title {
+      font-family: var(--font-display);
+      font-size: 32px;
+      line-height: 36px;
+      font-weight: 500;
+      letter-spacing: -1.2px;
+      color: var(--ink-main);
+      margin-bottom: 8px;
+    }
+
+    .auth-sub {
+      font-size: 16px;
+      line-height: 23px;
+      color: var(--ink-secondary);
+    }
+
+    /* ==================== FORM ==================== */
+    .signup-form {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--ink-main);
+    }
+
+    .field-input {
+      width: 100%;
+      height: 50px;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-page);
+      padding: 0 16px;
+      font-family: inherit;
+      font-size: 16px;
+      color: var(--ink-main);
+      transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .field-input::placeholder {
+      color: #9A92AA;
+    }
+
+    .field-input:focus {
+      outline: none;
+      background-color: var(--bg-card);
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px rgba(74, 42, 165, 0.12);
+    }
+
+    /* Domain / Address Input */
+    .domain-group {
+      display: flex;
+      align-items: stretch;
+      width: 100%;
+      height: 50px;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-page);
+      overflow: hidden;
+      transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .domain-group:focus-within {
+      background-color: var(--bg-card);
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px rgba(74, 42, 165, 0.12);
+    }
+
+    .domain-input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: none;
+      background: transparent;
+      padding: 0 8px 0 16px;
+      font-family: inherit;
+      font-size: 16px;
+      color: var(--ink-main);
+    }
+
+    .domain-input::placeholder {
+      color: #9A92AA;
+    }
+
+    .domain-input:focus {
+      outline: none;
+    }
+
+    .domain-suffix {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 14px 0 6px;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .domain-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      margin-top: 2px;
+    }
+
+    .domain-status.is-available {
+      color: var(--status-ok);
+    }
+
+    .domain-status.is-taken {
+      color: var(--status-out);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .domain-status.is-available .status-dot {
+      background-color: var(--status-ok-dot);
+    }
+
+    .domain-status.is-taken .status-dot {
+      background-color: var(--status-out-dot);
+    }
+
+    /* Segmented Control (Rubro) */
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 16px;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-color);
+    }
+
+    .segmented-btn {
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      text-align: center;
+      transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .segmented-btn.is-active {
+      background-color: var(--bg-card);
+      color: var(--accent-brand);
+      box-shadow: 0 1px 3px rgba(23, 18, 33, 0.08);
+    }
+
+    .segmented-btn:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 1px;
+    }
+
+    /* Password Field */
+    .password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-wrap .field-input {
+      padding-right: 48px;
+    }
+
+    .password-toggle {
+      position: absolute;
+      right: 6px;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-secondary);
+      transition: color 150ms ease, background-color 150ms ease;
+    }
+
+    .password-toggle:hover {
+      color: var(--ink-main);
+      background-color: rgba(74, 42, 165, 0.06);
+    }
+
+    .password-toggle svg {
+      width: 19px;
+      height: 19px;
+    }
+
+    /* Start Mode (Trial vs Plan) */
+    .start-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mode-option {
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      background-color: var(--bg-page);
+      padding: 14px 16px;
+      transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .mode-option.is-selected {
+      background-color: var(--bg-card);
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 1px var(--accent-primary);
+    }
+
+    .mode-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .radio-circle {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: border-color 150ms ease;
+    }
+
+    .mode-option.is-selected .radio-circle {
+      border-color: var(--accent-primary);
+    }
+
+    .radio-circle::after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--accent-primary);
+      transform: scale(0);
+      transition: transform 150ms var(--ease-out);
+    }
+
+    .mode-option.is-selected .radio-circle::after {
+      transform: scale(1);
+    }
+
+    .mode-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mode-title {
+      font-size: 15px;
+      line-height: 20px;
+      font-weight: 600;
+      color: var(--ink-main);
+    }
+
+    .mode-desc {
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+    }
+
+    /* Plan Picker inside "Empezar con un plan" */
+    .plan-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .plan-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-page);
+      text-align: left;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .plan-item:hover {
+      border-color: var(--accent-light);
+    }
+
+    .plan-item.is-selected {
+      background-color: var(--accent-pill-soft);
+      border-color: var(--accent-primary);
+    }
+
+    .plan-item-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .plan-item-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .plan-item-name {
+      font-family: var(--font-display);
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: var(--ink-main);
+    }
+
+    .plan-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background-color: var(--accent-brand);
+      color: var(--ink-light);
+      font-size: 11px;
+      line-height: 16px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+    }
+
+    .plan-item-tag {
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+    }
+
+    .plan-item-price {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .plan-amount {
+      font-family: var(--font-display);
+      font-size: 18px;
+      line-height: 22px;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      color: var(--ink-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .plan-period {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    /* Pill Buttons (from Reference) */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 50px;
+      padding: 0 28px;
+      border-radius: 35px;
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 500;
+      transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+      white-space: nowrap;
+    }
+
+    .pill:active {
+      transform: scale(0.98);
+    }
+
+    .pill-coral {
+      background-color: var(--accent-primary);
+      color: var(--ink-btn);
+    }
+
+    .pill-coral:hover {
+      background-color: var(--accent-primary-hover);
+    }
+
+    .pill-coral:focus-visible {
+      outline: 2px solid var(--accent-brand);
+      outline-offset: 2px;
+    }
+
+    .submit-wrap {
+      margin-top: 6px;
+    }
+
+    .auth-footer-note {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 21px;
+      color: var(--ink-secondary);
+    }
+
+    .auth-footer-note a {
+      color: var(--accent-primary);
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* ==================== FLOW DIVIDERS & NEXT STATES ==================== */
+    .state-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 36px 0 20px;
+      color: var(--ink-secondary);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .state-divider::before,
+    .state-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background-color: var(--border-color);
+    }
+
+    .state-card {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .state-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background-color: var(--accent-pill-soft);
+      color: var(--accent-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+
+    .state-icon.is-confirm {
+      background-color: var(--status-ok-bg);
+      color: var(--status-ok);
+    }
+
+    .state-icon svg {
+      width: 26px;
+      height: 26px;
+    }
+
+    .state-title {
+      font-family: var(--font-display);
+      font-size: 28px;
+      line-height: 33px;
+      font-weight: 500;
+      letter-spacing: -0.9px;
+      color: var(--ink-main);
+      margin-bottom: 10px;
+    }
+
+    .state-body {
+      font-size: 16px;
+      line-height: 24px;
+      color: var(--ink-secondary);
+      max-width: 390px;
+    }
+
+    .state-body strong {
+      color: var(--ink-main);
+      font-weight: 600;
+    }
+
+    .resend-row {
+      margin-top: 22px;
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--ink-secondary);
+    }
+
+    .resend-btn {
+      color: var(--accent-primary);
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .resend-btn:hover {
+      color: var(--accent-primary-hover);
+    }
+
+    .resend-feedback {
+      display: none;
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--status-ok);
+    }
+
+    .resend-feedback.is-visible {
+      display: block;
+    }
+
+    /* Confirm Summary Box */
+    .confirm-summary {
+      width: 100%;
+      margin: 20px 0 24px;
+      padding: 16px 18px;
+      border-radius: 18px;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .confirm-shop {
+      font-family: var(--font-display);
+      font-size: 20px;
+      line-height: 25px;
+      font-weight: 600;
+      letter-spacing: -0.4px;
+      color: var(--ink-main);
+    }
+
+    .confirm-url {
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--accent-primary);
+      word-break: break-all;
+    }
+
+    .confirm-done {
+      display: none;
+      margin-top: 14px;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--status-ok);
+    }
+
+    .confirm-done.is-visible {
+      display: block;
+    }
+
+    /* ==================== FOOTER ==================== */
+    .mini-footer {
+      padding: 24px 20px 36px;
+      text-align: center;
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--ink-secondary);
+    }
+
+    /* ==================== DESKTOP ENHANCEMENTS ==================== */
+    @media (min-width: 600px) {
+      .top-bar {
+        padding: 32px 0 12px;
+      }
+
+      .page-main {
+        padding: 20px 0 80px;
+      }
+
+      .auth-card {
+        border-radius: 28px;
+        padding: 40px;
+      }
+
+      .auth-title {
+        font-size: 38px;
+        line-height: 42px;
+        letter-spacing: -1.4px;
+      }
+
+      .state-title {
+        font-size: 30px;
+        line-height: 36px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="top-bar">
+    <a href="https://arandano.app" class="brand" aria-label="Arándano inicio">
+      <svg class="brand-mark" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+        <circle cx="19" cy="20" r="16" fill="#4A2AA5"/>
+        <path d="M19 4C22.5 2 26 4 26 7.5C22.5 9 19.5 7.5 19 4Z" fill="#B6A6E8"/>
+        <g stroke="#ffffff" stroke-width="2" stroke-linecap="round">
+          <line x1="19" y1="12" x2="19" y2="28"/>
+          <line x1="12.07" y1="16" x2="25.93" y2="24"/>
+          <line x1="25.93" y1="16" x2="12.07" y2="24"/>
+        </g>
+      </svg>
+      <span>Arándano</span>
+    </a>
+    <a href="https://arandano.app" class="top-link">arandano.app</a>
+  </header>
+
+  <main class="page-main">
+
+    <!-- ==================== PASO 1: FORMULARIO DE REGISTRO ==================== -->
+    <section class="auth-card" aria-labelledby="signup-title">
+      <div class="auth-header">
+        <h1 class="auth-title" id="signup-title">Probá Arándano 7 días gratis</h1>
+        <p class="auth-sub">Sin tarjeta, tu negocio listo en un minuto.</p>
+      </div>
+
+      <form class="signup-form" id="signup-form" novalidate>
+
+        <!-- 1. Nombre del negocio -->
+        <div class="field">
+          <label class="field-label" for="business-name">Nombre del negocio</label>
+          <input
+            type="text"
+            id="business-name"
+            name="businessName"
+            class="field-input"
+            placeholder="Ej.: Celulares Flor"
+            autocomplete="organization"
+            required
+          >
+        </div>
+
+        <!-- 2. Tu dirección -->
+        <div class="field">
+          <label class="field-label" for="business-slug">Tu dirección</label>
+          <div class="domain-group">
+            <input
+              type="text"
+              id="business-slug"
+              name="slug"
+              class="domain-input"
+              placeholder="celularesflor"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+            >
+            <span class="domain-suffix">.arandano.app</span>
+          </div>
+          <div class="domain-status is-available" id="domain-status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="domain-status-text">Disponible</span>
+          </div>
+        </div>
+
+        <!-- 3. Rubro -->
+        <div class="field">
+          <span class="field-label" id="rubro-label">Rubro</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="rubro-label">
+            <button
+              type="button"
+              class="segmented-btn is-active"
+              role="radio"
+              aria-checked="true"
+              data-rubro="celulares"
+            >Celulares / servicio técnico</button>
+            <button
+              type="button"
+              class="segmented-btn"
+              role="radio"
+              aria-checked="false"
+              data-rubro="otro"
+            >Otro comercio</button>
+          </div>
+        </div>
+
+        <!-- 4. Tu nombre -->
+        <div class="field">
+          <label class="field-label" for="owner-name">Tu nombre</label>
+          <input
+            type="text"
+            id="owner-name"
+            name="ownerName"
+            class="field-input"
+            placeholder="Flor Gómez"
+            autocomplete="name"
+            required
+          >
+        </div>
+
+        <!-- 5. Mail -->
+        <div class="field">
+          <label class="field-label" for="owner-email">Mail</label>
+          <input
+            type="email"
+            id="owner-email"
+            name="email"
+            class="field-input"
+            placeholder="flor@gmail.com"
+            autocomplete="email"
+            required
+          >
+        </div>
+
+        <!-- 6. Contraseña -->
+        <div class="field">
+          <label class="field-label" for="owner-password">Contraseña</label>
+          <div class="password-wrap">
+            <input
+              type="password"
+              id="owner-password"
+              name="password"
+              class="field-input"
+              placeholder="Mínimo 8 caracteres"
+              autocomplete="new-password"
+              required
+            >
+            <button
+              type="button"
+              class="password-toggle"
+              id="password-toggle"
+              aria-label="Mostrar contraseña"
+              aria-pressed="false"
+            >
+              <svg id="eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              <svg id="eye-hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 7. Cómo querés empezar -->
+        <div class="field">
+          <span class="field-label" id="start-label">Cómo querés empezar</span>
+          <div class="start-options" role="radiogroup" aria-labelledby="start-label">
+
+            <!-- Opción 1: Trial (default) -->
+            <div class="mode-option is-selected" data-mode="trial">
+              <button type="button" class="mode-head" role="radio" aria-checked="true" data-mode-trigger="trial">
+                <span class="radio-circle" aria-hidden="true"></span>
+                <span class="mode-text">
+                  <span class="mode-title">Probar 7 días gratis</span>
+                  <span class="mode-desc">Todo lo del plan Profesional, sin tarjeta.</span>
+                </span>
+              </button>
+            </div>
+
+            <!-- Opción 2: Plan -->
+            <div class="mode-option" data-mode="plan">
+              <button type="button" class="mode-head" role="radio" aria-checked="false" data-mode-trigger="plan">
+                <span class="radio-circle" aria-hidden="true"></span>
+                <span class="mode-text">
+                  <span class="mode-title">Empezar con un plan</span>
+                  <span class="mode-desc">Cuota fija mensual en pesos, IVA incluido.</span>
+                </span>
+              </button>
+
+              <div class="plan-list" id="plan-list" role="radiogroup" aria-label="Elegí un plan">
+                <button type="button" class="plan-item" role="radio" aria-checked="false" data-plan="basico">
+                  <span class="plan-item-left">
+                    <span class="plan-item-head">
+                      <span class="plan-item-name">Básico</span>
+                    </span>
+                    <span class="plan-item-tag">El local chico</span>
+                  </span>
+                  <span class="plan-item-price">
+                    <div class="plan-amount">$ 24.900</div>
+                    <div class="plan-period">/ mes</div>
+                  </span>
+                </button>
+
+                <button type="button" class="plan-item" role="radio" aria-checked="false" data-plan="negocio">
+                  <span class="plan-item-left">
+                    <span class="plan-item-head">
+                      <span class="plan-item-name">Negocio</span>
+                    </span>
+                    <span class="plan-item-tag">El local con equipo</span>
+                  </span>
+                  <span class="plan-item-price">
+                    <div class="plan-amount">$ 44.900</div>
+                    <div class="plan-period">/ mes</div>
+                  </span>
+                </button>
+
+                <button type="button" class="plan-item is-selected" role="radio" aria-checked="true" data-plan="profesional">
+                  <span class="plan-item-left">
+                    <span class="plan-item-head">
+                      <span class="plan-item-name">Profesional</span>
+                      <span class="plan-badge">Más elegido</span>
+                    </span>
+                    <span class="plan-item-tag">Para el negocio grande</span>
+                  </span>
+                  <span class="plan-item-price">
+                    <div class="plan-amount">$ 79.900</div>
+                    <div class="plan-period">/ mes</div>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 8. Botón principal -->
+        <div class="submit-wrap">
+          <button type="submit" class="pill pill-coral">Crear mi negocio</button>
+        </div>
+
+      </form>
+
+      <!-- 9. Pie del formulario -->
+      <p class="auth-footer-note">
+        ¿Ya tenés cuenta? <a href="#entrar">Entrá desde la dirección de tu negocio.</a>
+      </p>
+    </section>
+
+    <!-- ==================== ESTADO SIGUIENTE 1: REVISÁ TU MAIL ==================== -->
+    <div class="state-divider" aria-hidden="true">Siguiente paso · Verificación</div>
+
+    <section class="auth-card state-card" id="estado-mail" aria-labelledby="check-email-title">
+      <div class="state-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="3"/>
+          <polyline points="22,6 12,13 2,6"/>
+        </svg>
+      </div>
+      <h2 class="state-title" id="check-email-title">Revisá tu mail</h2>
+      <p class="state-body">
+        Te mandamos un mail a <strong id="sent-email-display"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="51373d3e2311363c30383d7f323e3c">[email&#160;protected]</a></strong> para confirmar. Vence en 24 horas.
+      </p>
+      <div class="resend-row">
+        ¿No te llegó? <button type="button" class="resend-btn" id="resend-btn">Reenviar</button>
+      </div>
+      <div class="resend-feedback" id="resend-feedback" aria-live="polite">
+        Te reenviamos el mail de confirmación.
+      </div>
+    </section>
+
+    <!-- ==================== ESTADO SIGUIENTE 2: CONFIRMACIÓN ==================== -->
+    <div class="state-divider" aria-hidden="true">Al abrir el link del mail</div>
+
+    <section class="auth-card state-card" id="estado-confirmar" aria-labelledby="confirm-title">
+      <div class="state-icon is-confirm" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </div>
+      <h2 class="state-title" id="confirm-title">Todo listo para empezar</h2>
+      <p class="state-body">
+        Vas a crear <strong id="confirm-name-inline">Celulares Flor</strong> en <strong id="confirm-url-inline">celularesflor.arandano.app</strong>
+      </p>
+
+      <div class="confirm-summary" aria-label="Resumen de tu negocio">
+        <div class="confirm-shop" id="confirm-shop-box">Celulares Flor</div>
+        <div class="confirm-url" id="confirm-url-box">celularesflor.arandano.app</div>
+      </div>
+
+      <button type="button" class="pill pill-coral" id="confirm-create-btn">Confirmar y crear mi negocio</button>
+      <div class="confirm-done" id="confirm-done" aria-live="polite">
+        ¡Negocio creado! Ya podés entrar a tu panel.
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="mini-footer">
+    Arándano, Buenos Aires · 2026
+  </footer>
+
+  <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+    (function () {
+      const nameInput = document.getElementById('business-name');
+      const slugInput = document.getElementById('business-slug');
+      const statusWrap = document.getElementById('domain-status');
+      const statusText = document.getElementById('domain-status-text');
+      const emailInput = document.getElementById('owner-email');
+
+      const sentEmailDisplay = document.getElementById('sent-email-display');
+      const confirmNameInline = document.getElementById('confirm-name-inline');
+      const confirmUrlInline = document.getElementById('confirm-url-inline');
+      const confirmShopBox = document.getElementById('confirm-shop-box');
+      const confirmUrlBox = document.getElementById('confirm-url-box');
+
+      const takenSlugs = new Set(['demo', 'admin', 'tienda', 'prueba', 'arandano', 'app']);
+      let slugManuallyEdited = false;
+
+      function toSlug(val) {
+        return val
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]/g, '');
+      }
+
+      function updateAvailability(slug) {
+        const clean = toSlug(slug);
+        if (clean && takenSlugs.has(clean)) {
+          statusWrap.classList.remove('is-available');
+          statusWrap.classList.add('is-taken');
+          statusText.textContent = 'Ya está tomada';
+        } else {
+          statusWrap.classList.remove('is-taken');
+          statusWrap.classList.add('is-available');
+          statusText.textContent = 'Disponible';
+        }
+      }
+
+      function syncNextStates() {
+        const shopName = nameInput.value.trim() || 'Celulares Flor';
+        const slug = toSlug(slugInput.value) || 'celularesflor';
+        const email = emailInput.value.trim() || 'flor@gmail.com';
+        const fullUrl = slug + '.arandano.app';
+
+        sentEmailDisplay.textContent = email;
+        confirmNameInline.textContent = shopName;
+        confirmUrlInline.textContent = fullUrl;
+        confirmShopBox.textContent = shopName;
+        confirmUrlBox.textContent = fullUrl;
+      }
+
+      nameInput.addEventListener('input', () => {
+        if (!slugManuallyEdited) {
+          slugInput.value = toSlug(nameInput.value);
+          updateAvailability(slugInput.value);
+        }
+        syncNextStates();
+      });
+
+      slugInput.addEventListener('input', () => {
+        slugManuallyEdited = slugInput.value.trim().length > 0;
+        const clean = toSlug(slugInput.value);
+        if (slugInput.value !== clean) {
+          slugInput.value = clean;
+        }
+        updateAvailability(clean);
+        syncNextStates();
+      });
+
+      emailInput.addEventListener('input', syncNextStates);
+
+      // Segmented control (Rubro)
+      const rubroBtns = document.querySelectorAll('[data-rubro]');
+      rubroBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          rubroBtns.forEach(b => {
+            b.classList.remove('is-active');
+            b.setAttribute('aria-checked', 'false');
+          });
+          btn.classList.add('is-active');
+          btn.setAttribute('aria-checked', 'true');
+        });
+      });
+
+      // Password show/hide
+      const pwdInput = document.getElementById('owner-password');
+      const pwdToggle = document.getElementById('password-toggle');
+      const eyeShow = document.getElementById('eye-show');
+      const eyeHide = document.getElementById('eye-hide');
+
+      pwdToggle.addEventListener('click', () => {
+        const isHidden = pwdInput.type === 'password';
+        pwdInput.type = isHidden ? 'text' : 'password';
+        pwdToggle.setAttribute('aria-pressed', String(isHidden));
+        pwdToggle.setAttribute('aria-label', isHidden ? 'Ocultar contraseña' : 'Mostrar contraseña');
+        eyeShow.style.display = isHidden ? 'none' : 'block';
+        eyeHide.style.display = isHidden ? 'block' : 'none';
+      });
+
+      // Start mode (Trial vs Plan)
+      const modeOptions = document.querySelectorAll('[data-mode]');
+      const modeTriggers = document.querySelectorAll('[data-mode-trigger]');
+      const planItems = document.querySelectorAll('[data-plan]');
+
+      function selectMode(mode) {
+        modeOptions.forEach(opt => {
+          const isMatch = opt.getAttribute('data-mode') === mode;
+          opt.classList.toggle('is-selected', isMatch);
+          const trigger = opt.querySelector('[data-mode-trigger]');
+          if (trigger) trigger.setAttribute('aria-checked', String(isMatch));
+        });
+      }
+
+      modeTriggers.forEach(trigger => {
+        trigger.addEventListener('click', () => {
+          selectMode(trigger.getAttribute('data-mode-trigger'));
+        });
+      });
+
+      planItems.forEach(item => {
+        item.addEventListener('click', () => {
+          selectMode('plan');
+          planItems.forEach(p => {
+            p.classList.remove('is-selected');
+            p.setAttribute('aria-checked', 'false');
+          });
+          item.classList.add('is-selected');
+          item.setAttribute('aria-checked', 'true');
+        });
+      });
+
+      // Form submit scrolls to "Revisá tu mail"
+      const form = document.getElementById('signup-form');
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        syncNextStates();
+        document.getElementById('estado-mail').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      // Resend mail feedback
+      const resendBtn = document.getElementById('resend-btn');
+      const resendFeedback = document.getElementById('resend-feedback');
+      resendBtn.addEventListener('click', () => {
+        resendFeedback.classList.add('is-visible');
+      });
+
+      // Confirm button feedback
+      const confirmBtn = document.getElementById('confirm-create-btn');
+      const confirmDone = document.getElementById('confirm-done');
+      confirmBtn.addEventListener('click', () => {
+        confirmBtn.textContent = 'Negocio creado';
+        confirmDone.classList.add('is-visible');
+      });
+    })();
+  </script>
+</body>
+</html>

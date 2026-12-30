@@ -38,10 +38,10 @@
 
 No produce código. Decide si la representación tiene prueba real en este ciclo.
 
-- [ ] **Step 1:** Pedirle al dueño que, en WSASS → *Crear autorización a servicio*, autorice `facturasTest` para `wsfe` con **otro CUIT representado**, y que informe ese CUIT.
-- [ ] **Step 2:** Desde `/root/arandano`, con las variables de `.env.dev`, correr un script descartable (fuera del repo) que haga `createArcaClient()` y `lastAuthorized({ salesPoint: 1, voucherType: 11 }, { representedTaxId: <ese CUIT> })`.
+- [x] **Step 1:** Pedirle al dueño que, en WSASS → *Crear autorización a servicio*, autorice `facturasTest` para `wsfe` con **otro CUIT representado**, y que informe ese CUIT.
+- [x] **Step 2:** Desde `/root/arandano`, con las variables de `.env.dev`, correr un script descartable (fuera del repo) que haga `createArcaClient()` y `lastAuthorized({ salesPoint: 1, voucherType: 11 }, { representedTaxId: <ese CUIT> })`.
   Esperado: un número (0 si nunca emitió). Un error de autenticación significa que WSASS no aceptó la representación.
-- [ ] **Step 3:** Anotar el resultado en la sección *Lo primero que hay que verificar* del spec: fecha, CUIT representado (sólo los últimos 4 dígitos), y qué devolvió. Si falló, avisarle al dueño que la representación queda cubierta sólo por dobles y esperar su decisión antes de seguir con el plan 2. **Este plan no se bloquea por un resultado negativo.**
+- [x] **Step 3:** Anotar el resultado en la sección *Lo primero que hay que verificar* del spec: fecha, CUIT representado (sólo los últimos 4 dígitos), y qué devolvió. Si falló, avisarle al dueño que la representación queda cubierta sólo por dobles y esperar su decisión antes de seguir con el plan 2. **Este plan no se bloquea por un resultado negativo.**
 
 ### Task 1: Dejar `facturas` instalado en la rama
 

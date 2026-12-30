@@ -397,3 +397,28 @@ describe('/dashboard según el plan', () => {
     await expect(render()).rejects.toThrow('SIGUIO_A_LOS_PANELES')
   })
 })
+
+// La composición de Juice (2026-12-14), fijada en el fuente porque el render
+// de la página entera necesita sesión y base: dos filas cruzadas —ancho y
+// angosto alternados— y la fila de tiles con anchos proporcionales.
+describe('/dashboard: la composición de los paneles y los tiles', () => {
+  const FUENTE = readFileSync('app/(app)/dashboard/page.tsx', 'utf8')
+
+  it('arriba las barras (7) con cómo entró la plata (5); abajo categorías (5) con el ranking (7)', () => {
+    const arriba = FUENTE.indexOf('lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]')
+    const abajo = FUENTE.indexOf('lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')
+    expect(arriba, 'falta la fila de arriba').toBeGreaterThan(-1)
+    expect(abajo, 'falta la fila de abajo').toBeGreaterThan(arriba)
+    const enOrden = ['<VentasPorDia', '<AnilloDeMedios', '<VentasPorCategoria', '<TopDeArticulos']
+      .map((p) => FUENTE.indexOf(p))
+    expect(enOrden).toEqual([...enOrden].sort((a, b) => a - b))
+    expect(enOrden[1]).toBeLessThan(abajo)
+    expect(enOrden[2]).toBeGreaterThan(abajo)
+  })
+
+  it('los tiles no son iguales: el de marca es el más ancho y "Ticket promedio" el más angosto', () => {
+    expect(FUENTE).toContain("'lg:grid-cols-[1.35fr_1fr_0.95fr_1fr_1.15fr]'")
+    // Sin COSTOS quedan tres, con las proporciones de los tres primeros.
+    expect(FUENTE).toContain("'lg:grid-cols-[1.35fr_1fr_0.95fr]'")
+  })
+})

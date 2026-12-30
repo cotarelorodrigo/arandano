@@ -42,8 +42,10 @@ import { OPCIONES_BASE } from './opciones'
 export const REGLA_LOGIN = OPCIONES_BASE.rateLimit.customRules['/sign-in/email']
 
 /** Cuando el request no trae una IP confiable, todo el local comparte bucket.
- *  Detrás de Caddy no pasa —el proxy escribe `X-Forwarded-For`—, y si algún día
- *  pasara, el modo de falla es un login más restrictivo, no uno más abierto. */
+ *  Detrás de Caddy no pasa —el proxy escribe `X-Forwarded-For`, con la IP del
+ *  visitante cuando el tráfico llega por Cloudflare (ver docker/Caddyfile)—,
+ *  y si algún día pasara, el modo de falla es un login más restrictivo, no
+ *  uno más abierto. */
 const SIN_IP = 'sin-ip'
 
 type Ventana = { fallidos: number; venceEn: number }

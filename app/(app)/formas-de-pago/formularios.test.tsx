@@ -295,3 +295,47 @@ describe('una acción rechazada no puede dejar la pantalla trabada', () => {
     expect(FUENTE.split('empezar(async () => {').length - 1).toBe(2)
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_uW6GRT8D061r45-1zu4qUMOg`): lo que
+// se tomó, sobre los tokens.
+describe('/formas-de-pago: la composición de Juice', () => {
+  const cuerpo = renderToStaticMarkup(<CuerpoFormasDePago planes={[PLAN]} ejemploBase="$ 10.000,00" />)
+
+  it('"Cómo se usa esto" lleva el mismo encabezado que "Los planes del local", en los dos anchos', () => {
+    const titulos = cuerpo.match(/<h2 class="[^"]*tituloDeCard[^"]*">[^<]*<\/h2>/g)
+    expect(titulos).toEqual([
+      expect.stringContaining('Los planes del local'),
+      expect.stringContaining('Cómo se usa esto'),
+    ])
+    // Ya no hay una segunda copia del título sólo para escritorio.
+    expect(cuerpo.match(/Cómo se usa esto/g)).toHaveLength(1)
+  })
+
+  it('en escritorio cada ayuda va en su paño tenue; en el teléfono no', () => {
+    expect(cuerpo.match(/class="flex gap-\[9px\] lg:rounded-lg lg:bg-muted[^"]*"/g)).toHaveLength(3)
+  })
+
+  it('las filas de la tabla tienen más aire (sólo se monta en escritorio)', () => {
+    const tabla = renderToStaticMarkup(<TablaDePlanes planes={[PLAN]} ejemploBase="$ 10.000,00" />)
+    expect(tabla.match(/<td[^>]*py-\[14px\]/g)).toHaveLength(6)
+    // Las tarjetas del teléfono no cambian.
+    const tarjetas = renderToStaticMarkup(<TarjetasDePlanes planes={[PLAN]} ejemploBase="$ 10.000,00" />)
+    expect(tarjetas).toContain('py-[11px]')
+  })
+
+  it('el recargo no es una pastilla de color: un descuento no es un estado "ok"', () => {
+    const tabla = renderToStaticMarkup(
+      <TablaDePlanes planes={[PLAN, { ...PLAN, id: 'x', porcentaje: '-10', porcentajeMostrado: '-10%' }]} ejemploBase="$ 10.000,00" />,
+    )
+    expect(tabla).not.toContain('bg-ok-soft')
+    expect(tabla).not.toContain('bg-accent')
+    // Y "Baja" no va en rojo: es lógica y se deshace con "Reactivar".
+    expect(tabla).not.toContain('destructive')
+  })
+
+  it('el vacío lleva el ícono en un cuadro de acento y el título con el rol de card', () => {
+    const html = renderToStaticMarkup(<SinPlanes />)
+    expect(html).toMatch(/class="[^"]*bg-accent[^"]*text-primary[^"]*"/)
+    expect(html).toMatch(/<p class="[^"]*tituloDeCard[^"]*">Todavía no hay planes<\/p>/)
+  })
+})

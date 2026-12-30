@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound, forbidden, redirect } from 'next/navigation'
 import { tenantDelRequest } from '@/lib/tenant/desde-request'
-import { piezasDeOrigen } from '@/lib/auth/origen'
+import { origenDelApex, piezasDeOrigen } from '@/lib/auth/origen'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { destinoAlEntrar } from '@/lib/auth/destino'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
@@ -21,9 +21,9 @@ const DESCRIPCION =
  * El ápex se indexa; una página de tenant NO.
  *
  * Un local no quiere su punto de venta en Google, y hasta este ciclo nada lo
- * impedía. Se decide acá y no en un robots.txt porque un robots.txt sería el
- * mismo archivo para el ápex y para todos los subdominios — justamente la
- * distinción que hay que hacer. `test/indexacion.test.ts` lo fija.
+ * impedía. Se decide acá y no con un `Disallow` en app/robots.ts, que impediría
+ * entrar a la página y por lo tanto leer este `noindex`: la URL se podría listar
+ * igual. `test/indexacion.test.ts` lo fija.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const resolucion = await tenantDelRequest()
@@ -31,8 +31,6 @@ export async function generateMetadata(): Promise<Metadata> {
   if (resolucion.tipo !== 'apex') {
     return { robots: { index: false, follow: false } }
   }
-
-  const { protocolo, dominioBase, puerto } = await piezasDeOrigen()
 
   return {
     // Sin esto, Next no puede convertir app/opengraph-image.tsx en una URL
@@ -46,14 +44,17 @@ export async function generateMetadata(): Promise<Metadata> {
     // equivocada. Las páginas de tenant no tienen imagen social ni se indexan
     // (ver la rama de arriba), así que no la necesitan.
     //
-    // Sale de piezasDeOrigen() y no de un `https://` cableado con DOMINIO_BASE:
-    // es la misma fuente que usa el link de "Ya tengo cuenta" más abajo, y por
+    // Sale de origenDelApex() y no de un `https://` cableado con DOMINIO_BASE:
+    // son las mismas piezas que usa el link de "Ya tengo cuenta" más abajo, y por
     // el mismo motivo. Con el protocolo y el puerto cableados, en dev el
     // og:image resolvía a https://dev.arandano.app/opengraph-image —sin puerto
     // y por HTTPS—, o sea inalcanzable: pegar el ápex de dev en un WhatsApp
     // daba una vista previa rota. En producción no cambia nada, que es lo que
     // se quiere: ahí el protocolo ya es https y PUERTO_PUBLICO no está definida.
-    metadataBase: new URL(`${protocolo}://${dominioBase}${puerto}`),
+    metadataBase: new URL(await origenDelApex()),
+    // Sólo en esta rama y nunca en el layout raíz: ahí la heredarían los
+    // locales. Relativa: la completa metadataBase.
+    alternates: { canonical: '/' },
     title: TITULO,
     description: DESCRIPCION,
     openGraph: { title: TITULO, description: DESCRIPCION, type: 'website' },
@@ -101,14 +102,14 @@ function PaginaApex({
  *
  * Si la lectura tira (la base no responde, o un plan activo sin precio
  * vigente, que `preciosDePlanes` hace explotar a propósito), la landing sale
- * igual sin las tarjetas con precio y el error queda en el log: es la única
- * página que se indexa, y una tarjeta de plan es accesoria al resto de ella.
+ * igual sin las tarjetas con precio y el error queda en el log: es la portada
+ * del producto y se indexa, y una tarjeta de plan es accesoria al resto de ella.
  * Mismo criterio que los avisos de cobro en app/(app)/layout.tsx.
  */
 async function preciosDeLaLanding(ahora: Date): Promise<PreciosDeLista> {
   try {
     const planes = await preciosDePlanes(ahora)
-    return Object.fromEntries(planes.map((p) => [p.clave, p.vigente]))
+    return Object.fromEntries(planes.map((p) => [p.clave, { monto: p.vigente, planId: p.planId }]))
   } catch (e) {
     log.error('la landing no pudo leer los precios de los planes', {}, e)
     return {}

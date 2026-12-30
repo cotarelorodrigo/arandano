@@ -36,9 +36,11 @@ export function AvisoDeLimite({
     // el aviso va entre el encabezado y ese cuerpo, alineado con sus cards.
     <div
       role="status"
-      className="mx-[14px] mt-[14px] rounded-xl border bg-warn-soft px-[14px] py-3 text-sm text-foreground lg:mx-6 lg:mt-6 lg:px-[18px]"
+      // En escritorio, el límite a la izquierda y la salida a la derecha
+      // (Juice, 2026-12-14): se lee primero qué pasa y después qué hacer.
+      className="mx-[14px] mt-[14px] rounded-xl border bg-warn-soft px-[14px] py-3 text-sm text-foreground lg:mx-6 lg:mt-6 lg:flex lg:items-center lg:justify-between lg:gap-4 lg:px-[18px]"
     >
-      {`Tu plan permite ${limite} usuarios.`}
+      <span>{`Tu plan permite ${limite} usuarios.`}</span>
       {planConMas ? (
         <>
           {' '}

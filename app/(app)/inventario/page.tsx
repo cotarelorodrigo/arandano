@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Prisma } from '@/generated/prisma/client'
-import { Search, Plus, ListTree, X } from 'lucide-react'
+import { Search, Plus, ListTree, Package, X } from 'lucide-react'
 import { Encabezado } from '@/components/shell/encabezado'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { puedeConSesion } from '@/lib/permisos/guarda'
@@ -445,69 +445,79 @@ export function Listado({
   return (
     <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border bg-card">
       {filas.length === 0 ? (
-        <p className="p-[14px] text-sm text-muted-foreground lg:p-[18px]">
-          {/* Los dos vacíos no son el mismo vacío (hallazgo M8 del
-              barrido final): con `total > 0` la página quedó fuera de
-              rango (`?p` se clampea a [1, 1.000.000], no a `paginas`), y
-              el <nav> de paginación vive DENTRO de la rama
-              `filas.length > 0` de más abajo — sin este link, ese
-              vacío por página fuera de rango no ofrece ningún control
-              para volver, y quien llegó ahí (un link viejo, una URL
-              editada a mano) queda sin forma de ver el listado salvo
-              editando la URL de nuevo. Mismo criterio que ya usa
-              `/ventas` para el mismo caso. */}
-          {total > 0 ? (
-            <>
-              Esta página no tiene artículos.{' '}
-              <Link href={hrefListado({ busqueda, verInactivos, tipo, cat, sinCosto, pagina: 1 })} className="underline">
-                Volver a la primera
-              </Link>
-              .
-            </>
-          ) : sinCosto ? (
-            /* Con el filtro "Sin costo" el vacío es una buena noticia, no un
-               error, y necesita su propia salida: sin el link, un dueño que
-               ya cargó todo se queda en una pantalla vacía. Va antes que el
-               de la rama y el de la búsqueda porque es lo que más explica
-               por qué no hay filas. */
-            <>
-              {busqueda
-                ? `No hay productos sin costo que coincidan con "${busqueda}".`
-                : 'No hay productos sin costo.'}{' '}
-              <Link href={hrefListado({ busqueda, verInactivos, tipo, cat })} className="underline">
-                Ver todos los artículos
-              </Link>
-              .
-            </>
-          ) : cat ? (
-            /* El vacío CON una rama activa necesita salida, y por eso es su
-               propio caso y no el mensaje de búsqueda de abajo: sin este
-               link, buscar algo que existe pero está en otra rama se ve
-               exactamente igual que buscar algo que no existe. El link
-               limpia la rama y CONSERVA la búsqueda, que es lo que la
-               persona quería hacer. */
-            <>
-              {busqueda
-                ? `No hay artículos que coincidan con "${busqueda}" en esta categoría.`
-                : 'Esta categoría todavía no tiene artículos.'}{' '}
-              <Link
-                href={hrefListado({ busqueda, verInactivos, tipo, cat: null, sinCosto })}
-                className="underline"
-              >
-                Buscar en todo el inventario
-              </Link>
-              .
-            </>
-          ) : busqueda ? (
-            // Un local recién dado de alta llega acá con cero artículos, y ésta es
-            // la primera pantalla que ve. En blanco no diría qué hacer.
-            `No hay artículos que coincidan con "${busqueda}".`
-          ) : puedeCrear ? (
-            'Todavía no cargaste ningún artículo. Empezá por «Artículo nuevo».'
-          ) : (
-            'Todavía no hay artículos cargados.'
-          )}
-        </p>
+        // El vacío centrado, con el ícono en un cuadro de acento (Juice,
+        // 2026-12-14, `gen_mvLe9ZwOAdIVUn75u9I8fX0R`; mismo tratamiento que el
+        // de `/clientes`): para un local nuevo es lo primero que ve esta
+        // pantalla, y así se lee como un estado y no como una línea suelta.
+        // Los textos y los links de cada caso, sin cambios.
+        <div className="flex flex-col items-center gap-2 px-[14px] py-10 text-center lg:px-[18px] lg:py-12">
+          <div aria-hidden="true" className="mb-1 flex size-11 items-center justify-center rounded-lg bg-accent text-primary">
+            <Package className="size-[22px]" />
+          </div>
+          <p className="max-w-[420px] text-sm text-muted-foreground">
+            {/* Los dos vacíos no son el mismo vacío (hallazgo M8 del
+                barrido final): con `total > 0` la página quedó fuera de
+                rango (`?p` se clampea a [1, 1.000.000], no a `paginas`), y
+                el <nav> de paginación vive DENTRO de la rama
+                `filas.length > 0` de más abajo — sin este link, ese
+                vacío por página fuera de rango no ofrece ningún control
+                para volver, y quien llegó ahí (un link viejo, una URL
+                editada a mano) queda sin forma de ver el listado salvo
+                editando la URL de nuevo. Mismo criterio que ya usa
+                `/ventas` para el mismo caso. */}
+            {total > 0 ? (
+              <>
+                Esta página no tiene artículos.{' '}
+                <Link href={hrefListado({ busqueda, verInactivos, tipo, cat, sinCosto, pagina: 1 })} className="underline">
+                  Volver a la primera
+                </Link>
+                .
+              </>
+            ) : sinCosto ? (
+              /* Con el filtro "Sin costo" el vacío es una buena noticia, no un
+                 error, y necesita su propia salida: sin el link, un dueño que
+                 ya cargó todo se queda en una pantalla vacía. Va antes que el
+                 de la rama y el de la búsqueda porque es lo que más explica
+                 por qué no hay filas. */
+              <>
+                {busqueda
+                  ? `No hay productos sin costo que coincidan con "${busqueda}".`
+                  : 'No hay productos sin costo.'}{' '}
+                <Link href={hrefListado({ busqueda, verInactivos, tipo, cat })} className="underline">
+                  Ver todos los artículos
+                </Link>
+                .
+              </>
+            ) : cat ? (
+              /* El vacío CON una rama activa necesita salida, y por eso es su
+                 propio caso y no el mensaje de búsqueda de abajo: sin este
+                 link, buscar algo que existe pero está en otra rama se ve
+                 exactamente igual que buscar algo que no existe. El link
+                 limpia la rama y CONSERVA la búsqueda, que es lo que la
+                 persona quería hacer. */
+              <>
+                {busqueda
+                  ? `No hay artículos que coincidan con "${busqueda}" en esta categoría.`
+                  : 'Esta categoría todavía no tiene artículos.'}{' '}
+                <Link
+                  href={hrefListado({ busqueda, verInactivos, tipo, cat: null, sinCosto })}
+                  className="underline"
+                >
+                  Buscar en todo el inventario
+                </Link>
+                .
+              </>
+            ) : busqueda ? (
+              // Un local recién dado de alta llega acá con cero artículos, y ésta es
+              // la primera pantalla que ve. En blanco no diría qué hacer.
+              `No hay artículos que coincidan con "${busqueda}".`
+            ) : puedeCrear ? (
+              'Todavía no cargaste ningún artículo. Empezá por «Artículo nuevo».'
+            ) : (
+              'Todavía no hay artículos cargados.'
+            )}
+          </p>
+        </div>
       ) : (
         <>
           <div role="table" className="grid grid-cols-1 lg:grid-cols-[100px_1fr_110px_140px_110px_120px]">
@@ -554,7 +564,7 @@ export function Listado({
                     role="cell"
                     className={cn(
                       estilos.archivo,
-                      'hidden whitespace-nowrap text-sm lg:block lg:border-b lg:p-[11px] lg:px-[7px] lg:pl-[18px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors',
+                      'hidden whitespace-nowrap text-sm lg:block lg:border-b lg:px-[7px] lg:py-3 lg:pl-[18px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors',
                       claseCodigoOPrecio(f.desactivado),
                     )}
                   >
@@ -567,12 +577,12 @@ export function Listado({
                       el docblock de esta función. */}
                   <div
                     role="cell"
-                    className="min-w-0 flex-1 text-sm lg:border-b lg:p-[11px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                    className="min-w-0 flex-1 text-sm lg:border-b lg:px-[7px] lg:py-3 lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                   >
                     <div className="flex flex-col gap-0.5">
                       <Link
                         href={`/inventario/${f.id}`}
-                        className="text-sm font-medium text-foreground hover:underline"
+                        className="text-sm font-medium text-foreground hover:underline lg:font-semibold"
                       >
                         {f.nombre}
                       </Link>
@@ -598,7 +608,7 @@ export function Listado({
                       muestra unidades o un guion) — sólo escritorio. */}
                   <div
                     role="cell"
-                    className="hidden whitespace-nowrap text-sm text-foreground lg:block lg:border-b lg:p-[11px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                    className="hidden whitespace-nowrap text-sm text-foreground lg:block lg:border-b lg:px-[7px] lg:py-3 lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                   >
                     <div className="lg:flex lg:h-full lg:items-center">
                       {f.tipo === 'PRODUCTO' ? 'Producto' : 'Servicio'}
@@ -612,7 +622,7 @@ export function Listado({
                     role="cell"
                     className={cn(
                       estilos.archivo,
-                      'shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums lg:border-b lg:p-[11px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors',
+                      'shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums lg:border-b lg:px-[7px] lg:py-3 lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors',
                       claseCodigoOPrecio(f.desactivado),
                     )}
                   >
@@ -661,7 +671,7 @@ export function Listado({
                       un ítem de grid. */}
                   <div
                     role="cell"
-                    className="basis-full lg:border-b lg:p-[11px] lg:px-[7px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                    className="basis-full lg:border-b lg:px-[7px] lg:py-3 lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                   >
                     <div className="flex items-center gap-2 lg:hidden">
                       <span title={detalleMovil} className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
@@ -690,7 +700,7 @@ export function Listado({
                       el mismo chip ya salió en la línea de meta. */}
                   <div
                     role="cell"
-                    className="hidden text-right lg:block lg:border-b lg:p-[11px] lg:px-[7px] lg:pr-[18px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                    className="hidden text-right lg:block lg:border-b lg:px-[7px] lg:py-3 lg:pr-[18px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                   >
                     <div className="lg:flex lg:h-full lg:items-center lg:justify-end">
                       <ChipEstado estado={f.estado} />
@@ -704,7 +714,7 @@ export function Listado({
           {paginas > 1 && (
             <nav
               aria-label="Paginación"
-              className="mt-auto flex items-center justify-between border-t px-[14px] py-3 lg:px-[18px]"
+              className="mt-auto flex items-center justify-between border-t bg-muted/50 px-[14px] py-3 lg:px-[18px]"
             >
               <span className="text-[12px] text-muted-foreground">
                 {formatearCantidad(String((pagina - 1) * porPagina + 1))}–

@@ -219,10 +219,19 @@ export function CardEquipo({
                   sobre el contenido inline del propio bloque. */}
               <div
                 role="cell"
-                className="lg:min-w-0 lg:border-b lg:py-[11px] lg:pr-[7px] lg:pl-[18px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                className="lg:min-w-0 lg:border-b lg:py-[14px] lg:pr-[7px] lg:pl-[18px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
               >
                 <div className="flex flex-col gap-0.5 lg:min-w-0">
-                  <span className="text-sm font-medium text-foreground lg:truncate">{u.nombre}</span>
+                  {/* Un desactivado se lee apagado ya desde el nombre (Juice,
+                      2026-12-14): el chip de estado lo dice, y el nombre lo
+                      acompaña. */}
+                  <span
+                    className={`text-sm font-medium lg:truncate ${
+                      u.desactivadoEn === null ? 'text-foreground' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {u.nombre}
+                  </span>
                   <span className="text-[11px] text-muted-foreground lg:truncate">{u.email}</span>
                 </div>
               </div>
@@ -234,7 +243,7 @@ export function CardEquipo({
               <div className="flex flex-wrap items-center gap-1.5 lg:contents">
                 <div
                   role="cell"
-                  className="lg:border-b lg:px-[7px] lg:py-[11px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                  className="lg:border-b lg:px-[7px] lg:py-[14px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                 >
                   <div className="lg:flex lg:h-full lg:items-center">
                     <ChipRol rol={u.rol} />
@@ -242,7 +251,7 @@ export function CardEquipo({
                 </div>
                 <div
                   role="cell"
-                  className="lg:border-b lg:px-[7px] lg:py-[11px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                  className="lg:border-b lg:px-[7px] lg:py-[14px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                 >
                   <div className="lg:flex lg:h-full lg:items-center">
                     <ChipEstadoUsuario desactivado={u.desactivadoEn !== null} />
@@ -278,7 +287,7 @@ export function CardEquipo({
                   role="cell"
                   className={`${
                     u.rol === 'EMPLEADO' ? 'flex items-center gap-1' : 'hidden'
-                  } lg:block lg:border-b lg:px-[7px] lg:py-[11px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors`}
+                  } lg:block lg:border-b lg:px-[7px] lg:py-[14px] lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors`}
                 >
                   {u.rol === 'EMPLEADO' && (
                     <>
@@ -294,7 +303,7 @@ export function CardEquipo({
 
                 <div
                   role="cell"
-                  className="lg:border-b lg:py-[11px] lg:pr-[18px] lg:pl-[7px] lg:text-right lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
+                  className="lg:border-b lg:py-[14px] lg:pr-[18px] lg:pl-[7px] lg:text-right lg:group-hover:bg-muted/50 lg:group-last:border-b-0 lg:transition-colors"
                 >
                   {/* El separador "·" (nodo `hfAYV` > "Acciones": "·
                       Cambiar clave", "· Cambiar clave · Baja", "·
@@ -466,6 +475,24 @@ export function AltaDeEmpleado({
  * Exportada, mismo criterio que `CardEquipo`: un componente puro y
  * renderizable sin Prisma ni sesión.
  */
+/**
+ * El ícono de cada regla. En el teléfono, el escudo suelto en `--ok` a 15 px
+ * (frame `NIyHG`, sin cambios); en escritorio, adentro de un cuadro de acento
+ * de 24 px (Juice, 2026-12-14, `gen_XQtb-Dg4_CVwIvI992RxYf2Y`), el mismo
+ * tratamiento que los vacíos de /clientes y /caja: las reglas se leen como dos
+ * garantías, no como dos viñetas.
+ */
+function IconoDeRegla() {
+  return (
+    <span
+      aria-hidden="true"
+      className="mt-0.5 flex shrink-0 lg:mt-0 lg:size-6 lg:items-center lg:justify-center lg:rounded-md lg:bg-accent"
+    >
+      <ShieldCheck className="size-[15px] text-ok lg:size-[14px] lg:text-primary" />
+    </span>
+  )
+}
+
 export function CardReglas() {
   return (
     <CardConEncabezado
@@ -480,21 +507,15 @@ export function CardReglas() {
           `lg:gap-[9px]` del contenedor raíz ya ponen los 18px de arriba del
           título y los 9px de salto hasta acá — un `lg:pt-[18px]` propio acá
           sumaría un padding de más que el frame `U7ROu` no tiene. */}
-      <div className="flex flex-col gap-3 p-[14px] lg:gap-[9px] lg:px-[18px] lg:pt-0 lg:pb-[18px]">
-        <div className="flex gap-[9px]">
-          <ShieldCheck
-            aria-hidden="true"
-            className="mt-0.5 size-[15px] shrink-0 text-ok lg:size-[14px] lg:text-primary"
-          />
+      <div className="flex flex-col gap-3 p-[14px] lg:gap-3 lg:px-[18px] lg:pt-0 lg:pb-[18px]">
+        <div className="flex gap-[9px] lg:gap-2.5">
+          <IconoDeRegla />
           <p className="text-xs leading-[1.45] text-foreground-soft">
             Nunca puede quedar el local sin un dueño activo.
           </p>
         </div>
-        <div className="flex gap-[9px]">
-          <ShieldCheck
-            aria-hidden="true"
-            className="mt-0.5 size-[15px] shrink-0 text-ok lg:size-[14px] lg:text-primary"
-          />
+        <div className="flex gap-[9px] lg:gap-2.5">
+          <IconoDeRegla />
           <p className="text-xs leading-[1.45] text-foreground-soft">
             Resetear una contraseña cierra todas las sesiones de esa persona — incluida la tuya, si te la
             cambiás a vos.

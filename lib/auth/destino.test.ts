@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { destinoAlEntrar } from './destino'
+import { destinoAlEntrar, destinoConSiguiente, siguienteSeguro } from './destino'
 
 describe('cada rol abre donde trabaja', () => {
   it('el dueño abre en el tablero', () => {
@@ -55,9 +55,35 @@ describe('el destino se deriva en UNA función, no en literales repetidos', () =
     'app/login/page.tsx': LOGIN_PAGINA,
   } as const
 
-  it('los tres archivos importan destinoAlEntrar', () => {
+  // Los dos archivos de login llaman a `destinoConSiguiente`, que delega en
+  // `destinoAlEntrar` y suma el `siguiente` del registro; el `/` sigue con la
+  // función base. Mismo contrato en los tres: la regla vive en destino.ts.
+  const LLAMADA = /destino(?:AlEntrar|ConSiguiente)\(([^)]*)\)/g
+  const IMPORTA = /import \{[^}]*\bdestino(?:AlEntrar|ConSiguiente)\b[^}]*\} from '@\/lib\/auth\/destino'/
+
+  it('los tres archivos importan la función de destino (destinoAlEntrar o destinoConSiguiente)', () => {
     for (const [nombre, fuente] of Object.entries(FUENTES)) {
-      expect(fuente, nombre).toContain("import { destinoAlEntrar } from '@/lib/auth/destino'")
+      expect(fuente, nombre).toMatch(IMPORTA)
+    }
+  })
+
+  // Todo `redirect(` de los tres archivos envuelve una función de destino:
+  // `redirect(siguiente)` pasaría los otros chequeos y sería un open redirect.
+  it('todo redirect( envuelve destinoAlEntrar( o destinoConSiguiente(', () => {
+    for (const [nombre, fuente] of Object.entries(FUENTES)) {
+      const redirects = [...fuente.matchAll(/\bredirect\(\s*([^)\s]*)/g)].filter(
+        (m) => {
+          // Fuera los comentarios y el import: sólo cuentan las llamadas.
+          const linea = fuente.slice(fuente.lastIndexOf('\n', m.index) + 1, m.index)
+          return !/^\s*(\/\/|\*|\/\*)/.test(linea) && !linea.includes('import')
+        },
+      )
+      expect(redirects.length, `${nombre}: sin redirect(`).toBeGreaterThan(0)
+      for (const r of redirects) {
+        expect(r[1], `${nombre}: redirect( sin función de destino`).toMatch(
+          /^destino(AlEntrar|ConSiguiente)\(/,
+        )
+      }
     }
   })
 
@@ -83,7 +109,7 @@ describe('el destino se deriva en UNA función, no en literales repetidos', () =
       // una vez (import más una llamada, o dos llamadas reales), y `.match`
       // sin la bandera global sólo mira la PRIMERA — una segunda llamada con
       // un rol cableado a mano pasaría en verde sin que nada la viera.
-      const llamadas = [...fuente.matchAll(/destinoAlEntrar\(([^)]*)\)/g)]
+      const llamadas = [...fuente.matchAll(LLAMADA)]
       expect(llamadas.length, `${nombre}: no se encontró ninguna llamada a destinoAlEntrar`).toBeGreaterThan(0)
 
       for (const llamada of llamadas) {
@@ -103,7 +129,62 @@ describe('el destino se deriva en UNA función, no en literales repetidos', () =
   // en un tablero con candado desde ese lugar y no desde los otros dos.
   it("los tres le pasan tiene('reportes') del local, no un booleano literal", () => {
     for (const [nombre, fuente] of Object.entries(FUENTES)) {
-      expect(fuente, nombre).toMatch(/destinoAlEntrar\([^,)]*\.rol[^,]*,\s*\w+\.tiene\('reportes'\)\)/)
+      expect(fuente, nombre).toMatch(
+        /destino(?:AlEntrar|ConSiguiente)\(\s*[^,)]*\.rol[^,]*,\s*\w+\.tiene\('reportes'\)/,
+      )
     }
+  })
+})
+
+const UUID = '3f2b8c1e-9a4d-4e6b-8c7a-1d2e3f4a5b6c'
+
+describe('siguienteSeguro: sólo los dos valores del registro', () => {
+  it('acepta /suscripcion y /suscripcion?plan=<uuid>', () => {
+    expect(siguienteSeguro('/suscripcion')).toBe('/suscripcion')
+    expect(siguienteSeguro(`/suscripcion?plan=${UUID}`)).toBe(`/suscripcion?plan=${UUID}`)
+  })
+
+  it.each([
+    '//evil.com',
+    '/\\evil.com',
+    'https://evil.com',
+    'https://evil.com/suscripcion',
+    '/suscripcion/../x',
+    '/suscripcion/',
+    '/suscripcion?plan=',
+    '/suscripcion?plan=abc',
+    `/suscripcion?plan=${UUID}&x=1`,
+    `/suscripcion?plan=${UUID}#frag`,
+    `/suscripcion?plan=${UUID}/../x`,
+    `//suscripcion?plan=${UUID}`,
+    `/suscripcion?plan=${UUID}\n`,
+    '/SUSCRIPCION',
+    `/suscripcion?PLAN=${UUID}`,
+    '/dashboard',
+    '',
+  ])('ignora %j', (valor) => {
+    expect(siguienteSeguro(valor)).toBeNull()
+  })
+
+  it('ignora lo que no es un string', () => {
+    expect(siguienteSeguro(null)).toBeNull()
+    expect(siguienteSeguro(undefined)).toBeNull()
+    expect(siguienteSeguro(['/suscripcion'])).toBeNull()
+  })
+})
+
+describe('destinoConSiguiente', () => {
+  it('el dueño va a donde pidió el link, aunque su plan no tenga reportes', () => {
+    expect(destinoConSiguiente('DUENO', true, '/suscripcion')).toBe('/suscripcion')
+    expect(destinoConSiguiente('DUENO', false, `/suscripcion?plan=${UUID}`)).toBe(`/suscripcion?plan=${UUID}`)
+  })
+
+  it('un empleado ignora siguiente: /suscripcion es del dueño', () => {
+    expect(destinoConSiguiente('EMPLEADO', true, '/suscripcion')).toBe('/vender')
+  })
+
+  it('un siguiente inválido cae al destino de siempre', () => {
+    expect(destinoConSiguiente('DUENO', true, '//evil.com')).toBe('/dashboard')
+    expect(destinoConSiguiente('DUENO', false, null)).toBe('/vender')
   })
 })

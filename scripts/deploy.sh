@@ -90,6 +90,13 @@ case "$OBJETIVO" in
   *) error "objetivo inválido: $OBJETIVO"; uso ;;
 esac
 
+# KNOCK_API_KEY, antes que nada que toque el stack: ver clave_knock_presente
+# (deploy-comun.sh) para por qué no alcanza con el `:?` de compose.prod.yml.
+if [[ "$OBJETIVO" == prod ]] && ! clave_knock_presente "$DIR"; then
+  error "falta KNOCK_API_KEY en $DIR/.env — compose.prod.yml la exige (sin ella no sale ningún mail del registro público); es la sk del entorno Production de Knock"
+  exit 1
+fi
+
 # El token y la CA del objetivo. Se resuelven una vez, temprano: si falta el
 # token, es mejor abortar antes de buildear que después de promover.
 TOKEN_SALUD=$(token_salud "$DIR")

@@ -492,8 +492,11 @@ describe('el grupo de tiles se apila en el teléfono (Task 7 del ciclo móvil)',
   // abajo una grilla de dos columnas —desde el ciclo del costo del stock son
   // TRES, y una fila los dejaría en ~120 px cada uno— cuyo envoltorio es
   // `contents` en escritorio para que la fila única quede como siempre.
+  // Sin `order-1` desde la composición de Juice (2026-12-14): la fila de tiles
+  // salió de `columnaIzquierda` a `metricas`, fuera del contenedor que se
+  // reordena en el teléfono (ver "la composición de Juice", más abajo).
   it('el envoltorio exterior es flex-col en el teléfono y flex-row en escritorio', () => {
-    expect(FUENTE).toContain('className="order-1 flex flex-col gap-3 lg:order-none lg:flex-row lg:gap-4"')
+    expect(FUENTE).toContain('const metricas = (\n    <div className="flex flex-col gap-3 lg:flex-row lg:gap-4">')
   })
 
   it('los tiles sin marca comparten grilla propia, que se disuelve en escritorio', () => {
@@ -558,5 +561,29 @@ describe('MoverStock, Unidades y el historial se ordenan junto a Datos/Gráfico 
       FUENTE.indexOf('const filasHistorial'),
     )
     expect(derecha).not.toContain('CardDeUnidades')
+  })
+})
+
+// La composición de Juice (2026-12-14, `gen_HMXFvH3kEGfHHK94Phmhh6bd`): los
+// tiles a todo el ancho, arriba de las dos columnas. Por FUENTE, como el resto
+// de este archivo: la página es un Server Component async.
+describe('/inventario/[id]: la composición de Juice', () => {
+  it('los tiles van en `metricas`, no en `columnaIzquierda`', () => {
+    const izquierda = FUENTE.slice(
+      FUENTE.indexOf('const columnaIzquierda'),
+      FUENTE.indexOf('return (\n    <FichaDeArticulo'),
+    )
+    expect(izquierda).not.toContain('<Tile')
+    const metricas = FUENTE.slice(FUENTE.indexOf('const metricas'), FUENTE.indexOf('const columnaIzquierda'))
+    expect(metricas).toContain('rotulo="EN STOCK"')
+    expect(metricas).toContain('rotulo="COSTO TOTAL"')
+    expect(FUENTE).toContain('metricas={metricas}')
+  })
+
+  // Lo que NO se tomó: el orden del teléfono. "Cargar costo" sigue siendo el
+  // primer bloque de las columnas (order-2, después de los tiles).
+  it('"Cargar costo" encabeza la columna izquierda', () => {
+    const izquierda = FUENTE.slice(FUENTE.indexOf('const columnaIzquierda'))
+    expect(izquierda.indexOf('<CargarCosto')).toBeLessThan(izquierda.indexOf('<MoverStock'))
   })
 })

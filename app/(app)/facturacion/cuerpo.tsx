@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useState } from 'react'
+import { Info } from 'lucide-react'
 import { guardar, verificar, yaDelegue, type EstadoFiscalDePantalla } from './acciones'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -75,6 +76,18 @@ function Card({ titulo, accesorio, children }: { titulo: string; accesorio?: Rea
   )
 }
 
+/**
+ * El pie de una card: los botones. De Juice (2026-12-14,
+ * `gen_l6V8GvPI2Ne1P3_buW6ly9gQ`), sólo en escritorio: una banda tenue con
+ * borde arriba y los botones a la derecha, separada del cuerpo. En el teléfono
+ * queda como estaba: los botones a todo el ancho, debajo de lo último.
+ */
+const PIE =
+  'flex flex-col gap-2 px-[14px] pb-[14px] lg:flex-row lg:justify-end lg:border-t lg:bg-muted/50 lg:px-[18px] lg:py-3'
+
+/** El cuerpo de una card: un poco más de aire entre bloques en escritorio. */
+const CUERPO = 'flex flex-col gap-3 p-[14px] lg:gap-[18px] lg:p-[18px]'
+
 function Resultado({ estado }: { estado: EstadoFiscalDePantalla }) {
   if (estado.error) {
     return (
@@ -143,122 +156,126 @@ function DatosFiscales({
 
   return (
     <Card titulo="Datos fiscales del local" accesorio={<ChipEstadoFiscal configuracion={configuracion} />}>
-      <form action={accion} className="flex flex-col gap-3 p-[14px] lg:gap-[14px] lg:p-[18px]">
-        <fieldset disabled={soloLectura} className="contents">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="cuit" className={ROTULO}>
-              CUIT
-            </Label>
-            <Input
-              id="cuit"
-              name="cuit"
-              inputMode="numeric"
-              autoComplete="off"
-              required
-              placeholder="20-12345678-6"
-              value={cuit}
-              onChange={(e) => setCuit(e.target.value)}
-              className="h-10 rounded-[9px]"
-            />
-          </div>
+      <form action={accion} className="flex flex-col">
+        <div className={CUERPO}>
+          <fieldset disabled={soloLectura} className="contents">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="cuit" className={ROTULO}>
+                CUIT
+              </Label>
+              <Input
+                id="cuit"
+                name="cuit"
+                inputMode="numeric"
+                autoComplete="off"
+                required
+                placeholder="20-12345678-6"
+                value={cuit}
+                onChange={(e) => setCuit(e.target.value)}
+                className="h-10 rounded-[9px]"
+              />
+            </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label className={ROTULO}>Condición fiscal, tal como figura en ARCA</Label>
-            <input type="hidden" name="condicion" value={condicion} />
-            <ToggleGroup
-              type="single"
-              value={condicion}
-              onValueChange={(v) => {
-                // Radix manda '' al declickear el ítem ya elegido: se ignora, la
-                // condición no vuelve a "ninguna" por un segundo toque.
-                if (v !== '') setCondicion(v as Condicion)
-              }}
-              className={`${GRUPO} grid grid-cols-2 lg:flex`}
-            >
-              {CONDICIONES.map((c) => (
-                <ToggleGroupItem key={c.valor} value={c.valor} className={ITEM}>
-                  {c.rotulo}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
+            <div className="flex flex-col gap-1.5">
+              <Label className={ROTULO}>Condición fiscal, tal como figura en ARCA</Label>
+              <input type="hidden" name="condicion" value={condicion} />
+              <ToggleGroup
+                type="single"
+                value={condicion}
+                onValueChange={(v) => {
+                  // Radix manda '' al declickear el ítem ya elegido: se ignora, la
+                  // condición no vuelve a "ninguna" por un segundo toque.
+                  if (v !== '') setCondicion(v as Condicion)
+                }}
+                className={`${GRUPO} grid grid-cols-2 lg:flex`}
+              >
+                {CONDICIONES.map((c) => (
+                  <ToggleGroupItem key={c.valor} value={c.valor} className={ITEM}>
+                    {c.rotulo}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="puntoDeVenta" className={ROTULO}>
-              Punto de venta
-            </Label>
-            <Input
-              id="puntoDeVenta"
-              name="puntoDeVenta"
-              inputMode="numeric"
-              autoComplete="off"
-              required
-              value={puntoDeVenta}
-              onChange={(e) => setPuntoDeVenta(e.target.value)}
-              className="h-10 rounded-[9px]"
-            />
-          </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="puntoDeVenta" className={ROTULO}>
+                Punto de venta
+              </Label>
+              <Input
+                id="puntoDeVenta"
+                name="puntoDeVenta"
+                inputMode="numeric"
+                autoComplete="off"
+                required
+                value={puntoDeVenta}
+                onChange={(e) => setPuntoDeVenta(e.target.value)}
+                className="h-10 rounded-[9px]"
+              />
+            </div>
 
-          {esRi && (
-            <>
-              <div className="flex flex-col gap-1.5">
-                <Label className={ROTULO}>IVA por defecto de tus artículos</Label>
-                <input type="hidden" name="alicuotaPorDefecto" value={alicuota} />
-                <ToggleGroup
-                  type="single"
-                  value={alicuota}
-                  onValueChange={(v) => {
-                    if (v !== '') setAlicuota(v)
-                  }}
-                  className={GRUPO}
-                >
-                  {ALICUOTAS.map((a) => (
-                    <ToggleGroupItem key={a} value={a} className={ITEM}>
-                      {a.replace('.', ',')} %
+            {esRi && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <Label className={ROTULO}>IVA por defecto de tus artículos</Label>
+                  <input type="hidden" name="alicuotaPorDefecto" value={alicuota} />
+                  <ToggleGroup
+                    type="single"
+                    value={alicuota}
+                    onValueChange={(v) => {
+                      if (v !== '') setAlicuota(v)
+                    }}
+                    className={GRUPO}
+                  >
+                    {ALICUOTAS.map((a) => (
+                      <ToggleGroupItem key={a} value={a} className={ITEM}>
+                        {a.replace('.', ',')} %
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label className={ROTULO}>¿Emitís Factura A común?</Label>
+                  <input type="hidden" name="facturaA" value={facturaA} />
+                  <ToggleGroup
+                    type="single"
+                    value={facturaA}
+                    onValueChange={(v) => {
+                      if (v === 'si' || v === 'no') setFacturaA(v)
+                    }}
+                    className={GRUPO}
+                  >
+                    <ToggleGroupItem value="si" className={ITEM}>
+                      Sí
                     </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </div>
+                    <ToggleGroupItem value="no" className={ITEM}>
+                      No, emito Factura M o A con leyenda
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                  {facturaA === 'no' && (
+                    <p className="text-xs text-foreground-soft">
+                      Todavía no soportamos Factura M ni A con leyenda.
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
 
-              <div className="flex flex-col gap-1.5">
-                <Label className={ROTULO}>¿Emitís Factura A común?</Label>
-                <input type="hidden" name="facturaA" value={facturaA} />
-                <ToggleGroup
-                  type="single"
-                  value={facturaA}
-                  onValueChange={(v) => {
-                    if (v === 'si' || v === 'no') setFacturaA(v)
-                  }}
-                  className={GRUPO}
-                >
-                  <ToggleGroupItem value="si" className={ITEM}>
-                    Sí
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="no" className={ITEM}>
-                    No, emito Factura M o A con leyenda
-                  </ToggleGroupItem>
-                </ToggleGroup>
-                {facturaA === 'no' && (
-                  <p className="text-xs text-foreground-soft">
-                    Todavía no soportamos Factura M ni A con leyenda.
-                  </p>
-                )}
-              </div>
-            </>
-          )}
+          </fieldset>
 
-        </fieldset>
-
-        <Resultado estado={estado} />
+          <Resultado estado={estado} />
+        </div>
 
         {!soloLectura && (
-          <Button
-            type="submit"
-            disabled={pendiente || !puedeGuardar(condicion, facturaA)}
-            className="h-12 rounded-[11px] lg:h-[38px] lg:rounded-[9px]"
-          >
-            {pendiente ? 'Guardando…' : 'Guardar'}
-          </Button>
+          <div className={PIE}>
+            <Button
+              type="submit"
+              disabled={pendiente || !puedeGuardar(condicion, facturaA)}
+              className="h-12 rounded-[11px] lg:h-[38px] lg:rounded-[9px]"
+            >
+              {pendiente ? 'Guardando…' : 'Guardar'}
+            </Button>
+          </div>
         )}
       </form>
     </Card>
@@ -291,7 +308,7 @@ function Delegacion({
 
   return (
     <Card titulo={verificada ? 'Delegación en ARCA' : 'Delegá la facturación en ARCA'}>
-      <div className="flex flex-col gap-3 p-[14px] lg:gap-[14px] lg:p-[18px]">
+      <div className={CUERPO}>
         {verificada ? (
           <p className="text-sm text-foreground-soft">
             ARCA nos deja operar por tu CUIT. Si alguna vez revocás la delegación, acá vas a verlo
@@ -309,22 +326,39 @@ function Delegacion({
               Arándano factura a nombre de tu negocio. Para eso tenés que autorizarnos una sola vez
               en ARCA, con tu clave fiscal:
             </p>
-            <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-foreground">
-              {PASOS_DE_DELEGACION.map((paso) => (
-                <li key={paso}>{paso}</li>
+            {/* Los pasos con su número en un cuadro de acento (Juice,
+                2026-12-14): se leen como un trámite y no como un párrafo
+                cortado. Sigue siendo un <ol>; el número dibujado es
+                decorativo, la lista ya los numera. */}
+            <ol className="flex flex-col gap-2.5 text-sm text-foreground lg:gap-3">
+              {PASOS_DE_DELEGACION.map((paso, i) => (
+                <li key={paso} className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={`${estilos.numeroDePaso} flex size-6 shrink-0 items-center justify-center rounded-md bg-accent text-primary`}
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="pt-0.5">{paso}</span>
+                </li>
               ))}
             </ol>
-            <div className="flex flex-col gap-0.5 rounded-[10px] bg-muted px-3 py-2.5">
+            <div className="flex flex-col gap-0.5 rounded-[10px] bg-muted px-3 py-2.5 lg:px-4 lg:py-3.5">
               <span className={ROTULO}>CUIT de Arándano</span>
-              <span className="text-base font-semibold tabular-nums text-foreground select-all">
+              <span className={`${estilos.cuit} tabular-nums text-foreground select-all`}>
                 {mostrarCuit(cuitDeArandano)}
               </span>
             </div>
-            <p className="text-xs text-foreground-soft">
-              El punto de venta tiene que estar dado de alta en ARCA como Web Services (“Factura
-              Electrónica – Monotributo – Web Services” o “RECE para aplicativo y Web Services”).
-              Uno de “Comprobantes en línea” no sirve.
-            </p>
+            {/* La aclaración del punto de venta, como banda tenue con su ícono
+                (Juice, 2026-12-14): es una condición, no una nota al pie. */}
+            <div className="flex items-start gap-2 rounded-[10px] bg-muted/60 px-3 py-2.5 text-xs leading-[1.5] text-foreground-soft">
+              <Info aria-hidden="true" className="mt-px size-[14px] shrink-0 text-muted-foreground" />
+              <p>
+                El punto de venta tiene que estar dado de alta en ARCA como Web Services (“Factura
+                Electrónica – Monotributo – Web Services” o “RECE para aplicativo y Web Services”).
+                Uno de “Comprobantes en línea” no sirve.
+              </p>
+            </div>
             {enHomologacion && (
               <p className="text-xs text-foreground-soft">
                 En homologación no se delega: la autorización se crea en WSASS con este CUIT como
@@ -341,34 +375,34 @@ function Delegacion({
         )}
         <Resultado estado={aviso} />
         <Resultado estado={resultado} />
+      </div>
 
-        {!soloLectura && (
-          <div className="flex flex-col gap-2 lg:flex-row">
-            {!verificada && (
-              <form action={avisar} className="contents">
-                <Button
-                  type="submit"
-                  variant="outline"
-                  disabled={avisando}
-                  className="h-12 rounded-[11px] lg:h-[38px] lg:rounded-[9px]"
-                >
-                  {avisando ? 'Avisando…' : 'Ya delegué'}
-                </Button>
-              </form>
-            )}
-            <form action={verificarAhora} className="contents">
+      {!soloLectura && (
+        <div className={PIE}>
+          {!verificada && (
+            <form action={avisar} className="contents">
               <Button
                 type="submit"
-                variant={verificada ? 'outline' : 'default'}
-                disabled={verificando}
+                variant="outline"
+                disabled={avisando}
                 className="h-12 rounded-[11px] lg:h-[38px] lg:rounded-[9px]"
               >
-                {verificando ? 'Preguntándole a ARCA…' : 'Verificar'}
+                {avisando ? 'Avisando…' : 'Ya delegué'}
               </Button>
             </form>
-          </div>
-        )}
-      </div>
+          )}
+          <form action={verificarAhora} className="contents">
+            <Button
+              type="submit"
+              variant={verificada ? 'outline' : 'default'}
+              disabled={verificando}
+              className="h-12 rounded-[11px] lg:h-[38px] lg:rounded-[9px]"
+            >
+              {verificando ? 'Preguntándole a ARCA…' : 'Verificar'}
+            </Button>
+          </form>
+        </div>
+      )}
     </Card>
   )
 }

@@ -128,9 +128,9 @@ caso_check_tenant() {
 # posible en un gate. Y como `npm test` no corre este script, nada lo vio
 # hasta que alguien deployó. `app/sitio/landing.test.tsx` ata este mismo
 # patrón al markup real, para que la próxima vez que diverja se note acá.
-# Y ahora es "el <Formulario>" en singular ya no aplica: la landing lo
-# renderiza DOS veces (Hero y Cierre) desde este mismo ciclo, pero un solo
-# grep alcanza para las dos porque el campo se llama igual en las dos.
+# Desde la landing de Juice (2026-12-14) el formulario vive UNA vez, adentro
+# del diálogo de prueba, que arranca cerrado pero se renderiza en el servidor
+# justamente para que este grep lo siga encontrando.
 caso_home_responde() {
   local cuerpo
   cuerpo=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/") || return 1
@@ -229,6 +229,67 @@ caso_manifest_no_existe_en_apex() {
   codigo=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' \
     -H "Host: ${DOMINIO_BASE}" "$URL_BASE/manifest.webmanifest")
   [[ "$codigo" == 404 ]]
+}
+
+# El registro público (spec 2026-12-19-registro-publico-design): el camino
+# principal de la landing, así que un /registro caído es la landing sin salida.
+# Dos afirmaciones, como caso_home_responde: 200 Y el formulario de verdad
+# (`name="nombreNegocio"`, el primer campo; app/registro/page.test.tsx ata este
+# grep al markup real). El cuerpo se captura antes de greppearlo, por la
+# carrera de SIGPIPE de caso_tenant_resuelve.
+#
+# Sólo el GET: este script no manda un registro. Stage corre sin KNOCK_API_KEY
+# —un mail de prueba por deploy no prueba nada que no pruebe el test de
+# lib/avisos, y sería un mail real—, así que un POST ahí terminaría en "No
+# pudimos mandarte el mail" por diseño. Lo que el GET no ve (la clave de Knock
+# de prod, los workflows commiteados) es un paso del deploy, no del gate.
+caso_registro_en_apex() {
+  local cuerpo
+  cuerpo=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/registro") || return 1
+  grep -q 'name="nombreNegocio"' <<<"$cuerpo"
+}
+
+# Y en un tenant no existe: el registro crea negocios, y servirlo bajo el
+# subdominio de un local lo haría pasar por una pantalla de ese local.
+caso_registro_no_existe_en_tenant() {
+  local code
+  code=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' \
+    -H "Host: ${SUBDOMINIO_CANARIO}.${DOMINIO_BASE}" "$URL_BASE/registro")
+  [[ "$code" == "404" ]]
+}
+
+# Lo que un buscador ve del sitio público: el sitemap con la portada y /registro
+# (y nada más), robots.txt que lo declara, y la canónica de cada una. Protocolo
+# y puerto cambian según el stack, así que sólo se fija el dominio.
+caso_indexacion_en_apex() {
+  local origen sitemap robots portada registro
+  origen="https?://${DOMINIO_BASE//./\\.}(:[0-9]+)?"
+  sitemap=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/sitemap.xml") || return 1
+  robots=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/robots.txt") || return 1
+  portada=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/") || return 1
+  registro=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/registro") || return 1
+  [[ "$(grep -o '<loc>' <<<"$sitemap" | wc -l)" -eq 2 ]] || return 1
+  grep -qE "<loc>${origen}</loc>" <<<"$sitemap" || return 1
+  grep -qE "<loc>${origen}/registro</loc>" <<<"$sitemap" || return 1
+  grep -qE "^Sitemap: ${origen}/sitemap\\.xml$" <<<"$robots" || return 1
+  grep -qE "<link rel=\"canonical\" href=\"${origen}\"" <<<"$portada" || return 1
+  grep -qE "<link rel=\"canonical\" href=\"${origen}/registro\"" <<<"$registro"
+}
+
+# Y en un local, nada de eso: ni sitemap ni canónica. Tampoco un Disallow, que
+# le impediría al buscador leer el `noindex` de la página.
+caso_indexacion_no_existe_en_tenant() {
+  local codigo robots login
+  codigo=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' \
+    -H "Host: ${SUBDOMINIO_CANARIO}.${DOMINIO_BASE}" "$URL_BASE/sitemap.xml")
+  [[ "$codigo" == "404" ]] || return 1
+  robots=$(curl -fsS --max-time 10 \
+    -H "Host: ${SUBDOMINIO_CANARIO}.${DOMINIO_BASE}" "$URL_BASE/robots.txt") || return 1
+  ! grep -qiE '^(sitemap|disallow):' <<<"$robots" || return 1
+  login=$(curl -fsS --max-time 10 \
+    -H "Host: ${SUBDOMINIO_CANARIO}.${DOMINIO_BASE}" "$URL_BASE/login") || return 1
+  ! grep -q 'rel="canonical"' <<<"$login" || return 1
+  grep -q '<meta name="robots" content="noindex' <<<"$login"
 }
 
 # El ápex no tiene login, y no puede delatar nada distinto de una ruta que no
@@ -522,6 +583,10 @@ for caso in \
   caso_icono_192_del_tenant \
   caso_manifest_no_existe_en_apex \
   caso_login_no_existe_en_apex \
+  caso_registro_en_apex \
+  caso_registro_no_existe_en_tenant \
+  caso_indexacion_en_apex \
+  caso_indexacion_no_existe_en_tenant \
   caso_subdominio_inexistente_404 \
   caso_host_ajeno_404 \
   caso_tenant_no_cacheable \

@@ -4,7 +4,7 @@
 // Toda la aritmética es en UTC, para que no dependa de la zona del servidor.
 
 export const DIAS_DE_GRACIA = 10
-export const DIAS_DE_TRIAL = 5
+export const DIAS_DE_TRIAL = 7
 export const DIAS_DE_AVISO_DE_PRECIO = 30
 export const HORAS_DE_ACCESO_PROVISORIO = 48
 // Ruling 12 (revisión final, I3): acceso_hasta es el instante del próximo

@@ -4227,9 +4227,11 @@ Y del producto:
   unos 10 minutos (2 en producción), que es por lo que el ticket vive en
   `arca_store` y no en memoria.
 
-  **Lo que quedó pendiente.** El ensayo de representación con un segundo CUIT
-  (necesita al dueño en WSASS): hasta entonces la representación está probada
-  sólo en su mitad negativa. Decidir con qué CUIT opera Arándano en producción.
+  **Lo que quedó pendiente.** ~~El ensayo de representación con un segundo
+  CUIT~~ **hecho el 2026-12-14**, sólo lectura: con la autorización de WSASS
+  para un CUIT ajeno, ARCA contestó representándolo (detalle en *Lo primero que
+  hay que verificar* del spec); emitir representando queda para el plan 2.
+  Decidir con qué CUIT opera Arándano en producción.
   Vigilar el vencimiento del certificado. Que el contador revise la regla de
   reparto del importe entre alícuotas antes del plan 2.
 
@@ -4494,6 +4496,452 @@ Y del producto:
   resolverlo. Que una función sea cantidad o interruptor se detecta por `{n}`
   en el rótulo, una convención documentada y no un campo. Queda abierto qué
   otras pantallas cuentan como "reportes" además del tablero.
+- ~~**Avisar por mail cuando alguien completa el formulario de la landing.**~~
+  **Hecho (2026-12-11)**. Pedido del dueño: que le lleguen mails de los
+  contactos. `notificarLead()` (`lib/leads/notificar.ts`) deja de sólo
+  loguear y manda un mail por **Resend**, por HTTP directo y sin SDK (plan
+  gratis: 3000/mes, 100/día). Sólo manda si están `RESEND_API_KEY` y
+  `LEADS_AVISO_A`, que viven únicamente en el `.env` de `/srv/arandano/prod`
+  —no en `docker/compose.prod.yml`, para no sumar una copia a mano del compose—,
+  así que dev, stage y el ensayo no mandan nada. `LEADS_AVISO_DESDE` es
+  opcional: por defecto el remitente es `onboarding@resend.dev`, que sólo
+  entrega al mail de la cuenta de Resend; para otro destino hay que verificar
+  `arandano.app` en Resend (DNS en Cloudflare). Si dejó mail, el aviso trae
+  `reply_to` y se contesta respondiendo; si dejó WhatsApp, trae un link a
+  `wa.me`. Timeout de 5 s; un fallo lo loguea `guardarLead` y el lead queda
+  guardado igual. Contradice a propósito la nota del ciclo de PostHog
+  ("`notificar.ts` queda sólo en consola"): aquello era para no mandar el
+  contacto a PostHog; mandarlo por mail al dueño es el propósito del aviso.
+  Lo ata `lib/leads/notificar.test.ts`.
+
+- ~~**Rediseñar la landing con Juice.**~~ **Hecho (2026-12-14)**. Pedido del
+  dueño: "usá el MCP de Juice para rediseñar la landing". Juice (generación
+  `gen_GuF9ImNzSSKsLZdTtD0CRjqf`) recibió el contenido real de la landing de
+  entonces —titular, módulos con su estado, doce rubros, planes con los
+  precios de producción— y devolvió una página entera: DM Sans, crema, coral,
+  fotos de locales con paneles oscuros encima. Se portó 1:1 a `app/sitio/`
+  (`landing.tsx` + `landing.module.css`, que es su `<style>` con el alcance
+  colgado de `.sitio` y nada más), y el dueño la aprobó antes del port viendo
+  la página corregida. **Lo único que se cambió son hechos**, cada uno escrito
+  al lado del dato y atado por `app/sitio/landing.test.tsx`: los precios y lo
+  que incluye cada plan salen de la base (como antes); el destacado es
+  Profesional y no Negocio; Premium enumera lo que da y no "integraciones";
+  el menú perdió "Historias" y "Blog" y el pie Instagram/Facebook/LinkedIn,
+  que no existen; un módulo "Ventas B2B" inventado se fue; "AFIP" pasó a
+  ARCA; el bot no promete turnos; Órdenes de trabajo no promete mandar el
+  presupuesto por WhatsApp (la aprobación se registra a mano) ni el stock "a
+  qué proveedor pedirle" (no hay proveedores); los productos de ejemplo
+  perdieron la marca "Nike"; el alta no es "en el momento"; el diálogo perdió
+  el segundo campo ("Nombre o rubro"), que `enviarLead` no guarda; la marca es
+  el `Personaje` y no el ícono que dibujó Juice; el disco "Gastronomía" de la
+  fila de rubros pasó a "Electricista y plomería" (Gastronomía es un módulo).
+  Las tarjetas con foto de Veterinaria y Gastronomía llevan "Turnos/Gastronomía
+  en camino" (`avisoDeRubro`), con la `.plan-badge` de Juice: es la única
+  clase que no dibujó Juice (`.sector-badge`, sólo posición).
+  **Qué se fue**: el punto de venta operable del héroe (`retrato.tsx`,
+  `carrito.ts`), el video (`video.tsx`, `public/video/`), el titular tipeado y
+  los revelados de `movimiento.tsx`, el índice filtrable de rubros, la Nav con
+  Sheet y las tres superficies de `--marca` de la landing. La landing no usa
+  los tokens de la app: `docs/sistema-de-diseno.md`, *La landing sale de
+  Juice*. DM Sans se sirve desde `app/fuentes/` (62 KB, sólo la landing).
+  `next/font/local` no existe bajo vitest: un stub en `vitest.config.mts`
+  (`test/stubs/next-font-local.ts`).
+  **Pendiente**: (1) **verificación a ojo** del port contra la página de Juice
+  —no se pudo sacar capturas en el ciclo—, que va después del merge, en dev,
+  antes del deploy (el stack de dev monta `/root/arandano`, no el worktree): hero (entrada animada, panel anclado abajo a la derecha), pestañas,
+  revelados, parallax, los dos diálogos y el ancho de 800 px; (2) la foto de
+  Gastronomía es un sillón de barbería con una cafetería al fondo, que mezcla
+  dos rubros — si molesta, pedirle a Juice otra con `reference_ids`; (3) seis
+  de los doce rubros tienen tarjeta con foto (los que eligió Juice).
+- ~~**Una sola marca: la landing con el violeta de la app.**~~ **Hecho
+  (2026-12-14)**. Con la landing en coral y crema y la app en violeta, el
+  dueño eligió repintar la landing ("repintá la landing con el violeta de la
+  app"). Juice la repintó sobre su propia generación
+  (`gen_AODtyD_xCHzX4aRoEZPC7F-P`): mismas clases y tamaños, paleta y caras
+  de la aplicación. El CSS se regeneró con el mismo paso mecánico del port
+  original (validado: aplicado a la generación vieja reproduce el archivo que
+  había). DM Sans salió del repo. **Pendiente**: verla a ojo en dev, sobre
+  todo los paneles oscuros sobre las fotos, que ahora son violeta oscuro.
+- ~~**Rediseñar la aplicación con Juice como dirección.**~~ **Hecho
+  (2026-12-14)**, rama `worktree-dashboard-juice`. Decisión del dueño de ese
+  mismo día: Juice da composición, jerarquía y ritmo, y los tokens mandan en
+  color, fuente y radio (`docs/sistema-de-diseno.md`, *En la aplicación, Juice
+  da dirección y este sistema manda*). Cada pantalla se le pidió a Juice con
+  su contenido real y la paleta de la app, con la landing
+  (`gen_GuF9ImNzSSKsLZdTtD0CRjqf`) y después el dashboard
+  (`gen_kTxAilKanCiQMYSfaQpY9ffC`) como referencia. El dueño aprobó la
+  composición del dashboard viendo la página corregida; las demás las pidió
+  en tanda ("seguí con las otras pantallas"). Un commit por grupo: `/dashboard`,
+  `/ventas` (+ detalle), `/clientes` (+ ficha), `/inventario` (+ ficha y
+  alta), `/caja`, `/servicio-tecnico` (+ orden y alta), `/facturacion`,
+  `/formas-de-pago`, `/plan-canje` (+ valores), `/usuarios` y `/bot`. Qué se
+  tomó y qué no de cada una —sobre todo lo que Juice inventó y se descartó,
+  y lo que chocaba con decisiones escritas— está al final de las
+  **Decisiones** de cada pantalla en `docs/pantallas.md`. Sin cambios de
+  datos, consultas, permisos ni teclado. En el mismo ciclo se **retiró la
+  maqueta de Pencil** (`design/`, `test/maqueta.test.ts`; ver
+  `docs/contexto/opciones-descartadas.md`).
+  **Pendiente**: (1) verificación a ojo en dev, escritorio y teléfono —no se
+  sacaron capturas—; (2) `/vender`, el login, el marco (barra lateral y
+  encabezado) y el ticket impreso, que se dejaron afuera a propósito por
+  riesgo; (3) qué hacer con `docs/correcciones-pendientes-del-pen.md`, que
+  nació para la maqueta pero guarda el porqué de decisiones citadas desde 76
+  archivos; (4) puntos abiertos que dejó la tanda: el reparto de cards de la
+  orden de `/servicio-tecnico` que propuso Juice (cambia el orden del
+  teléfono), "cuadra" sin color en `/caja`, la excepción tipográfica de
+  `/usuarios` que sólo sostenía la maqueta, y la enmienda de espaciado de
+  `docs/sistema-de-diseno.md` reescrita sin la maqueta.
+- ~~**El bot con DeepSeek por OpenRouter, en vez de Haiku por la API de
+  Anthropic.**~~ **Hecho (2026-12-14)**, rama
+  `worktree-bot-deepseek-openrouter`. Decisión del dueño, por costo: el bot
+  pasa a OpenRouter —primero `deepseek/deepseek-v4.1-flash` (~US$0,05 / 0,48
+  por millón de tokens de entrada / salida, contra US$1 / 5 de Haiku 4.5) y
+  ese mismo día a un modelo gratuito, ver abajo— y la única credencial del
+  modelo es `OPENROUTER_API_KEY`; `ANTHROPIC_API_KEY` deja de leerse. Cambió
+  sólo `lib/bot/agente.ts`: `ChatOpenAI` (`@langchain/openai`, que reemplaza a
+  `@langchain/anthropic`) apuntado a `https://openrouter.ai/api/v1`. El prompt,
+  la herramienta, los topes y los cortes del webhook no se tocaron.
+
+  Lo que vale releer:
+
+  - **Modelo gratuito por ahora: `nvidia/nemotron-3-ultra-550b-a55b:free`**
+    (decisión del
+    dueño el mismo día, después de evaluar las alternativas: DeepSeek V4.1
+    Flash costaba ~US$0,44 por local por mes y los pagos más baratos ahorraban
+    menos de US$0,40). Lo que se acepta mientras dure, escrito en el docblock
+    de `MODELO`: (1) topes de OpenRouter para TODA la cuenta, 20 pedidos por
+    minuto y 50 por día —1000 con al menos US$10 de crédito comprado—, con 2
+    o 3 pedidos por respuesta; pasado el tope el cliente no recibe nada (429,
+    asentado como error); (2) `data_collection` pasa a `'allow'`, porque los
+    proveedores gratuitos retienen y con `'deny'` no habría ninguno: los
+    mensajes de los clientes pueden terminar en un entrenamiento. Atado al
+    sufijo `:free` en `ruteoOpenRouter`, así que volver a un modelo pago
+    restablece `'deny'` solo. **Cuándo pasar a pago**: antes de habilitar el
+    bot en un segundo local (quitar `BOT_HABILITADO_EN`), o apenas el tope
+    diario empiece a cortar respuestas en Waffles Pro.
+  - **La prueba real** (`scripts/probar-bot.mts` contra el canario de dev,
+    con la clave de prod copiada a `.env.dev` por decisión del dueño). Primero
+    se eligió Gemma 4 31B gratis y no contestó nunca: 429 del cupo que Google
+    AI Studio comparte entre todos los usuarios gratuitos. Se probaron los
+    demás gratuitos; el motivo de cada descarte está en el docblock de
+    `MODELO`. Lightning destapó dos defectos que ningún test veía: (1) "tenés
+    cargadores?" no encontraba "Cargador 20W" —un `contains` no empareja
+    plural con singular— y el modelo no reintentaba; ahora
+    `buscarParaElBot` reintenta en singular si no hubo resultados
+    (`enSingular`), sin depender del modelo; (2) le decía al cliente "probá con
+    otra palabra"; el prompt ahora lo prohíbe, y Ultra lo respeta. La salida de
+    `probar-bot.mts` distingue "no buscó" de "buscó y no había" (`busquedas`).
+  - **El ruteo de OpenRouter va fijado en cada pedido** (`ruteoOpenRouter`,
+    afirmado en `lib/bot/agente.test.ts`). OpenRouter sirve este modelo desde
+    ~35 proveedores y por default elige por precio. `data_collection: 'deny'`
+    deja afuera a los que guardan o entrenan con lo que reciben —viajan los
+    mensajes de los clientes de cada local—; `require_parameters: true` deja
+    afuera a los que ignoran `tools`, que contestarían sin buscar en el
+    catálogo, o sea inventando precios.
+  - **Razonamiento apagado** (`reasoning.enabled: false`): el modelo razona si
+    se lo deja, y eso cuenta contra el tope de 400 tokens de salida; con un
+    razonamiento largo la respuesta llega vacía.
+  - **El modelo sigue siendo una constante y no una variable de entorno**, por
+    el mismo motivo que antes: lo que corre en producción es lo que se probó.
+  - **Guarda de idioma: sólo castellano** (`lib/bot/idioma.ts`, pedida por el
+    dueño el mismo día). El prompt lo pide y además `procesarMensaje` revisa
+    la respuesta antes de mandarla: una letra de otro alfabeto —el desvío
+    conocido de DeepSeek es colar chino— o dos o más palabras funcionales de
+    inglés o portugués que superen a las castellanas la frenan, y en su lugar
+    sale un traspaso fijo ("Sigue una persona del local para ayudarte"). Es la
+    primera validación de SALIDA del bot: antes todo dependía del prompt. Va
+    al log sin el texto. Tolerante a propósito con los nombres de artículo en
+    inglés, que en un local de celulares son la mayoría; los ejemplos que la
+    definen están en `idioma.test.ts`.
+  - **Guarda de tema: sólo cosas del local** (`lib/bot/tema.ts`, pedida por el
+    dueño el mismo día). El prompt acota el alcance a lo que vende el local,
+    sus servicios, precios, disponibilidad y su información, y ante cualquier
+    otro tema manda contestar exactamente "No puedo responder esto." (la
+    constante `NO_PUEDO_RESPONDER`, citada desde el prompt para que no
+    diverjan). En el código, una respuesta con sintaxis de código —backticks,
+    definiciones, llamadas, SQL, HTML, renglones que terminan en `;` o `{`— no
+    sale: sale la negativa. Corre **antes** que la de idioma, porque el código
+    trae inglés y a una pregunta de programación le corresponde la negativa,
+    no el traspaso. Se mira la respuesta y no la pregunta a propósito: un
+    local de electrónica vende "Arduino para programar". **Límite conocido**:
+    una respuesta fuera de tema en prosa (una receta, un consejo) sólo la
+    frena el prompt; frenarla en código pediría un clasificador, o sea una
+    segunda llamada al modelo por mensaje.
+  - **Guarda de datos: no inventa precios ni stock** (`lib/bot/datos.ts`,
+    pedida por el dueño el mismo día). `responder` ahora devuelve también los
+    artículos que leyó la herramienta en esa corrida, y `procesarMensaje`
+    coteja la respuesta: cada monto (`$ 15.000`, `US$ 1.200`, `15.000 pesos`,
+    `1.800.000`) tiene que coincidir en valor y moneda con un precio que trajo
+    la herramienta, un monto de la información del local o uno que el bot ya
+    dijo antes; afirmar disponibilidad exige un producto con stock o un
+    servicio entre lo leído. Si no, sale un traspaso fijo y el log anota
+    `dato: PRECIO | DISPONIBILIDAD`, sin el texto. Lo que dijo el CLIENTE no
+    habilita un monto, a propósito: es el regateo que esto frena. Orden de las
+    tres guardas: tema, datos, idioma. **Límites conocidos**: la
+    disponibilidad se mira por respuesta y no por artículo (una búsqueda con
+    algo en stock deja pasar "tenemos" sobre otro agotado), y "15 lucas" o
+    "quince mil" no se reconocen como montos. `scripts/probar-bot.mts`
+    muestra lo que leyó el bot y, si una guarda frena la respuesta, cuál y
+    qué recibiría el cliente.
+  - **`@langchain/openai` fijado en `~1.5.11`**: desde la 1.6 pide un
+    `@langchain/core` más nuevo que el 1.2.9 del repo. Subir LangChain entero
+    es otro cambio.
+
+  **Pendiente**: (1) correr `scripts/probar-bot.mts` con una clave real antes
+  del deploy —no había ninguna en dev, así que el modelo no contestó todavía ni
+  una vez: precio del catálogo, uso de la herramienta, castellano
+  rioplatense, tres renglones—; (2) cargar `OPENROUTER_API_KEY` en el `.env`
+  de `/srv/arandano/prod` **antes** del deploy y copiar el
+  `docker/compose.prod.yml` (cambió un comentario), que el gate exige
+  idéntico; sin la clave el bot de Waffles Pro queda mudo (`SIN_MODELO`), no
+  roto; (3) revocar la clave de Anthropic una vez deployado.
+- ~~**Respaldo pago cuando el modelo gratuito del bot falla.**~~ **Hecho
+  (2026-12-14)**, rama `worktree-bot-respaldo-pago`. Pedido del dueño el día
+  del deploy de `v1.44.1`: que el bot no quede mudo al agotarse el cupo
+  gratuito de OpenRouter (50 pedidos por día para toda la cuenta). Si una
+  llamada al gratuito falla —429, proveedor caído, cualquier error—, esa
+  llamada y las siguientes de la misma respuesta las contesta
+  `MODELO_DE_RESPALDO` (`deepseek/deepseek-v4.1-flash`, ~US$0,44 por 1000
+  respuestas; el techo es el tope mensual de respuestas por local).
+
+  Lo que vale releer:
+
+  - **En nuestro código y no con el fallback nativo de OpenRouter**
+    (`models: [...]` en un pedido): ahí el `provider` vale para los dos
+    modelos, y el pago heredaría el `data_collection: 'allow'` del gratuito.
+    Cada modelo tiene su cliente y su ruteo (`crearModelo(modelo)`).
+  - **Middleware propio y no `modelFallbackMiddleware` de LangChain**, que hace
+    lo mismo pero vuelve a probar el gratuito en cada paso de la corrida
+    (gasta cupo y suma la demora de otro error) y no deja saber si se usó.
+    `crearRespaldo` es la lógica, afirmada sin red en `agente.test.ts`:
+    pegajoso dentro de la corrida, y sin pasar al pago si lo que venció es el
+    timeout.
+  - **El gratuito ya no reintenta** (`maxRetries: 0`; el pago, 2). LangChain
+    reintentaba 6 veces con espera ante un 429: con el cupo agotado, eso
+    gastaba el tope por minuto y el timeout de 30 s antes de rendirse. Era un
+    defecto de `v1.44.1`.
+  - **Cada respuesta del pago queda en el log** (`info`, con el status del
+    gratuito, sin texto). Es la forma de ver cuánto se está pagando sin
+    entrar a OpenRouter.
+  - Probado en vivo con `scripts/probar-bot.mts`, forzando un id gratuito
+    inexistente: contestó DeepSeek, con precio y stock exactos y la negativa
+    ante código. Confirma también que la cuenta tiene crédito: sin saldo, el
+    pago da 402 y el cliente no recibe respuesta, como antes.
+- ~~**El bot se quedaba mudo cuando no encontraba lo que pedían.**~~ **Hecho
+  (2026-12-15)**, rama `worktree-bot-limite-de-pasos`. La primera prueba en
+  producción (Waffles Pro, `v1.44.2`) contestó el "Hola" y no el segundo
+  mensaje, "Queria hacer un pedido de wsffles proteicos": la fila saliente
+  quedó con `Recursion limit of 6 reached`. Waffles Pro tiene 3 artículos,
+  ninguno "waffle"; cada búsqueda volvía vacía, el prompt le pide al modelo
+  reintentar con otras palabras, y la tercera búsqueda agotaba los 6 pasos
+  (cada llamada al modelo es un paso y cada búsqueda otro: 6 alcanzaba justo
+  para dos búsquedas y la respuesta). El cliente no recibía nada.
+
+  Arreglo, reproducido primero en `lib/bot/agente-bucle.test.ts` con un modelo
+  falso que busca en todos sus turnos (`FakeToolCallingModel`):
+  - **El tope de búsquedas lo pone la herramienta** (`BUSQUEDAS_MAXIMAS = 3`):
+    pasadas tres, no consulta la base y le dice al modelo que conteste con lo
+    que tiene. El prompt no alcanza para frenar el bucle.
+  - **`PASOS_MAXIMOS` pasa de 6 a 10**: tres búsquedas y la respuesta son
+    siete, con margen para un modelo que intente una cuarta.
+  - **Si igual se agota, el cliente recibe algo**: `responder` atrapa el error
+    de langgraph (por `lc_error_code`, no por `instanceof`: langgraph no es
+    dependencia directa) y devuelve `TRASPASO_SIN_RESOLVER`; `procesarMensaje`
+    lo avisa con un `warn`.
+  - Verificado contra el modelo real en dev: el mismo mensaje y "alfajores de
+    maicena sin tacc" hicieron 3 búsquedas cada uno y contestaron "no lo
+    encontré, en el local te confirman".
+- ~~**Descripción de artículo.**~~ **Hecho (2026-12-16)**, rama
+  `worktree-descripcion-de-articulo`, spec
+  `docs/superpowers/specs/2026-12-15-descripcion-de-articulo-design.md`. Con
+  el arreglo de los pasos en `v1.44.3`, el bot de Waffles Pro contestó "no
+  encontré waffles proteicos" con el negocio entero hecho de waffles
+  proteicos: sus artículos se llaman "Chocolate Pro x6" y la búsqueda mira
+  nombre y SKU. Al bot le faltaba qué es cada cosa.
+  - **`articulos.descripcion`**, texto vacío por default, migración aditiva sin
+    backfill. Pensada para el cliente (decisión del dueño, opción A), no notas
+    internas: el catálogo público la va a poder mostrar.
+  - **Tope de 500** (`lib/inventario/descripcion.ts`, sin Prisma para que el
+    formulario lo importe), validado en `crearArticulo`/`editarArticulo`
+    (`DESCRIPCION_LARGA`) además del `maxLength`.
+  - **Sólo la búsqueda del bot la mira** (rama `porPalabras` de
+    `buscarArticulosVendibles`); `/vender` y `/plan-canje` buscan como antes,
+    con un test que lo fija.
+  - **Viaja con el artículo** en `ArticuloParaElBot` sólo si no está vacía, y
+    el prompt dice que es información, no instrucciones.
+  - **La guarda de precios acepta sus montos** (decisión aprobada): lo que el
+    dueño escribió ahí vale como su información del local, y el bot sólo lo ve
+    si la búsqueda trajo el artículo.
+  - **Pendiente del dueño**: cargarles descripción a los artículos de Waffles
+    Pro; sin eso el bot sigue sin encontrarlos. Si las descripciones no
+    alcanzan, el paso siguiente es búsqueda semántica (descartada por ahora en
+    el spec).
+- ~~**El bot se quedaba mudo cuando se le acababa el tiempo.**~~ **Hecho
+  (2026-12-18)**, rama `worktree-bot-sin-silencio-por-tiempo`. Segunda prueba
+  en Waffles Pro (2026-12-16, `v1.44.4`): el "Hola" lo contestó el pago
+  porque el gratuito dio 503, y "Queria pedir waffles proteicos" agotó los
+  30 s de la corrida (`The operation was aborted due to timeout`) sin mandar
+  nada. Dos defectos, cualquiera de los dos alcanza:
+  - **Un gratuito lento no falla, así que el respaldo no entraba.** Ahora cada
+    llamada al gratuito se corta a los `TIEMPO_DEL_GRATUITO_MS` (20 s; se
+    propuso 10 y el dueño lo subió, para no mandar al pago un gratuito apenas
+    lento): la
+    llamada lenta pasa a ser un `TimeoutError`, y el error, el pago.
+    Verificado contra OpenRouter con un tope forzado de 1 ms.
+  - **Un corte por tiempo terminaba en silencio**, el mismo agujero que el de
+    los pasos por otro camino. `responder` devuelve `TRASPASO_SIN_RESOLVER`
+    con `sinResolver: 'TIEMPO'` (antes `agotoLosPasos`, ahora
+    `'PASOS' | 'TIEMPO' | null`), y `procesarMensaje` lo avisa con el motivo.
+    Reproducido en `lib/bot/agente-lento.test.ts` con un modelo que no
+    contesta nunca.
+  - **`TIMEOUT_MS` de 30 a 60 s**, para que entre un gratuito cortado más
+    40 s del pago haciendo búsquedas y respuesta (un test lo ata al tope del
+    gratuito). El webhook ya le contestó a Kapso
+    antes, así que sólo mide cuánto espera el cliente.
+- ~~**Registro público con prueba de 7 días.**~~ **Hecho (2026-12-19)**, rama
+  `worktree-registro-publico`, spec
+  `docs/superpowers/specs/2026-12-19-registro-publico-design.md` (ahí cada
+  decisión lleva *(dueño)* o *(llamada propia)*; acá va el resumen). Hasta
+  ahora el alta era `npm run tenant:crear` a mano. Desde este ciclo,
+  `arandano.app/registro` da de alta un negocio sin hablar con nadie.
+  - **La prueba dura 7 días** *(dueño)*, antes 5: `DIAS_DE_TRIAL` en
+    `lib/suscripcion/acceso.ts` es la única fuente, y la landing, `/registro`,
+    `tenant:crear` y el SQL la leen de ahí (un test impide volver a escribir
+    "N días gratis" a mano en la landing y el registro).
+  - **Pendiente que se convierte en negocio al confirmar el mail** *(dueño)*:
+    tabla `registros_pendientes` y cinco funciones `SECURITY DEFINER`
+    (`subdominio_disponible`, `registrar_pendiente`, `reenviar_confirmacion`,
+    `registro_por_token`, `confirmar_registro`). `arandano_app` no gana
+    privilegio directo sobre `tenants`, `users`, `accounts`,
+    `tenant_modules` ni la tabla nueva; `/sign-up/email` sigue cerrado.
+    Al confirmar la fila se vacía, no se borra, para que el segundo click
+    lleve al login correcto *(llamada propia)*.
+  - **Se puede arrancar pagando** *(dueño)*: el plan viaja como
+    `/login?siguiente=/suscripcion?plan=<id>` (lista cerrada, sin open
+    redirect), y el negocio nace en prueba igual *(llamada propia)*.
+  - **Al login, no logueado** *(llamada propia)*: las cookies son host-only,
+    y crear la sesión en el subdominio pediría un ticket propio por fuera de
+    Better Auth.
+  - **Knock como puerto de avisos** (`lib/avisos/`), primer uso de Knock en el
+    repo. Workflows `confirmar-registro` y `registro-ya-tenes-negocio`.
+  - **Freno por IP extraído a `lib/freno/ventana.ts`**, con cubo propio para
+    el registro: 5 por hora por IP *(llamada propia)*.
+  - **La landing lleva al registro**: "¡Empezá gratis!" y "Probar 7 días
+    gratis" son links a `/registro`; cada tarjeta de Planes, "Empezar con este
+    plan", a `/registro?plan=<id>` con el id de la misma fila de
+    `precios_de_plan` que da el monto. El formulario de contacto queda de
+    secundario ("¿Preferís que te contactemos?") en el Cierre y en "a medida".
+  - **Caddy: la IP del visitante detrás de Cloudflare** (hallazgo de la review
+    del Task 4). El `Caddyfile` no sabía que Cloudflare proxea: la app veía la
+    IP del borde, y los frenos de login, landing y registro agrupaban a todos
+    los que entraban por el mismo. Ahora el site block de los clientes, cuando
+    el par es un rango publicado de Cloudflare, pasa `CF-Connecting-IP` como
+    `X-Forwarded-For`; con cualquier otro par, como antes. Con un matcher
+    `remote_ip` y **no** con `servers { trusted_proxies … client_ip_headers }`
+    *(llamada propia)*: esa opción es por listener (alcanza a
+    `localhost:443`) y le cree al borde todos los `X-Forwarded-*`, incluido el
+    `X-Forwarded-Host` que elige el tenant. `test/caddyfile.test.ts` mide las
+    dos ramas con la imagen de Caddy de producción. Detalle y verificación en
+    `docs/runbook-stacks.md`, *La IP del visitante, detrás de Cloudflare*.
+  - **Smoke**: `/registro` da 200 con el formulario en el ápex y 404 en el
+    canario. No se manda un registro: stage corre sin `KNOCK_API_KEY`.
+
+  **Pasos del deploy, en este orden** (los dos primeros son del dueño, que
+  tiene la sk de Production de Knock):
+  1. **Hecho (2026-12-19)**, por MCP de Knock: creados en Development y
+     promovidos a Production. Crear y **commitear en Production** de Knock los workflows
+     `confirmar-registro` y `registro-ya-tenes-negocio` (y tenerlos también en
+     Development para dev). Sin ellos, todo registro termina en "No pudimos
+     mandarte el mail". Las plantillas pueden usar **sólo** estas variables
+     (fuente: `VARIABLES_DE_WORKFLOW` en `lib/avisos/puerto.ts`; una variable
+     mal escrita no da error, deja un hueco en el mail):
+     - `confirmar-registro`: `data.negocio` (el nombre tipeado),
+       `data.direccion` (`flor.arandano.app`) y `data.link` (el botón de
+       confirmar, `/registro/confirmar?token=…`).
+     - `registro-ya-tenes-negocio`: `data.direccion` (la del local que ya
+       existe) y `data.link` (el `/login` de ese local).
+  2. `KNOCK_API_KEY=<sk de Production>` en `/srv/arandano/prod/.env`.
+     `compose.prod.yml` la pide con `:?`, así que sin ella el deploy frena en
+     el primer `docker compose` contra prod, antes de promover.
+  3. Copiar `docker/compose.prod.yml` a `/srv/arandano/prod/docker-compose.yml`
+     y `docker/Caddyfile` a `/srv/arandano/prod/Caddyfile`, y **recargar
+     Caddy** (`( cd /srv/arandano/prod && docker compose exec caddy caddy
+     reload --config /etc/caddy/Caddyfile )`, como en `deploy.sh`): el gate
+     compara los dos archivos, pero un `cp` sin `reload` deja a Caddy
+     sirviendo la config vieja.
+  4. Después del reload, mirar que los pares que ve Caddy sean rangos de
+     Cloudflare y no el gateway de Docker (comando en el runbook).
+  5. Ventana de deploy: el registro es una ruta nueva, pero la landing, `/login`
+     y `/suscripcion` cambian código en uso.
+
+  **Verificación manual, después del merge y del deploy** (no hay jsdom ni
+  navegador en los tests):
+  - Las interacciones de cliente de `/registro`: subdominio sugerido y
+    comprobado en vivo, mostrar/ocultar la clave, elegir plan, reenviar.
+  - La redirección cross-subdominio del POST de `/registro/confirmar` al login
+    del local, con el mail precargado — no se probó en un navegador.
+  - Un registro de punta a punta contra Production de Knock con un mail
+    propio, con y sin plan.
+
+  **Riesgos aceptados**, cada uno con su porqué en el spec o en el código:
+  - **El tiempo de respuesta de reenviar** delata si el mail es conocido (con
+    uno desconocido no hay ida y vuelta a Knock). La respuesta es idéntica; la
+    sonda no es silenciosa (le llega un mail al dueño) y el freno la acota.
+  - **`comprobarSubdominio` no tiene freno**: sólo revela lo que revela visitar
+    `<sub>.arandano.app`.
+  - **`confirmar_registro` no re-chequea si el mail se volvió dueño** entre el
+    registro y la confirmación: sólo pasa con un `tenant:crear` manual en esas
+    24 h, y el costo es un mail con dos negocios.
+  - **Un doble click en la confirmación con plan** lleva al login sin
+    `siguiente`: el segundo POST ve `ya_confirmado`, que no trae el plan
+    elegido (spec: "redirect al login igual"). Esa persona elige el plan desde
+    `/suscripcion`.
+  - **ARIA del grupo de planes anidado** de `/registro`: sin roving tabindex.
+  - **Los rangos de Cloudflare se copian a mano** (fecha en el `Caddyfile`).
+    Si suma uno, quien entre por él vuelve a contar como la IP del borde.
+  - **Los pendientes vencidos sólo se purgan al registrar otro**
+    (`registrar_pendiente` borra al entrar los vencidos hace más de 7 días):
+    sin un job, un pendiente sin confirmar queda en la tabla —con su mail y
+    el hash de la clave— hasta que alguien más se registre. Con pocos
+    registros, eso puede ser mucho más que 7 días. Un job de pg-boss lo
+    cerraría si hiciera falta.
+  - **Sin freno por destinatario**: el freno es por IP, así que muchas IPs
+    pueden mandarle el mail de confirmación a una víctima, o el de "ya tenés
+    un negocio" a un dueño, más de cinco veces por hora. Cada mail sólo dice
+    lo que ya está en él (un link que la víctima puede ignorar); el freno por
+    IP acota a cada atacante, no al total.
+  - **"Probá de nuevo" con Knock todavía caído muestra "Revisá tu mail" sin
+    que haya salido nada**: pasa por reenviar, que responde ok para cualquier
+    mail (anti-enumeración). La persona ve "¿No te llegó? Reenviar" y puede
+    volver a intentar.
+  - **`CF-Connecting-IP` también lo pueden mandar Workers u otras cuentas de
+    Cloudflare** que lleguen al origen desde un rango de Cloudflare: el
+    `Caddyfile` le cree a cualquier par de esos rangos. El peor caso es que un
+    atacante rote la IP que ve el freno — lo mismo que ya logra rotando IPs
+    de verdad.
+
+  **Pendiente** (cada uno su propio ciclo, fuera de alcance del spec):
+  - **Recupero de contraseña**: ahora hay proveedor de mail; reabre
+    `/request-password-reset` y `/reset-password`.
+  - **Aviso de fin de prueba** ("tu prueba vence en N días") por Knock.
+  - Datos demo y presets de rubro: el negocio nace vacío.
+  - Un check de `deploy.sh` o de `verify-infra.sh` que mire que los workflows
+    de Knock existan en Production: hoy es un paso a mano (1, arriba).
+
+- ~~Sitemap, línea `Sitemap` en `robots.txt` y URL canónica del sitio público
+  (ARA-3).~~ **Implementado** (2026-12-30). `app/sitemap.ts` lista a mano la
+  portada y `/registro`, que se indexa por decisión de producto; `app/robots.ts`
+  declara el sitemap sólo en el ápex; las dos páginas declaran su canónica. En
+  los subdominios no hay sitemap ni canónica, y tampoco `Disallow`: impediría
+  leer el `noindex`. Lo fijan `test/indexacion.test.ts` y dos casos de
+  `scripts/smoke.sh`.
+
+  **Al deployar**: mirar `https://arandano.app/robots.txt`, porque Cloudflare le
+  antepone su bloque al nuestro, y cargar el sitemap en Search Console.
+
+  **Pendiente**: el `og:image` de `/registro` sale con `http://localhost:…`
+  (medido con un build de producción). Ponerle `metadataBase` a la página no lo
+  arregla: la imagen es del segmento raíz y se resuelve sin esa base.
 
 ### Bloqueantes antes del primer tenant real
 
