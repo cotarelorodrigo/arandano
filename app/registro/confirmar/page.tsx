@@ -4,6 +4,7 @@ import { tenantDelRequest } from '@/lib/tenant/desde-request'
 import { piezasDeOrigen } from '@/lib/auth/origen'
 import { estadoDelToken } from '@/lib/registro/confirmar'
 import { direccionDelNegocio, linkDeLogin } from '@/lib/registro/enlaces'
+import { Seguimiento } from '@/components/observabilidad/seguimiento'
 import { MarcoDeRegistro } from '../marco'
 import { Confirmacion } from './confirmacion'
 import { LinkVencido } from './tarjetas'
@@ -70,6 +71,7 @@ export default async function Confirmar({
       ) : (
         <LinkVencido />
       )}
+      <Seguimiento />
     </MarcoDeRegistro>
   )
 }

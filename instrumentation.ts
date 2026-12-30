@@ -2,8 +2,8 @@ import type { Instrumentation } from 'next'
 
 /**
  * Next carga este archivo una vez al arrancar el servidor (Next 15+, sin
- * `instrumentationHook`). Arranca la exportación de logs a PostHog; ver
- * lib/observabilidad/.
+ * `instrumentationHook`). Arranca la exportación de logs a PostHog y
+ * su Error Tracking; ver lib/observabilidad/.
  *
  * El import es dinámico y detrás de NEXT_RUNTIME a propósito: el SDK de
  * OpenTelemetry es sólo de Node, y un import estático lo metería también en el
@@ -13,6 +13,8 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { iniciarExportacionDeLogs } = await import('./lib/observabilidad/iniciar')
     iniciarExportacionDeLogs()
+    const { iniciarSeguimientoDeErrores } = await import('./lib/observabilidad/iniciar-errores')
+    iniciarSeguimientoDeErrores()
   }
 }
 
@@ -28,6 +30,12 @@ export async function register() {
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   const { logs, SeverityNumber } = await import('@opentelemetry/api-logs')
   const { atributosDeError, NOMBRE_DEL_LOGGER } = await import('./lib/observabilidad/log')
+  const { capturarError } = await import('./lib/observabilidad/captura')
+  capturarError(error, {
+    'http.request.method': request.method,
+    'http.route': context.routePath,
+    'next.route_type': context.routeType,
+  })
   const host = request.headers['host']
   try {
     logs.getLogger(NOMBRE_DEL_LOGGER).emit({

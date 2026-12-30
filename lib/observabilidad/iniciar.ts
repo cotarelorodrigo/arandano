@@ -2,9 +2,7 @@ import { logs } from '@opentelemetry/api-logs'
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { BatchLogRecordProcessor, LoggerProvider, type LogRecordExporter } from '@opentelemetry/sdk-logs'
-
-/** Región US de PostHog: la del proyecto, y la más cerca del VPS de Ashburn. */
-export const HOST_POR_DEFECTO = 'https://us.i.posthog.com'
+import { HOST_POR_DEFECTO } from './host'
 
 /**
  * Cada cuánto se manda el lote. El default de OpenTelemetry es 5 s, y es
