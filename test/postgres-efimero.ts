@@ -166,8 +166,11 @@ async function levantarEn(puerto: number): Promise<void> {
   throw new Error(`el Postgres efímero (${nombre}) no levantó en 60s`)
 }
 
-/** Borra sólo el contenedor de esta corrida. Si fallara, cae igual al salir. */
+/**
+ * Borra sólo el contenedor de esta corrida. Con tope de tiempo: si Docker está
+ * trabado no hay nada que esperar, el contenedor cae igual al salir el proceso.
+ */
 export async function bajar(): Promise<void> {
   const nombre = process.env[VAR_CONTENEDOR]
-  if (nombre) await ejecutar('docker', ['rm', '-f', nombre]).catch(() => {})
+  if (nombre) await ejecutar('docker', ['rm', '-f', nombre], { timeout: 30_000 }).catch(() => {})
 }
