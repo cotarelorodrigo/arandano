@@ -98,6 +98,17 @@ arandano.app, *.arandano.app {
 		resolvers 1.1.1.1
 	}
 
+	# `www` no es un negocio: es el dominio principal escrito de otra forma. Sin
+	# esto cae en el wildcard y llega a la app, que lo trata como nombre
+	# reservado (`lib/tenant/subdominio.ts`) y contesta 404 en todas las rutas.
+	# Va acá y no en la app porque una regla cubre todas las rutas y métodos.
+	#
+	# 308 y no 301 por lo mismo que en el :80: conserva el método. `{uri}` lleva
+	# la ruta y los parámetros. El destino va literal: los navegadores guardan
+	# un 308, así que uno equivocado cuesta de revertir.
+	@www host www.arandano.app
+	redir @www https://arandano.app{uri} 308
+
 	# LA IP DEL VISITANTE, DETRÁS DE CLOUDFLARE. Todo el tráfico de clientes
 	# llega proxeado por Cloudflare, así que el par TCP que ve Caddy es un borde
 	# de Cloudflare y no el visitante. Sin esto, los frenos por IP —intentos de

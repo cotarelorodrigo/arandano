@@ -362,7 +362,7 @@ hotfix. La copia es manual a propósito (producción no es un checkout), y el
 ```bash
 cp docker/Caddyfile /srv/arandano/prod/Caddyfile
 ( cd /srv/arandano/prod && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile )
-./scripts/verify-infra.sh network   # el 308 y el certificado, ya recargados
+./scripts/verify-infra.sh network   # los 308 (:80 y www) y el certificado, ya recargados
 ./scripts/verify-infra.sh env       # que el archivo copiado sea igual al del repo
 ```
 

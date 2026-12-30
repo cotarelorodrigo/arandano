@@ -49,6 +49,10 @@ const ejecutar = promisify(execFile)
  * comentario del Caddyfile explica por qué el arreglo de Cloudflare se hizo con
  * un matcher y no con esa opción.
  *
+ * **Y a dónde va cada host.** Sobre el mismo bloque se mide que `www` redirige
+ * al dominio principal en vez de llegar a la app —que lo trata como reservado y
+ * da 404— y que el dominio principal y los negocios siguen llegando (ARA-2).
+ *
  * Lo que NO cubre: que alguien ponga otro proxy delante de Caddy sin tocar este
  * archivo, ni que Docker entregue a Caddy la IP real del borde (lo hace por
  * IPv4 con el DNAT de iptables; se verifica en el deploy, ver
@@ -99,7 +103,7 @@ function sitioDeClientes(puerto: number, rangoExtra?: string): string {
   return bloque
 }
 
-describe('la IP que el site block de los clientes le pasa a la app', () => {
+describe('el site block de los clientes, con Caddy de verdad', () => {
   const sufijo = randomBytes(4).toString('hex')
   const red = `arandano-test-caddy-${sufijo}`
   const proxy = `arandano-test-caddy-proxy-${sufijo}`
@@ -108,12 +112,28 @@ describe('la IP que el site block de los clientes le pasa a la app', () => {
   let dir = ''
   let ipCliente = ''
 
-  async function pedir(puerto: number, cabeceras: Record<string, string>): Promise<Record<string, string>> {
+  async function pedir(puerto: number, cabeceras: Record<string, string>, uri = '/'): Promise<Record<string, string>> {
     const args = ['exec', cliente, 'wget', '-qO-', '-T', '5']
     for (const [k, v] of Object.entries(cabeceras)) args.push('--header', `${k}: ${v}`)
-    args.push(`http://${proxy}:${puerto}/`)
+    args.push(`http://${proxy}:${puerto}${uri}`)
     const { stdout } = await ejecutar('docker', args)
     return JSON.parse(stdout) as Record<string, string>
+  }
+
+  /** Status y Location, sin seguir la redirección: el `wget` de busybox la
+   *  sigue siempre, y acá saldría a producción. Sólo sirve para lo que contesta
+   *  Caddy mismo: `nc` cierra su lado al terminar de escribir, y Caddy cancela
+   *  ahí lo que esté proxeando (el cuerpo llega vacío). */
+  async function pedirSinSeguir(puerto: number, host: string, uri: string, metodo = 'GET') {
+    const { stdout } = await ejecutar('docker', [
+      'exec', cliente, 'sh', '-c',
+      `printf '%s %s HTTP/1.1\\r\\nHost: %s\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n' "$1" "$2" "$3" | nc -w 5 "$4" "$5"`,
+      'sh', metodo, uri, host, proxy, String(puerto),
+    ])
+    return {
+      status: Number(stdout.split(' ')[1]),
+      location: /^location: (.*)$/im.exec(stdout)?.[1].trim() ?? null,
+    }
   }
 
   beforeAll(async () => {
@@ -128,7 +148,7 @@ describe('la IP que el site block de los clientes le pasa a la app', () => {
     // propio que pueda reescribir headers.
     writeFileSync(
       path.join(dir, 'eco'),
-      '{\n\tadmin off\n}\n:3000 {\n\trespond `{"xff":"{http.request.header.X-Forwarded-For}","xfh":"{http.request.header.X-Forwarded-Host}"}`\n}\n',
+      '{\n\tadmin off\n}\n:3000 {\n\trespond `{"xff":"{http.request.header.X-Forwarded-For}","xfh":"{http.request.header.X-Forwarded-Host}","uri":"{http.request.uri}"}`\n}\n',
     )
     // :8080 confía en la subred del test (hace de Cloudflare); :8081 es el
     // bloque tal cual, donde el cliente es "cualquier IP de internet".
@@ -198,5 +218,37 @@ describe('la IP que el site block de los clientes le pasa a la app', () => {
     })
     expect(r.xff).toBe(ipCliente)
     expect(r.xfh).toBe(`${proxy}:8081`)
+  })
+
+  // Las dos ramas: 8080 es el tráfico real, que entra por Cloudflare, y 8081
+  // un request directo al origen.
+  describe.each([
+    ['desde un rango de Cloudflare', 8080],
+    ['desde una IP que no es de Cloudflare', 8081],
+  ])('%s', (_, puerto) => {
+    it.each([
+      ['/', 'https://arandano.app/'],
+      ['/registro', 'https://arandano.app/registro'],
+      ['/registro?utm_source=x&b=a%20b', 'https://arandano.app/registro?utm_source=x&b=a%20b'],
+    ])('www%s redirige de forma permanente a %s', async (uri, destino) => {
+      const r = await pedirSinSeguir(puerto, 'www.arandano.app', uri)
+      expect(r.status).toBe(308)
+      expect(r.location).toBe(destino)
+    })
+
+    it.each(['arandano.app', 'flor.arandano.app', 'wwwx.arandano.app'])(
+      '%s sigue llegando a la app, con su host, su ruta y sus parámetros',
+      async (host) => {
+        const r = await pedir(puerto, { Host: host }, '/registro?utm_source=x&b=a%20b')
+        expect(r.xfh).toBe(host)
+        expect(r.uri).toBe('/registro?utm_source=x&b=a%20b')
+      },
+    )
+  })
+
+  it('un POST a www también redirige con 308, que conserva el método', async () => {
+    const r = await pedirSinSeguir(8080, 'www.arandano.app', '/api/x', 'POST')
+    expect(r.status).toBe(308)
+    expect(r.location).toBe('https://arandano.app/api/x')
   })
 })
