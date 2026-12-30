@@ -93,6 +93,14 @@ describe('filtrarEvento', () => {
     ])
   })
 
+  it('el token de confirmación del registro no sale en la URL', () => {
+    const evento = filtrarEvento(
+      excepcion({ $current_url: 'https://arandano.app/registro/confirmar?token=secreto', $exception_list: [] }),
+    )!
+    expect(evento.properties.$current_url).toBe('https://arandano.app/registro/confirmar')
+    expect(JSON.stringify(evento)).not.toContain('secreto')
+  })
+
   it('omite el mensaje de validación de Prisma, también cuando viene como causa', () => {
     const evento = filtrarEvento(
       excepcion({

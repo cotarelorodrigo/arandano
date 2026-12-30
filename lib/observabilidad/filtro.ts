@@ -43,6 +43,8 @@ export const PANTALLAS = [
   '/login',
   '/plan-canje',
   '/plan-canje/valores',
+  '/registro',
+  '/registro/confirmar',
   '/servicio-tecnico',
   '/servicio-tecnico/[id]',
   '/servicio-tecnico/[id]/ticket',

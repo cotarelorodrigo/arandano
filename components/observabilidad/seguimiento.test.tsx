@@ -20,7 +20,14 @@ describe('Seguimiento', () => {
     })
   })
 
-  it.each(['app/(app)/layout.tsx', 'app/login/page.tsx', 'app/suscripcion/layout.tsx', 'app/page.tsx'])(
+  it.each([
+    'app/(app)/layout.tsx',
+    'app/login/page.tsx',
+    'app/suscripcion/layout.tsx',
+    'app/page.tsx',
+    'app/registro/page.tsx',
+    'app/registro/confirmar/page.tsx',
+  ])(
     'está montado en %s',
     (archivo) => {
       expect(readFileSync(archivo, 'utf8')).toMatch(/<Seguimiento[ /]/)
