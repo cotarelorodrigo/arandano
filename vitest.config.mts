@@ -14,10 +14,11 @@ export default defineConfig({
     // ...pero los worktrees SÍ se excluyen, y no es una excepción al párrafo de
     // arriba: no son código del repo, son otra copia del mismo repo. El ciclo de
     // una feature abre un worktree (ver CLAUDE.md) y queda bajo .claude/, o sea
-    // adentro del árbol. Sin esto, `npm test` levanta las dos copias y ambas
-    // corren contra la MISMA base efímera (nombre y puerto fijos), con lo que la
-    // segunda choca contra los fixtures de la primera: "duplicate key value
-    // violates unique constraint tenants_subdominio_key". Como `npm test` es la
+    // adentro del árbol. Sin esto, `npm test` levanta las dos copias dentro de la
+    // MISMA corrida, o sea contra la misma base efímera, y la segunda choca contra
+    // los fixtures de la primera: "duplicate key value violates unique constraint
+    // tenants_subdominio_key". (Dos corridas separadas no se pisan: cada una tiene
+    // su contenedor, ver test/postgres-efimero.ts.) Como `npm test` es la
     // primera etapa del gate de deploy, eso haría fallar un deploy por tener una
     // feature en curso al lado — con un error que no habla de nada de eso.
     exclude: [...configDefaults.exclude, '**/.claude/**'],
