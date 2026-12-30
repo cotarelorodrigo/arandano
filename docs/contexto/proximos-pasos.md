@@ -4961,6 +4961,36 @@ Y del producto:
   (medido con un build de producción). Ponerle `metadataBase` a la página no lo
   arregla: la imagen es del segmento raíz y se resuelve sin esa base.
 
+- ~~**ARCA desde el plan Negocio, que pasa a ser el "Recomendado".**~~
+  **Implementado** (2026-12-30), ARA-4, rama
+  `cotarelorodrigo/ara-4-arca-en-negocio`. Decisión del dueño; los precios no
+  cambian. El acceso por plan ya salía entero de `funciones_de_plan`, así que
+  el cambio de fondo es una fila: la suma la migración
+  `20261230120000_arca_en_negocio`. Las actions de `/facturacion`, el menú, el
+  bloqueo ("disponible en el plan Negocio") y las tarjetas de la portada la
+  leen de ahí y no se tocaron.
+  - **Migración y no `planes:funcion`**: viaja con el deploy que cambia la
+    página y deja iguales dev, stage, tests y producción. Es una fila nueva
+    (el historial queda) y no hace nada si alguien ya lo había prendido.
+  - **Los locales que ya están en Negocio la reciben en el momento**, sin paso
+    a mano: el plan se resuelve en cada request. Un local con una excepción
+    `arca = no` sigue sin ella.
+  - **Volver atrás no es gratis**: sacarle ARCA a Negocio es un recorte y pide
+    30 días de aviso. El rollback de la imagen no revierte la fila.
+  - "Más elegido" pasó a "Recomendado" en la portada y en `/registro`: todavía
+    no hay clientes que respalden lo primero. En `/registro`, "Empezar con un
+    plan" ahora arranca con Negocio marcado.
+
+  **A definir por el dueño antes de publicar:**
+  1. **Tope de comprobantes en Negocio**, sólo si emitir tiene costo por
+     comprobante. En el código no aparece ninguno: `facturas` es Apache-2.0 y
+     habla directo con ARCA, sin intermediario.
+  2. **Diferencial de Profesional**: le quedan los 15 usuarios.
+  3. **La emisión todavía no existe** (plan 2 de facturación) y en producción
+     la facturación está apagada hasta tener el certificado. La portada ya
+     anunciaba "Facturación ARCA" en Profesional; ahora la anuncia también en
+     el plan recomendado.
+
 ### Bloqueantes antes del primer tenant real
 
 1. **Completar el healthcheck.** El check de identidad del rol de conexión ya

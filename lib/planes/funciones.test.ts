@@ -23,9 +23,11 @@ let prismaParaTenant: ReturnType<typeof vi.fn>
 const planes: Record<'BASICO' | 'NEGOCIO' | 'PROFESIONAL', string> = { BASICO: '', NEGOCIO: '', PROFESIONAL: '' }
 const filasDeLaPrueba: string[] = []
 
-// Una fecha cualquiera después de la carga inicial (2026-12-01): lo vigente
-// es la carga inicial.
-const HOY = new Date('2026-12-10T12:00:00Z')
+// Una fecha cualquiera después de todas las migraciones y antes de las filas
+// que carga este archivo (2099). No puede ser una de 2026: la migración que
+// prende ARCA en Negocio rige desde el momento en que se aplica, o sea desde
+// que arrancó la suite.
+const HOY = new Date('2098-12-01T12:00:00Z')
 // Lejos en el futuro, para que la fila de recorte que commitea este archivo
 // no le cambie a nadie lo que rige hoy. Los archivos de test corren de a uno
 // (vitest.config.ts) y la fila se borra en afterAll.
@@ -145,6 +147,25 @@ describe('funcionesDelLocal', () => {
     expect(f.tiene('bot')).toBe(true)
   })
 
+  // ARA-4: qué plan factura. Básico no, Negocio y Profesional sí, y la prueba
+  // gratis (sin plan) tampoco lo pierde.
+  it.each([
+    ['BASICO', false],
+    ['NEGOCIO', true],
+    ['PROFESIONAL', true],
+    [null, true],
+  ] as const)('ARCA en el plan %s: %s', async (clave, esperado) => {
+    const t = await crearTenant(owner, `funciones-arca-${(clave ?? 'trial').toLowerCase()}`)
+    const f = await mod.funcionesDelLocal(local(t, clave && planes[clave]), HOY)
+    expect(f.tiene('arca')).toBe(esperado)
+  })
+
+  it('un Negocio con ARCA apagada por excepción sigue sin tenerla: la excepción le gana al plan', async () => {
+    const t = await crearTenant(owner, 'funciones-arca-negocio-exc')
+    await excepcion(t, 'arca', 0)
+    expect((await mod.funcionesDelLocal(local(t, planes.NEGOCIO), HOY)).tiene('arca')).toBe(false)
+  })
+
   it('una excepción quitada no cuenta', async () => {
     const t = await crearTenant(owner, 'funciones-exc-quitada')
     await excepcion(t, 'arca', 1, true)
@@ -177,7 +198,7 @@ describe('funcionesDelLocal', () => {
   it('disponibleEn: el plan activo más barato que la tiene', async () => {
     const t = await crearTenant(owner, 'funciones-disponible')
     const f = await mod.funcionesDelLocal(local(t, planes.BASICO), HOY)
-    expect(f.disponibleEn('arca')).toBe('Profesional')
+    expect(f.disponibleEn('arca')).toBe('Negocio')
     expect(f.disponibleEn('bot')).toBe('Negocio')
     expect(f.disponibleEn('ventas_stock_caja')).toBe('Básico')
   })

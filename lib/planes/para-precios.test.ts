@@ -12,7 +12,9 @@ import { urlOwner, urlApp } from '@/test/postgres-efimero'
  */
 
 const DIA = 24 * 60 * 60 * 1000
-const HOY = new Date('2026-12-02T12:00:00.000Z')
+// Después de todas las migraciones (la de ARCA en Negocio rige desde que se
+// aplica) y antes de las filas de prueba.
+const HOY = new Date('2098-12-01T12:00:00.000Z')
 const ANUNCIO = new Date('2099-01-01T00:00:00.000Z')
 
 let owner: Client
@@ -45,8 +47,14 @@ describe('incluyeDePlanes', () => {
   it('lista cada plan con las cantidades, "Todo lo del" anterior y lo que el anterior no tenía', async () => {
     const incluye = await p.incluyeDePlanes(HOY)
     expect(incluye.BASICO).toEqual(['3 usuarios', 'Ventas, stock y caja', 'Catálogo público'])
-    expect(incluye.NEGOCIO).toEqual(['5 usuarios', 'Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'])
-    expect(incluye.PROFESIONAL).toEqual(['15 usuarios', 'Todo lo del Negocio', 'Facturación ARCA'])
+    expect(incluye.NEGOCIO).toEqual([
+      '5 usuarios',
+      'Todo lo del Básico',
+      'Bot de WhatsApp',
+      'Reportes',
+      'Facturación ARCA',
+    ])
+    expect(incluye.PROFESIONAL).toEqual(['15 usuarios', 'Todo lo del Negocio'])
   })
 
   it('la página ya no promete sucursales, ventas frías ni reseñas', async () => {
@@ -88,6 +96,11 @@ describe('incluyeDePlanes', () => {
     ])
     // Negocio sí tiene todo lo del Básico: sigue acumulando. (Su cantidad la
     // cambió el caso del recorte de arriba, que también rige en esta fecha.)
-    expect(incluye.NEGOCIO?.slice(1)).toEqual(['Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'])
+    expect(incluye.NEGOCIO?.slice(1)).toEqual([
+      'Todo lo del Básico',
+      'Bot de WhatsApp',
+      'Reportes',
+      'Facturación ARCA',
+    ])
   })
 })

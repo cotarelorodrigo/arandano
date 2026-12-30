@@ -278,7 +278,7 @@ describe('página raíz', () => {
       const html = renderToStaticMarkup(await render())
       expect(texto(html)).toContain(TITULAR)
       expect(html).toContain('lo armamos a medida')
-      expect(html).not.toContain('MÁS ELEGIDO')
+      expect(html).not.toContain('RECOMENDADO')
       expect(error).toHaveBeenCalled()
     } finally {
       error.mockRestore()

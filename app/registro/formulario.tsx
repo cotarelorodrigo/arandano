@@ -537,7 +537,7 @@ export function FormularioDeRegistro({
                         <span className={c('plan-item-left')}>
                           <span className={c('plan-item-head')}>
                             <span className={c('plan-item-name')}>{plan.nombre}</span>
-                            {plan.destacado ? <span className={c('plan-badge')}>Más elegido</span> : null}
+                            {plan.destacado ? <span className={c('plan-badge')}>Recomendado</span> : null}
                           </span>
                           <span className={c('plan-item-tag')}>{plan.detalle}</span>
                         </span>

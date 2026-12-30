@@ -421,7 +421,7 @@ function Delegacion({
  * cambia: el bloqueo arriba, los datos ya guardados en sólo lectura, y sin
  * configuración no hay nada que ver, así que queda sólo el bloqueo. El entorno
  * va primero: con la facturación apagada en Arándano ningún plan la prende, y
- * prometer "disponible en Profesional" sería mentir.
+ * prometer "disponible en <plan>" sería mentir.
  */
 export function CuerpoFacturacion({
   disponible,

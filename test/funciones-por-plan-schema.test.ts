@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { Client } from 'pg'
 import { urlOwner, urlApp } from './postgres-efimero'
 import { crearTenant } from './datos'
@@ -52,8 +53,8 @@ async function insertarValor(plan: string, funcion: string, valor: number | null
   )
 }
 
-// La tabla de Global Constraints, tal cual. Si alguien cambia la carga inicial
-// tiene que cambiar esto también: es lo que la página de precios promete hoy.
+// La carga inicial, tal cual entró. Lo que rige hoy sale de sumarle los cambios
+// posteriores: ARCA en Negocio (más abajo, ARA-4).
 const CATALOGO = [
   ['usuarios', 'CANTIDAD', '{n} usuarios', 10],
   ['ventas_stock_caja', 'INTERRUPTOR', 'Ventas, stock y caja', 20],
@@ -94,6 +95,59 @@ describe('la carga inicial', () => {
       expect(r.vigente_desde.toISOString()).toBe('2026-12-01T00:00:00.000Z')
     }
     expect(obtenido).toEqual(VALORES)
+  })
+})
+
+/**
+ * ARA-4: ARCA desde Negocio, por migración. Se re-ejecuta el SQL del archivo
+ * dentro de una transacción para probarlo sobre una base que ya tenga otra
+ * historia: si alguien lo prendió antes con `planes:funcion`, no puede fallar
+ * ni duplicar la fila.
+ */
+describe('la migración que suma ARCA a Negocio', () => {
+  const SQL = () => readFileSync('prisma/migrations/20261230120000_arca_en_negocio/migration.sql', 'utf8')
+  const filasDeArca = async () =>
+    (
+      await owner.query(
+        `SELECT p.clave, f.valor, f.carga_inicial FROM funciones_de_plan f
+           JOIN planes_comerciales p ON p.id = f.plan_id
+          WHERE f.funcion = 'arca' ORDER BY p.orden, f.vigente_desde`,
+      )
+    ).rows.map((r) => [r.clave, r.valor, r.carga_inicial])
+
+  it('prende ARCA en Negocio con una fila nueva, sin pisar el historial ni tocar los otros planes', async () => {
+    expect(await filasDeArca()).toEqual([
+      ['BASICO', 0, true],
+      ['NEGOCIO', 0, true],
+      ['NEGOCIO', 1, false],
+      ['PROFESIONAL', 1, true],
+    ])
+  })
+
+  it('si Negocio ya tiene ARCA, no agrega nada', async () => {
+    const antes = await filasDeArca()
+    await enTransaccion(async () => {
+      await owner.query(SQL())
+      expect(await filasDeArca()).toEqual(antes)
+    })
+  })
+
+  it('no toca las excepciones por local', async () => {
+    await enTransaccion(async () => {
+      const t = await crearTenant(owner, 'mig-arca-negocio')
+      await owner.query(
+        `INSERT INTO excepciones_de_funcion (id, tenant_id, funcion, valor) VALUES (gen_random_uuid(), $1, 'arca', 0)`,
+        [t],
+      )
+      await owner.query(`DELETE FROM funciones_de_plan WHERE funcion = 'arca' AND NOT carga_inicial`)
+      await owner.query(SQL())
+      expect(await filasDeArca()).toContainEqual(['NEGOCIO', 1, false])
+      const { rows } = await owner.query(
+        'SELECT valor, quitada_en FROM excepciones_de_funcion WHERE tenant_id = $1',
+        [t],
+      )
+      expect(rows).toEqual([{ valor: 0, quitada_en: null }])
+    })
   })
 })
 

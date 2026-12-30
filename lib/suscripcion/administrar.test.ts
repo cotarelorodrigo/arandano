@@ -391,6 +391,33 @@ describe('cambiarPlan', () => {
     expect(await planDelLocal(l.tenantId)).toBe(planes.PROFESIONAL)
   })
 
+  // ARA-4: ARCA está desde Negocio. Lo que el local puede hacer sale del
+  // `tenants.plan_id` que deja el cambio, así que se lee de la fila y no de lo
+  // que se pidió.
+  it.each([
+    ['BASICO', 'NEGOCIO', false, true],
+    ['PROFESIONAL', 'NEGOCIO', true, true],
+    ['NEGOCIO', 'PROFESIONAL', true, true],
+    ['NEGOCIO', 'BASICO', true, false],
+  ] as const)('de %s a %s: ARCA pasa de %s a %s', async (desde, hacia, antes, despues) => {
+    const { funcionesDelLocal } = await import('@/lib/planes/funciones')
+    const nombre = `arca-${desde}-${hacia}`.toLowerCase()
+    const accesoHasta = new Date(AHORA.getTime() + 20 * DIA)
+    const l = await local(nombre, { estado: 'ACTIVO', accesoHasta })
+    await suscripcionPrevia(l.tenantId, `pre-${nombre}`, desde, 'authorized')
+    const tieneArca = async () =>
+      (
+        await funcionesDelLocal(
+          { id: l.tenantId, accesoHasta, planId: await planDelLocal(l.tenantId) },
+          new Date('2098-12-01T12:00:00Z'),
+        )
+      ).tiene('arca')
+
+    expect(await tieneArca()).toBe(antes)
+    expect((await a.cambiarPlan({ tenantId: l.tenantId, clave: hacia, ahora: AHORA }, doble())).ok).toBe(true)
+    expect(await tieneArca()).toBe(despues)
+  })
+
   it('si Mercado Pago falla: MP_FALLO y la base no cambia', async () => {
     const l = await local('cambio-falla', { estado: 'ACTIVO', accesoHasta: new Date(AHORA.getTime() + 20 * DIA) })
     await suscripcionPrevia(l.tenantId, 'pre-cambio-falla', 'NEGOCIO', 'authorized')

@@ -57,8 +57,8 @@ describe('los datos de la landing', () => {
       }
     })
 
-    it('uno solo está destacado, y es Profesional', () => {
-      expect(PLANES.filter((plan) => plan.destacado).map((plan) => plan.nombre)).toEqual(['Profesional'])
+    it('uno solo está destacado, y es Negocio', () => {
+      expect(PLANES.filter((plan) => plan.destacado).map((plan) => plan.nombre)).toEqual(['Negocio'])
     })
 
     it('el monto de lista va agrupado, en pesos enteros y sin el signo', () => {

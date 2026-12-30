@@ -144,7 +144,17 @@ describe('/registro', () => {
     expect(t).toContain('$ 44.900')
     expect(t).toContain('$ 89.900')
     expect(t).not.toContain('79.900') // el ejemplo de Juice
-    expect(t).toContain('Más elegido')
+  })
+
+  it('el recomendado es Negocio, y nadie es "el más elegido"', async () => {
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const html = await render()
+    const conInsignia = PRECIOS.filter((p) => {
+      const boton = html.match(new RegExp(`<button[^>]*data-plan="${p.planId}"[\\s\\S]*?</button>`))?.[0] ?? ''
+      return boton.includes('Recomendado')
+    })
+    expect(conInsignia.map((p) => p.clave)).toEqual(['NEGOCIO'])
+    expect(texto(html)).not.toMatch(/más elegido/i)
   })
 
   it('sin ?plan arranca en la prueba gratis', async () => {

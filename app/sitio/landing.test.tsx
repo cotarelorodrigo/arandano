@@ -19,8 +19,8 @@ const montos = (m: Record<string, number>): PreciosDeLista =>
   Object.fromEntries(Object.entries(m).map(([clave, monto]) => [clave, { monto, planId: `id-${clave}` }]))
 const INCLUYE = {
   BASICO: ['3 usuarios', 'Ventas, stock y caja', 'Catálogo público'],
-  NEGOCIO: ['5 usuarios', 'Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'],
-  PROFESIONAL: ['15 usuarios', 'Todo lo del Negocio', 'Facturación ARCA'],
+  NEGOCIO: ['5 usuarios', 'Todo lo del Básico', 'Bot de WhatsApp', 'Reportes', 'Facturación ARCA'],
+  PROFESIONAL: ['15 usuarios', 'Todo lo del Negocio'],
 }
 
 function html({
@@ -233,20 +233,21 @@ describe('¿Cuánto cuesta?', () => {
     expect(() => html({ incluye: {} })).not.toThrow()
   })
 
-  it('el más elegido es Profesional', () => {
-    const salida = texto(html())
-    expect(salida.match(/MÁS ELEGIDO/g)).toHaveLength(1)
-    const profesional = salida.indexOf('Profesional')
-    const insignia = salida.indexOf('MÁS ELEGIDO')
-    expect(insignia).toBeGreaterThan(profesional)
-    expect(salida.slice(salida.indexOf('Negocio'), profesional)).not.toContain('MÁS ELEGIDO')
+  // Por tarjeta y no por posición en el texto: la insignia va después de los
+  // datos de su plan, justo antes del plan siguiente.
+  it('el recomendado es Negocio, y nadie es "el más elegido"', () => {
+    const tarjetas = html().split(/<div class="[^"]*plan-wrap[^"]*">/).slice(1).map(texto)
+    expect(tarjetas).toHaveLength(3)
+    expect(tarjetas.map((t) => t.includes('RECOMENDADO'))).toEqual([false, true, false])
+    expect(tarjetas[1]).toContain('El local con equipo')
+    expect(texto(html())).not.toMatch(/más elegido/i)
   })
 
   it('sin precios (la base no respondió) quedan el título y Premium', () => {
     const salida = texto(html({ precios: {} }))
     expect(salida).toContain('¿Cuánto cuesta?')
     expect(salida).toContain('Escribinos y lo armamos a medida')
-    expect(salida).not.toContain('MÁS ELEGIDO')
+    expect(salida).not.toContain('RECOMENDADO')
   })
 })
 

@@ -664,7 +664,7 @@ function Precios({ precios, incluye }: { precios: PreciosDeLista; incluye: Inclu
               </div>
               {plan.destacado ? (
                 <div className={c('plan-badge-wrap')}>
-                  <span className={c('plan-badge')}>MÁS ELEGIDO</span>
+                  <span className={c('plan-badge')}>RECOMENDADO</span>
                 </div>
               ) : null}
             </div>

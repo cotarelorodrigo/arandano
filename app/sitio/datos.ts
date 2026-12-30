@@ -189,10 +189,10 @@ export function montoDeLista(monto: number): string {
  * misma fuente de la que el servidor decide qué puede hacer cada local. Juice
  * había escrito sus propias listas; la tarjeta muestra la de la base.
  *
- * EL DESTACADO ES PROFESIONAL, no Negocio como lo dibujó Juice: "Más elegido"
- * es un dato comercial (CLAUDE.md, "Planes comerciales"), no una elección de
- * diseño. El tratamiento —la tarjeta crema con la insignia abajo— es el de
- * Juice, aplicado al plan que corresponde.
+ * EL DESTACADO ES NEGOCIO, y dice "Recomendado" (decisión del dueño,
+ * 2026-12-30, ARA-4). No "Más elegido", que es un dato y todavía no hay
+ * clientes que lo respalden. El tratamiento —la tarjeta crema con la insignia
+ * abajo— es el de Juice.
  */
 export type Plan = {
   nombre: string
@@ -204,8 +204,8 @@ export type Plan = {
 
 export const PLANES: Plan[] = [
   { nombre: 'Básico', clave: 'BASICO', detalle: 'El local chico' },
-  { nombre: 'Negocio', clave: 'NEGOCIO', detalle: 'El local con equipo' },
-  { nombre: 'Profesional', clave: 'PROFESIONAL', detalle: 'Para el negocio grande', destacado: true },
+  { nombre: 'Negocio', clave: 'NEGOCIO', detalle: 'El local con equipo', destacado: true },
+  { nombre: 'Profesional', clave: 'PROFESIONAL', detalle: 'Para el negocio grande' },
 ]
 
 /**

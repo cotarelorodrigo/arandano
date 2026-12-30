@@ -170,6 +170,9 @@ con una configuración propia, por ejemplo 20 usuarios.
 
 Premium no tiene clave ni filas: es a medida.
 
+> **Cambió el 2026-12-30 (ARA-4):** `arca` está desde Negocio. Lo que rige se lee
+> de `funciones_de_plan`; esta tabla es la carga inicial.
+
 ## Lo que queda al builder
 
 - Nombres de tablas, columnas y de la función de resolución; cómo se
