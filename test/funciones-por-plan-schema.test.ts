@@ -132,6 +132,23 @@ describe('la migración que suma ARCA a Negocio', () => {
     })
   })
 
+  // Una fila `arca = 0` a futuro no era un recorte cuando se anunció (Negocio
+  // no la tenía), así que entró sin aviso. Prenderla hoy la convierte en uno, y
+  // el trigger rechaza el INSERT: por eso el PR pide mirar las filas futuras
+  // antes del deploy.
+  it.each([
+    [10, false],
+    [40, true],
+  ])('con un "arca = no" ya programado a %i días, entra: %s', async (dias, entra) => {
+    await enTransaccion(async () => {
+      await owner.query(`DELETE FROM funciones_de_plan WHERE funcion = 'arca' AND NOT carga_inicial`)
+      await insertarValor('NEGOCIO', 'arca', 0, dias)
+      const corrida = owner.query(SQL())
+      if (entra) await expect(corrida).resolves.toBeTruthy()
+      else await expect(corrida).rejects.toMatchObject({ code: '23514' })
+    })
+  })
+
   it('no toca las excepciones por local', async () => {
     await enTransaccion(async () => {
       const t = await crearTenant(owner, 'mig-arca-negocio')

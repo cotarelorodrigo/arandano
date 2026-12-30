@@ -26,6 +26,20 @@ export type PlanOfrecido = {
   monto: number
 }
 
+/**
+ * Con qué arranca "Cómo querés empezar". Con un plan pedido por la URL, ese
+ * plan. Si no, la prueba gratis, y el plan que queda marcado al pasar a
+ * "Empezar con un plan" es el destacado (o el primero, si no hay ninguno).
+ */
+export function seleccionInicial(
+  planes: PlanOfrecido[],
+  planInicial: string | null,
+): { modo: 'prueba' | 'plan'; planId: string | null } {
+  if (planInicial) return { modo: 'plan', planId: planInicial }
+  const destacado = planes.find((p) => p.destacado) ?? planes[0]
+  return { modo: 'prueba', planId: destacado?.id ?? null }
+}
+
 export type LimitesDelFormulario = {
   nombre: number
   claveMinima: number
@@ -261,9 +275,9 @@ export function FormularioDeRegistro({
   const [editada, setEditada] = useState(false)
   const [rubro, setRubro] = useState<Rubro>('celulares')
   const [mostrarClave, setMostrarClave] = useState(false)
-  const destacado = planes.find((p) => p.destacado) ?? planes[0]
-  const [modo, setModo] = useState<'prueba' | 'plan'>(planInicial ? 'plan' : 'prueba')
-  const [planId, setPlanId] = useState<string | null>(planInicial ?? destacado?.id ?? null)
+  const inicial = seleccionInicial(planes, planInicial)
+  const [modo, setModo] = useState(inicial.modo)
+  const [planId, setPlanId] = useState(inicial.planId)
 
   const chequeo = useChequeoDeDireccion(subdominio)
   const aviso = avisoDeDireccion(chequeo)

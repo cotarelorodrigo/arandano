@@ -4976,6 +4976,9 @@ Y del producto:
   - **Los locales que ya están en Negocio la reciben en el momento**, sin paso
     a mano: el plan se resuelve en cada request. Un local con una excepción
     `arca = no` sigue sin ella.
+  - **Antes de deployar**, mirar que Negocio no tenga filas de `arca` a futuro
+    (la consulta está en el PR #5). Con un "no" programado a menos de 30 días
+    de su anuncio, el trigger de aviso rechaza la migración.
   - **Volver atrás no es gratis**: sacarle ARCA a Negocio es un recorte y pide
     30 días de aviso. El rollback de la imagen no revierte la fila.
   - "Más elegido" pasó a "Recomendado" en la portada y en `/registro`: todavía
