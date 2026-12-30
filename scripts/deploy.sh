@@ -562,12 +562,31 @@ docker compose -f docker/compose.dev.yml down
 # y --memory son inertes acá y no avisan que lo son (ver Dockerfile y
 # CLAUDE.md).
 log "paso 7/18: buildeando arandano-app:$SHA y arandano-migrate:$SHA"
+
+# Las credenciales para subir los source maps del navegador a PostHog, de
+# $DIR/.env.build y NO de $DIR/.env: ese archivo entra completo al contenedor de
+# la app (`env_file: .env`), y la app no tiene por qué ver una API key que sólo
+# usa el build. Es opcional: sin él se avisa y los errores del navegador salen
+# minificados. El ensayo no lo tiene, así que no sube nada.
+SECRETOS_BUILD=()
+if [[ -f "$DIR/.env.build" ]]; then
+  HOG_PERSONAL_API_KEY=$(grep -oP '^HOG_PERSONAL_API_KEY=\K\S*' "$DIR/.env.build" | tail -n1 || true)
+  HOG_PROJECT_ID=$(grep -oP '^HOG_PROJECT_ID=\K\S*' "$DIR/.env.build" | tail -n1 || true)
+  if [[ -n "$HOG_PERSONAL_API_KEY" && -n "$HOG_PROJECT_ID" ]]; then
+    export HOG_PERSONAL_API_KEY HOG_PROJECT_ID
+    SECRETOS_BUILD=(--secret id=hog_api_key,env=HOG_PERSONAL_API_KEY --secret id=hog_project_id,env=HOG_PROJECT_ID)
+  fi
+fi
+[[ ${#SECRETOS_BUILD[@]} -gt 0 ]] || log "  AVISO: sin $DIR/.env.build no se suben los source maps del navegador"
+
 docker build --cgroup-parent=arandanobuild.slice \
   --resource memory=2g --resource cpu-quota=100000 \
+  "${SECRETOS_BUILD[@]}" \
   --target runtime --build-arg GIT_SHA="$SHA" -t "arandano-app:$SHA" .
 docker build --cgroup-parent=arandanobuild.slice \
   --resource memory=2g --resource cpu-quota=100000 \
   --target migrate --build-arg GIT_SHA="$SHA" -t "arandano-migrate:$SHA" .
+unset HOG_PERSONAL_API_KEY HOG_PROJECT_ID
 
 # ---------------------------------------------------------------------------
 # Ensayo en stage: la migración se prueba sobre una base VIRGEN antes de tocar

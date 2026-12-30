@@ -12,6 +12,7 @@ import { avisosDeCobro, type Aviso } from '@/lib/suscripcion/avisos'
 import { preciosDePlanes } from '@/lib/suscripcion/precios'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { INTERRUPTORES, type FuncionesDelLocal } from '@/lib/planes/funciones'
+import { Seguimiento } from '@/components/observabilidad/seguimiento'
 import { salir } from './acciones'
 import { log } from '@/lib/observabilidad/log'
 
@@ -125,6 +126,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
           raíz, que también sirve el ápex — la landing no es una aplicación
           instalable, y app/manifest.ts le devuelve 404 por lo mismo. */}
       <RegistrarServiceWorker />
+      <Seguimiento contexto={{ tenant_id: sesion.tenant.id, rol: sesion.usuario.rol }} />
     </SidebarProvider>
   )
 }

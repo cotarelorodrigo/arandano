@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Seguimiento } from '@/components/observabilidad/seguimiento'
 
 /**
  * El marco de /suscripcion, FUERA del grupo (app) a propósito: aquel layout
@@ -18,5 +19,10 @@ export const metadata: Metadata = { robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
 
 export default function LayoutSuscripcion({ children }: { children: React.ReactNode }) {
-  return <main className="flex min-h-svh flex-col bg-background">{children}</main>
+  return (
+    <main className="flex min-h-svh flex-col bg-background">
+      {children}
+      <Seguimiento />
+    </main>
+  )
 }

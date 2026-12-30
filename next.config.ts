@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   // Necesario para la imagen Docker: genera .next/standalone con un
   // server.js autocontenido y sólo las dependencias que se usan.
   output: 'standalone',
+  // Los source maps del navegador, para que los errores de Error Tracking digan
+  // components/x.tsx:40. En la imagen NO quedan: scripts/source-maps-navegador.sh
+  // los sube a PostHog y los borra en la etapa build del Dockerfile, porque
+  // .next/static se sirve público.
+  productionBrowserSourceMaps: true,
   experimental: {
     // Habilita forbidden() de next/navigation, que es lo que permite responder
     // 403 desde un componente de servidor. Un tenant suspendido tiene que
