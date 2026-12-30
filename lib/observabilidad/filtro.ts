@@ -120,7 +120,15 @@ function limpiarExcepcion(cruda: unknown): Objeto | null {
   return salida
 }
 
-const EVENTOS: ReadonlySet<string> = new Set(['$exception'])
+const EVENTOS: ReadonlySet<string> = new Set([
+  '$exception',
+  // El sitio público (ver sitio.ts).
+  '$pageview', 'clic_sitio', 'lead_enviado', 'registro_enviado',
+])
+
+/** Las escribe quien arma el link, así que pueden traer cualquier cosa. */
+export const UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const
+const MAX_UTM = 100
 
 const PROPIEDADES = [
   // Lo que PostHog necesita para aceptar y agrupar el evento.
@@ -132,7 +140,10 @@ const PROPIEDADES = [
   // El equipo desde el que se usa.
   '$browser', '$browser_version', '$os', '$os_version', '$device_type',
   '$screen_width', '$screen_height', '$viewport_width', '$viewport_height',
+  // De dónde vino la visita: el dominio, nunca la URL entera (`$referrer`).
+  '$host', '$referring_domain',
   // Lo nuestro.
+  'clic', 'lugar', 'plan',
   'pantalla', 'tenant_id', 'rol', 'version', 'origen',
   'http.request.method', 'http.route', 'next.route_type',
 ] as const
@@ -149,6 +160,10 @@ export function filtrarEvento<T extends { event: string; properties?: Record<str
     const crudas = evento.properties ?? {}
     const properties = elegir(crudas, PROPIEDADES)
     if (typeof crudas.$current_url === 'string') properties.$current_url = limpiarUrl(crudas.$current_url)
+    if (typeof crudas.$pathname === 'string') properties.$pathname = patronDeRuta(crudas.$pathname)
+    for (const utm of UTM) {
+      if (typeof crudas[utm] === 'string') properties[utm] = limpiarTexto(crudas[utm]).slice(0, MAX_UTM)
+    }
     if (Array.isArray(crudas.$exception_list)) {
       properties.$exception_list = crudas.$exception_list.map(limpiarExcepcion).filter((e) => e !== null)
     }

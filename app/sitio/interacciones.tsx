@@ -45,10 +45,13 @@ export function useDialogos() {
 export function AbrirPrueba({
   className,
   href,
+  lugar,
   children,
 }: {
   className: string
   href?: string
+  /** En qué parte de la página está, para la analítica. */
+  lugar: string
   children: ReactNode
 }) {
   const { abrir } = useDialogos()
@@ -56,6 +59,8 @@ export function AbrirPrueba({
     return (
       <a
         href={href}
+        data-clic="contacto"
+        data-lugar={lugar}
         className={className}
         onClick={(evento) => {
           evento.preventDefault()
@@ -67,7 +72,13 @@ export function AbrirPrueba({
     )
   }
   return (
-    <button type="button" className={className} onClick={() => abrir('prueba')}>
+    <button
+      type="button"
+      data-clic="contacto"
+      data-lugar={lugar}
+      className={className}
+      onClick={() => abrir('prueba')}
+    >
       {children}
     </button>
   )
@@ -79,6 +90,8 @@ export function AbrirCuenta({ className, children }: { className: string; childr
   return (
     <a
       href="#empezar"
+      data-clic="ya-tengo-cuenta"
+      data-lugar="encabezado"
       className={className}
       onClick={(evento) => {
         evento.preventDefault()

@@ -125,6 +125,38 @@ describe('filtrarEvento', () => {
     expect(JSON.stringify(evento.properties.$exception_list)).toContain('"chunk_id":"c1"')
   })
 
+  it('una visita del sitio lleva el origen y la ruta como patrón, sin el token ni datos de contacto', () => {
+    const evento = filtrarEvento({
+      event: '$pageview',
+      properties: {
+        $pathname: '/registro/confirmar',
+        $current_url: 'https://arandano.app/registro/confirmar?token=secreto',
+        $referrer: 'https://www.google.com/search?q=ana',
+        $referring_domain: 'www.google.com',
+        utm_source: 'ana@gmail.com',
+        utm_campaign: 'x'.repeat(500),
+        title: 'Ana',
+      },
+    })!
+    expect(evento.properties).toEqual({
+      $pathname: '/registro/confirmar',
+      $current_url: 'https://arandano.app/registro/confirmar',
+      $referring_domain: 'www.google.com',
+      utm_source: '[email]',
+      utm_campaign: 'x'.repeat(100),
+    })
+    expect(filtrarEvento({ event: '$pageview', properties: { $pathname: '/clientes/0198c1' } })!.properties).toEqual({
+      $pathname: '/clientes/[id]',
+    })
+  })
+
+  it('los formularios enviados no llevan el contacto', () => {
+    for (const event of ['lead_enviado', 'registro_enviado']) {
+      expect(filtrarEvento({ event, properties: { plan: 'Negocio', contacto: '1122223333', email: 'a@b.com' } })!.properties)
+        .toEqual({ plan: 'Negocio' })
+    }
+  })
+
   it('respeta las rutas de archivo del servidor', () => {
     const evento = filtrarEvento(
       excepcion({

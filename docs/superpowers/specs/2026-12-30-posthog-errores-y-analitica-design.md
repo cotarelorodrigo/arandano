@@ -46,7 +46,9 @@ locales.
 ## Tres deploys
 
 1. **Errores**, servidor y navegador.
-2. **Landing:** visitas, origen, clics principales y `lead_enviado` sin contacto.
+2. **Landing y registro:** visitas, origen, clics principales, y `lead_enviado` y
+   `registro_enviado` sin ningún dato del formulario. El registro público pasó a
+   ser el camino principal después de aprobado este diseño.
 3. **Plataforma:** `pantalla_vista` con patrón, local, rol, plan y segundos a la
    vista. Los segundos importan: `/vender` queda abierta todo el día y suma una
    sola visita.
