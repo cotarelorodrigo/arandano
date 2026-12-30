@@ -5014,7 +5014,10 @@ Y del producto:
     30 días de aviso. El rollback de la imagen no revierte la fila.
   - "Más elegido" pasó a "Recomendado" en la portada y en `/registro`: todavía
     no hay clientes que respalden lo primero. En `/registro`, "Empezar con un
-    plan" ahora arranca con Negocio marcado.
+    plan" ahora arranca con Negocio marcado. En la portada la insignia va junto
+    al nombre del plan: Juice la había dibujado suelta debajo de la tarjeta,
+    donde servía con el destacado último (Profesional), pero en Negocio quedaba
+    entre dos tarjetas y se leía como el título de Profesional.
 
   - **ARCA se anuncia como "Próximamente" en Negocio y en Profesional**
     (decisión del dueño, 2026-12-30), porque emitir todavía no existe (plan 2

@@ -10,8 +10,8 @@
  * :where(.sitio) para conservar la especificidad de un selector de elemento
  * — con .sitio a "a secas", un `.sitio a { text-decoration: none }` le ganaba
  * al subrayado de .hero-demo-link y de .enterprise-link. Ningún valor cambió.
- * Las reglas que no dibujó Juice: .sector-badge y .product-soon (sólo dónde va
- * la insignia) y .soon-badge (el "Próximamente" de un renglón de plan).
+ * Las reglas que no dibujó Juice: .sector-badge, .product-soon y .plan-featured
+ * (sólo dónde va la insignia) y .soon-badge (el "Próximamente" de un renglón de plan).
  *
  * LA PALETA ES LA DE LA APLICACIÓN (violeta, lila, Archivo para títulos),
  * escrita en hex por Juice y no como var(--primary): la landing sigue siendo
@@ -1229,6 +1229,10 @@
 }
 
 .plan-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   font-family: var(--font-display);
   font-size: 30px;
   line-height: 36px;
@@ -1305,10 +1309,8 @@
   background-color: var(--accent-primary-hover);
 }
 
-.plan-badge-wrap {
-  display: flex;
-  justify-content: center;
-  margin-top: 16px;
+.plan-featured {
+  font-family: var(--font-system);
 }
 
 .plan-badge {

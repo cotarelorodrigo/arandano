@@ -192,8 +192,9 @@ export function montoDeLista(monto: number): string {
  *
  * EL DESTACADO ES NEGOCIO, y dice "Recomendado" (decisión del dueño,
  * 2026-12-30, ARA-4). No "Más elegido", que es un dato y todavía no hay
- * clientes que lo respalden. El tratamiento —la tarjeta crema con la insignia
- * abajo— es el de Juice.
+ * clientes que lo respalden. La tarjeta clara es la de Juice; la insignia, que
+ * Juice dibujó suelta debajo, va junto al nombre, como en /registro: abajo se
+ * leía como el título del plan siguiente.
  */
 export type Plan = {
   nombre: string

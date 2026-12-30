@@ -260,13 +260,15 @@ describe('¿Cuánto cuesta?', () => {
     expect(() => html({ incluye: {} })).not.toThrow()
   })
 
-  // Por tarjeta y no por posición en el texto: la insignia va después de los
-  // datos de su plan, justo antes del plan siguiente.
+  // En el título del plan, y no sólo "cerca": Juice la dibujó suelta debajo de
+  // la tarjeta, y quedaba a la misma distancia de la siguiente, como si fuera
+  // el rótulo de Profesional.
   it('el recomendado es Negocio, y nadie es "el más elegido"', () => {
-    const tarjetas = html().split(/<div class="[^"]*plan-wrap[^"]*">/).slice(1).map(texto)
-    expect(tarjetas).toHaveLength(3)
-    expect(tarjetas.map((t) => t.includes('RECOMENDADO'))).toEqual([false, true, false])
-    expect(tarjetas[1]).toContain('El local con equipo')
+    const salida = html()
+    const titulos = [...salida.matchAll(/<h3 class="[^"]*plan-name[^"]*">([\s\S]*?)<\/h3>/g)].map((m) => texto(m[1]))
+    expect(titulos).toEqual(['Básico', 'Negocio RECOMENDADO', 'Profesional'])
+    // Y en ningún otro lado: ni repetida ni suelta entre tarjetas.
+    expect(texto(salida).match(/recomendado/gi)).toHaveLength(1)
     expect(texto(html())).not.toMatch(/más elegido/i)
   })
 

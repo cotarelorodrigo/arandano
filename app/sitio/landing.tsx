@@ -672,7 +672,18 @@ function Precios({ precios, incluye }: { precios: PreciosDeLista; incluye: Inclu
               <div className={c(`plan-card${plan.destacado ? ' is-featured' : ''}`)}>
                 <div className={c('plan-top')}>
                   <div>
-                    <h3 className={c('plan-name')}>{plan.nombre}</h3>
+                    {/* La insignia va adentro del título: suelta abajo de la
+                        tarjeta se leía como el rótulo del plan siguiente, y así
+                        un lector de pantalla la dice con el nombre. */}
+                    <h3 className={c('plan-name')}>
+                      {plan.nombre}
+                      {plan.destacado ? (
+                        <>
+                          {' '}
+                          <span className={c('plan-badge plan-featured')}>RECOMENDADO</span>
+                        </>
+                      ) : null}
+                    </h3>
                     <div className={c('plan-tagline')}>{plan.detalle}</div>
                   </div>
                   <div className={c('plan-price-block')}>
@@ -705,11 +716,6 @@ function Precios({ precios, incluye }: { precios: PreciosDeLista; incluye: Inclu
                   Empezar con este plan
                 </a>
               </div>
-              {plan.destacado ? (
-                <div className={c('plan-badge-wrap')}>
-                  <span className={c('plan-badge')}>RECOMENDADO</span>
-                </div>
-              ) : null}
             </div>
           ))}
         </div>
