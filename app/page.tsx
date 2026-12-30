@@ -5,6 +5,7 @@ import { origenDelApex, piezasDeOrigen } from '@/lib/auth/origen'
 import { exigirSesion } from '@/lib/auth/sesion'
 import { destinoAlEntrar } from '@/lib/auth/destino'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
+import { Seguimiento } from '@/components/observabilidad/seguimiento'
 import { Landing } from '@/app/sitio/landing'
 import type { BaseDeTenant } from '@/app/sitio/entrar'
 import type { IncluyeDePlanes, PreciosDeLista } from '@/app/sitio/datos'
@@ -86,7 +87,12 @@ function PaginaApex({
   // sin el link.
   const whatsapp = process.env.WHATSAPP_CONTACTO ?? ''
 
-  return <Landing base={base} whatsapp={whatsapp} precios={precios} incluye={incluye} />
+  return (
+    <>
+      <Landing base={base} whatsapp={whatsapp} precios={precios} incluye={incluye} />
+      <Seguimiento />
+    </>
+  )
 }
 
 /**
