@@ -172,12 +172,14 @@ esperando el paño de "Estado actual" que construyó el ciclo 6.
 Estas no son decisiones de producto, pero son las que más caro salieron
 descubrir. Van acá porque el próximo ciclo largo las va a necesitar.
 
-### Dos agentes no pueden correr la suite a la vez
+### Dos agentes ya pueden correr la suite a la vez
 
-La suite levanta su propio Postgres efímero con nombre fijo. Dos agentes
-corriendo `npm test` en paralelo se pisan el contenedor y producen **fallas
-fantasma**. Un reviewer que ve fallas fantasma puede reportar como rotura algo
-que no lo es o, peor, dar por bueno un verde que no verificó.
+Hasta el 2026-12-30 no se podía: el Postgres efímero tenía nombre y puerto fijos,
+dos `npm test` en paralelo se lo borraban entre sí y aparecían **fallas
+fantasma**. Desde ARA-6 cada corrida levanta el suyo (`test/postgres-efimero.ts`)
+y ese contenedor muere con ella. Lo que sigue siendo compartido es la CPU: con
+varias suites a la vez los tests pueden pasarse de su timeout, y un timeout con
+la máquina cargada se confirma corriendo de nuevo antes de darlo por rotura.
 
 ### El mutation testing se hace sobre una copia
 

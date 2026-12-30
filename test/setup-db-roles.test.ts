@@ -7,7 +7,7 @@ import {
   urlSuperusuarioInterna,
   urlOwner,
   urlApp,
-  CONTENEDOR,
+  contenedor,
   PASSWORD_OWNER,
   PASSWORD_APP,
 } from './postgres-efimero'
@@ -237,7 +237,7 @@ describe('setup-db-roles.sh', () => {
   describe('--network', () => {
     it('alcanza una base que no publica puerto', async () => {
       await ejecutar('scripts/setup-db-roles.sh', [
-        `--network=container:${CONTENEDOR}`,
+        `--network=container:${contenedor()}`,
         `--url=${urlSuperusuarioInterna()}`,
         `--owner-password=${PASSWORD_OWNER}`,
         `--app-password=${PASSWORD_APP}`,
