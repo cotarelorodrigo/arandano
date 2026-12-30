@@ -4946,6 +4946,23 @@ Y del producto:
     y correr `./scripts/verify-infra.sh network`, que ahora mira `www`. El
     rollback automático no revierte el `Caddyfile`.
 
+- ~~**Dos corridas de la suite se borraban la base entre sí.**~~ **Hecho
+  (2026-12-30)**, ARA-6. `test/postgres-efimero.ts` usaba un contenedor y un
+  puerto fijos; ahora cada corrida tiene nombre al azar y un puerto libre que
+  elige el sistema operativo.
+  - **Sin limpieza de contenedores viejos, a propósito**: decidir cuál es viejo
+    (por antigüedad o por PID) puede llevarse el de una corrida viva. En cambio,
+    el contenedor lee un stdin que sostiene el proceso de vitest: cuando ese
+    proceso termina, también con `kill -9`, el contenedor sale y `--rm` lo borra.
+  - **El puerto no lo elige Docker**: en Docker Desktop un puerto automático
+    queda abierto en la Mac y no dentro de la VM, y `setup-db-roles.sh` entra
+    desde ahí con `--network=host`.
+  - Al levantar se comprueba por `cluster_name` que en el puerto conteste el
+    contenedor propio (antes, un túnel SSH podía quedarse con las conexiones).
+    `PUERTO_TEST_PG` ya no existe: no hace falta.
+  - **Queda igual**: `test/caddyfile.test.ts` ya usaba nombres al azar, pero una
+    corrida matada en el medio deja sus contenedores y su red.
+
 - ~~Sitemap, línea `Sitemap` en `robots.txt` y URL canónica del sitio público
   (ARA-3).~~ **Implementado** (2026-12-30). `app/sitemap.ts` lista a mano la
   portada y `/registro`, que se indexa por decisión de producto; `app/robots.ts`
