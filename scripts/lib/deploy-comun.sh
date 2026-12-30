@@ -14,6 +14,9 @@
 # (mismo argumento que mensaje_de_tag / imagen_de_tag, abajo). El costo es que
 # esas tres no tienen test unitario; se ejercitan en cada deploy.
 #
+# exigir_commit_en_main es la otra excepción: habla con git y con origin. Tiene
+# sus tests aparte, contra repos temporales (test-deploy-main.sh).
+#
 # mensaje_de_tag e imagen_de_tag son INVERSAS y viven juntas a propósito:
 # deploy.sh escribe el mensaje del tag y rollback.sh lo lee. Separarlas en dos
 # archivos es exactamente cómo se desincronizan, y el modo de falla sería que
@@ -450,6 +453,74 @@ compose_del_repo() {
   esac
 }
 
+# Que a producción no llegue un commit que no está en el main de origin.
+#
+# POR QUÉ EXISTE: v1.45.0 se publicó con 77 commits que main no tenía. Todo lo
+# que se empezó después salió de una base vieja, y el deploy siguiente desde ese
+# main habría sacado de producción cosas ya publicadas, como /registro.
+#
+# Uso: exigir_commit_en_main <objetivo> <saltear: true|false> <commit>
+#   0  está en main, o no se exige (ensayo, salto de emergencia)
+#   1  main no lo contiene
+#   2  no se pudo comprobar (red, credenciales, clon superficial)
+# El 1 y el 2 abortan igual, pero se arreglan distinto: por eso van separados.
+exigir_commit_en_main() {
+  local objetivo="${1:-}" saltear="${2:-}" commit="${3:-}" salida rc faltan
+
+  # Sólo prod. Ensayo no publica ni tagea, y existe para probar ramas antes de
+  # mergearlas: exigirle main le sacaría el uso.
+  if [[ "$objetivo" != prod ]]; then
+    log "  objetivo=$objetivo: no se exige que el commit esté en main"
+    return 0
+  fi
+
+  # Sin consultar origin: que GitHub esté caído es una de las emergencias.
+  if [[ "$saltear" == true ]]; then
+    error "AVISO: --permitir-fuera-de-main — se publica $commit SIN comprobar que esté en main"
+    return 0
+  fi
+
+  if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" != false ]]; then
+    error "no se pudo comprobar si $commit está en main: este clon es superficial (shallow) o no es un repo de git"
+    error "para completarlo: git fetch --unshallow origin"
+    return 2
+  fi
+
+  # Se trae el main de ahora: el origin/main guardado puede estar viejo. El
+  # refspec va explícito para no depender de la configuración del clon, y
+  # --no-tags para no cambiar de qué tag se deriva la próxima versión.
+  # GIT_TERMINAL_PROMPT=0 y timeout: sin credenciales o sin red tiene que
+  # fallar, no quedarse esperando.
+  rc=0
+  salida=$(GIT_TERMINAL_PROMPT=0 timeout 60 git fetch --quiet --no-tags origin \
+             '+refs/heads/main:refs/remotes/origin/main' 2>&1 </dev/null) || rc=$?
+  if [[ "$rc" -ne 0 ]]; then
+    [[ "$rc" -eq 124 ]] && salida="git fetch no terminó en 60s"
+    error "no se pudo comprobar si $commit está en main: falló la consulta a origin (exit $rc)"
+    printf '%s\n' "$salida" >&2
+    error "no quiere decir que main esté atrasado: revisar la red y las credenciales de git, y reintentar"
+    return 2
+  fi
+
+  rc=0
+  salida=$(git merge-base --is-ancestor "$commit" refs/remotes/origin/main 2>&1) || rc=$?
+  case "$rc" in
+    0) log "  $commit está en el main de origin"; return 0 ;;
+    1) ;;
+    *)
+      error "no se pudo comprobar si $commit está en main (git merge-base salió $rc)"
+      printf '%s\n' "$salida" >&2
+      return 2
+      ;;
+  esac
+
+  faltan=$(git rev-list --count "refs/remotes/origin/main..$commit") || faltan="?"
+  error "$commit no está en el main de origin: a main le faltan $faltan commit(s) de esta versión"
+  error "para resolverlo: pushear la rama, mergear su pull request a main, y deployar desde main actualizado (git checkout main && git pull --ff-only)"
+  error "sólo en una emergencia: --permitir-fuera-de-main"
+  return 1
+}
+
 # La inversa de mensaje_de_tag: de dónde saca rollback.sh a qué imagen volver.
 imagen_de_tag() {
   local mensaje="${1:-}" sha
@@ -539,6 +610,28 @@ secreto_auth_presente() {
     printf '%s' "${BETTER_AUTH_SECRET:-}"
   )
   [[ -n "$secreto" ]]
+}
+
+# Si KNOCK_API_KEY está definida y no vacía en el .env del objetivo. Mismo
+# patrón que secreto_auth_presente (subshell, sólo presencia).
+#
+# `docker/compose.prod.yml` ya la pide con `:?`, así que sin ella prod no
+# arranca; pero el primer `docker compose` contra prod del deploy es el de
+# extraer_ca_caddy, que se traga el stderr, y el deploy frenaría con "no se
+# pudo extraer la raíz de la CA interna de Caddy" — un mensaje que manda a
+# buscar el problema en Caddy. Este chequeo va antes y dice cuál es. Sólo
+# contra prod: es el único compose que la pide (dev usa la de Development,
+# stage y el ensayo corren sin mail).
+clave_knock_presente() {
+  local dir="$1" clave
+  clave=$(
+    set -a
+    # shellcheck disable=SC1091
+    . "$dir/.env" 2>/dev/null || true
+    set +a
+    printf '%s' "${KNOCK_API_KEY:-}"
+  )
+  [[ -n "$clave" ]]
 }
 
 # La raíz de la CA interna de Caddy, del volumen del stack.

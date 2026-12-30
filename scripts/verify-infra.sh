@@ -256,6 +256,16 @@ suite_network() {
     --resolve "canario.arandano.app:443:127.0.0.1" \
     https://canario.arandano.app/ 2>/dev/null) || verifico_wildcard=99
   check_eq "el certificado cubre un subdominio de tenant" "0" "$verifico_wildcard"
+
+  # `www` redirige al dominio principal, con ruta y parámetros. El destino va en
+  # la comparación y no sólo el 308: un 308 a otro lado queda guardado en los
+  # navegadores. Sin `-L`, para ver la redirección misma.
+  local redir_www
+  redir_www=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 10 \
+    --resolve "www.arandano.app:443:127.0.0.1" \
+    'https://www.arandano.app/registro?utm_source=x' 2>/dev/null) || redir_www=000
+  check_eq "www redirige al dominio principal con ruta y parámetros" \
+    "308 https://arandano.app/registro?utm_source=x" "$redir_www"
 }
 
 suite_limits() {

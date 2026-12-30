@@ -91,7 +91,17 @@ export function CampoClave({
  * ("Usuario y contraseña del local."), no una segunda copia del nombre. Sigue
  * sin haber ningún `<Card>` de shadcn acá.
  */
-export function FormularioLogin({ dominio }: { dominio: string }) {
+export function FormularioLogin({
+  dominio,
+  emailInicial = '',
+  siguiente = null,
+}: {
+  dominio: string
+  /** Sólo el valor inicial del campo (link del registro); no es una identidad. */
+  emailInicial?: string
+  /** Ya validado por la página (siguienteSeguro); la action lo revalida. */
+  siguiente?: string | null
+}) {
   const [estado, accion, pendiente] = useActionState(entrar, INICIAL)
   const clave = useRef<HTMLInputElement>(null)
   const [mostrarClave, setMostrarClave] = useState(false)
@@ -122,7 +132,17 @@ export function FormularioLogin({ dominio }: { dominio: string }) {
   // (`lg:hidden`): nunca desaparece sin más, sólo cambia de casa según el
   // ancho.
   return (
-    <form action={accion} className="flex w-full flex-col gap-[18px] lg:w-[360px] lg:gap-5">
+    // En escritorio, el formulario va adentro de una tarjeta (Juice,
+    // 2026-12-14): sobre el fondo de la app, la puerta se lee como una pieza
+    // y no como campos sueltos al lado del cartel. 420px de ancho con 32px de
+    // aire a cada lado dejan los campos en los ~356px de antes. En el
+    // teléfono no: ahí el formulario ya ocupa todo el ancho bajo la franja.
+    <form
+      action={accion}
+      className="flex w-full flex-col gap-[18px] lg:w-[420px] lg:gap-5 lg:rounded-2xl lg:border lg:bg-card lg:px-8 lg:pt-9 lg:pb-8"
+    >
+      {siguiente ? <input type="hidden" name="siguiente" value={siguiente} /> : null}
+
       <div className="flex flex-col gap-[5px]">
         <h1 className={estilos.tituloEntrar}>Entrar</h1>
         <p className="text-[13px] text-muted-foreground">Usuario y contraseña del local.</p>
@@ -146,7 +166,7 @@ export function FormularioLogin({ dominio }: { dominio: string }) {
             autoFocus
             required
             placeholder="flor@celularesflor.com.ar"
-            defaultValue={estado.email ?? ''}
+            defaultValue={estado.email ?? emailInicial}
             className="h-[50px] rounded-[11px] px-[13px] lg:h-11 lg:rounded-[9px] lg:px-[11px]"
           />
         </div>
@@ -188,9 +208,12 @@ export function FormularioLogin({ dominio }: { dominio: string }) {
           — no hay proveedor de mail acá (ver CLAUDE.md, tabla de stack), así
           que "te mandamos un mail" sería mentira. Quien resetea es el dueño,
           desde /usuarios. */}
+      {/* La pregunta en su propia línea (Juice, 2026-12-14): es lo que busca
+          quien llega a este párrafo, y la respuesta va debajo. El texto no
+          cambió. */}
       <p className="text-center text-[11px] leading-[1.5] text-muted-foreground">
-        ¿Olvidaste la contraseña? Te la resetea el dueño del local desde Usuarios. No mandamos
-        mails de recupero.
+        <span className="block font-semibold text-foreground-soft">¿Olvidaste la contraseña?</span>
+        Te la resetea el dueño del local desde Usuarios. No mandamos mails de recupero.
       </p>
 
       {/* El espaciador y el pie del teléfono (nodos `i4g4a`/`eY0BS`): existen

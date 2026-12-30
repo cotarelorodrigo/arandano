@@ -97,5 +97,64 @@ arandano.app, *.arandano.app {
 		# servidor, que puede tener cacheado el TXT viejo o los NS de antes.
 		resolvers 1.1.1.1
 	}
-	reverse_proxy app:3000
+
+	# `www` no es un negocio: es el dominio principal escrito de otra forma. Sin
+	# esto cae en el wildcard y llega a la app, que lo trata como nombre
+	# reservado (`lib/tenant/subdominio.ts`) y contesta 404 en todas las rutas.
+	# Va acá y no en la app porque una regla cubre todas las rutas y métodos.
+	#
+	# 308 y no 301 por lo mismo que en el :80: conserva el método. `{uri}` lleva
+	# la ruta y los parámetros. El destino va literal: los navegadores guardan
+	# un 308, así que uno equivocado cuesta de revertir.
+	@www host www.arandano.app
+	redir @www https://arandano.app{uri} 308
+
+	# LA IP DEL VISITANTE, DETRÁS DE CLOUDFLARE. Todo el tráfico de clientes
+	# llega proxeado por Cloudflare, así que el par TCP que ve Caddy es un borde
+	# de Cloudflare y no el visitante. Sin esto, los frenos por IP —intentos de
+	# login (`lib/auth/limite-de-intentos.ts`), formulario de la landing y
+	# registro público (`lib/freno/ventana.ts`)— agrupan en un mismo cupo a
+	# todos los que entran por el mismo borde: cinco registros en una hora de
+	# cualquiera en Buenos Aires frenan al sexto.
+	#
+	# Cloudflare manda la IP del visitante en `CF-Connecting-IP` (un solo valor,
+	# que escribe él y pisa el que mande el cliente). Sólo se le cree a ese
+	# header cuando el par TCP es un rango publicado de Cloudflare: un request
+	# directo al origen desde cualquier otra IP cae en el `handle` de abajo, sin
+	# matcher, que es el comportamiento de siempre — Caddy pisa el
+	# `X-Forwarded-For` con la IP real del par, y lo que el cliente inventó en
+	# `CF-Connecting-IP` o en `X-Forwarded-For` no llega a la app.
+	#
+	# `header_up X-Forwarded-For` REEMPLAZA el header, no appendea: la app lo
+	# lee con el `getIp` de Better Auth, que sólo resuelve UN hop (ver
+	# test/caddyfile.test.ts, que mide las dos ramas contra este archivo). Si
+	# `CF-Connecting-IP` viniera vacío, el `X-Forwarded-For` llega vacío o no
+	# llega; `getIp` da null y la app cae al cupo compartido `sin-ip`: más
+	# restrictivo, nunca más abierto.
+	#
+	# POR QUÉ UN MATCHER Y NO `servers { trusted_proxies … client_ip_headers }`.
+	# La opción global es por listener, no por site: alcanzaría también a
+	# `localhost:443`. Y declarar `trusted_proxies` hace que Caddy le CREA al
+	# par confiable todos los `X-Forwarded-*`, no sólo la IP — entre ellos
+	# `X-Forwarded-Host`, que `lib/tenant/desde-request.ts` lee ANTES que el
+	# Host para elegir el tenant y que hoy es seguro justamente porque Caddy lo
+	# pisa. Nada garantiza que Cloudflare lo limpie, así que eso abría elegir tenant por header
+	# desde cualquier navegador. Con el matcher, lo único que cambia es la IP.
+	#
+	# Los rangos son los publicados en https://www.cloudflare.com/ips-v4 y
+	# https://www.cloudflare.com/ips-v6, copiados literal el 2026-12-19.
+	# Cloudflare los cambia muy de vez en cuando y avisa; si suma un rango y
+	# esto no se actualiza, los visitantes que entren por él vuelven a contar
+	# como la IP del borde (el modo de falla de antes, no uno nuevo).
+	@cloudflare remote_ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+
+	handle @cloudflare {
+		reverse_proxy app:3000 {
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		}
+	}
+
+	handle {
+		reverse_proxy app:3000
+	}
 }

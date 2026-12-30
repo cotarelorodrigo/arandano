@@ -120,3 +120,35 @@ describe('filaDeCliente', () => {
     expect(f.alta).toBe('01/10/2026')
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_-uQOvPyAyZmf-NqBYA8oU6zq`), con los
+// componentes puros: lo que se tomó, sobre los tokens.
+describe('/clientes: la composición de Juice', () => {
+  it('el vacío lleva el ícono en un cuadro de acento y el título con el rol de card', async () => {
+    const { SinClientes } = await import('./page')
+    const html = renderToStaticMarkup(<SinClientes />)
+    expect(html).toMatch(/class="[^"]*bg-accent[^"]*text-primary[^"]*"/)
+    expect(html).toMatch(/<p class="[^"]*tituloDeCard[^"]*">Todavía no hay clientes<\/p>/)
+  })
+
+  it('las filas: más aire en escritorio, nombre y compras en semibold, el aviso como banda tenue', async () => {
+    const { ListadoDeClientes, filaDeCliente } = await import('./page')
+    const html = renderToStaticMarkup(
+      <ListadoDeClientes filas={[filaDeCliente(UNO)]} aviso="Se ven los primeros 200 de 640: buscá para encontrar al resto." />,
+    )
+    expect(html).toContain('lg:py-[14px]')
+    expect(html).toMatch(/font-semibold text-foreground">Ana Pérez</)
+    expect(html).toMatch(/font-semibold text-foreground tabular-nums">3 compras</)
+    expect(html).toMatch(/<p class="[^"]*bg-muted\/50[^"]*">Se ven los primeros 200/)
+    // Lo que NO se tomó: la fila sigue siendo un enlace a la ficha (no un
+    // modal) y conserva su chevron.
+    expect(html).toContain(`href="/clientes/${UNO.id}"`)
+    expect(html).toContain('lucide-chevron-right')
+  })
+
+  it('"Buscar" sigue siendo secundario: el primario de la pantalla es "Cliente nuevo"', async () => {
+    const { FiltrosDeClientes } = await import('./page')
+    const html = renderToStaticMarkup(<FiltrosDeClientes busqueda="" soloOfertas={false} puedeExportar={false} />)
+    expect(html).toMatch(/data-variant="secondary"[^>]*>Buscar</)
+  })
+})

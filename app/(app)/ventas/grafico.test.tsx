@@ -196,3 +196,16 @@ describe('el panel de medios de pago', () => {
     )
   })
 })
+
+// La composición de Juice (2026-12-14): el panel dejó de ser una columna fija
+// de 344 px al lado del listado — es la mitad de la fila de análisis, y la
+// grilla de page.tsx decide su ancho.
+describe('GraficoDeMedios: la composición de Juice', () => {
+  it('no fija ancho propio y lleva la bajada "por medio de pago"', () => {
+    const html = renderToStaticMarkup(
+      <GraficoDeMedios composicion={UN_MEDIO_ARS} hayDolares={false} moneda="ars" hrefDeMoneda={href} />,
+    )
+    expect(html).not.toContain('lg:w-[344px]')
+    expect(html).toContain('por medio de pago')
+  })
+})

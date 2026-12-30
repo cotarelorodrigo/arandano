@@ -1,0 +1,873 @@
+/*
+ * La pantalla de registro del ápex (/registro), diseñada por Juice el
+ * 2026-12-19 a partir del spec 2026-12-19-registro-publico. La página original
+ * está en docs/diseno/registro/registro.html (sólo referencia).
+ *
+ * NO SE RESTILA. Igual que app/sitio/landing.module.css: este archivo es el
+ * <style> de la página de Juice con un solo cambio mecánico, el alcance. Lo
+ * que allá era :root, html y body acá es la raíz .registro, y los resets de
+ * elemento (*, a, button) van bajo :where(.registro) para conservar la
+ * especificidad de un selector de elemento. Archivo llega por
+ * --font-archivo, que app/layout.tsx carga para todas las rutas. Ningún valor
+ * cambió.
+ *
+ * Lo que Juice no dibujó (estados que una maqueta estática no tiene: el
+ * chequeo en curso, un campo con error, el botón esperando) va al final, en
+ * su propia sección, armado sólo con las variables de arriba.
+ */
+.registro {
+  --bg-page: #F6F5F9;
+  --bg-card: #FFFFFF;
+
+  --ink-main: #171221;
+  --ink-secondary: #6B6478;
+  --ink-btn: #FFFFFF;
+  --ink-dark: #2A1760;
+  --ink-light: #F6F5F9;
+  --ink-white: #FFFFFF;
+
+  --border-color: #E3E0EC;
+  --border-strong: #D0C9E2;
+
+  --accent-primary: #4A2AA5;
+  --accent-primary-hover: #3B208A;
+  --accent-brand: #2A1760;
+  --accent-brand-hover: #381F7D;
+  --accent-light: #B6A6E8;
+  --accent-pill-soft: #EDE8FB;
+  --accent-pill-soft-hover: #DFD6F7;
+
+  --status-ok: #0F7048;
+  --status-ok-bg: #E1F3EA;
+  --status-ok-dot: #26B378;
+  --status-out: #B32318;
+  --status-out-bg: #FDECEB;
+  --status-out-dot: #E0483E;
+
+  --font-display: var(--font-archivo), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:where(.registro) *,
+:where(.registro) *::before,
+:where(.registro) *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* El fondo va escrito y no como variable: la variable vive en .registro, y
+   <html> está afuera de ese alcance. Sin esto, el rebote del scroll en Safari
+   muestra el fondo de la aplicación por encima y por debajo. */
+:global(html):has(.registro) {
+  scroll-behavior: smooth;
+  background-color: #F6F5F9;
+}
+
+.registro {
+  color: var(--ink-main);
+  font-family: var(--font-system);
+  font-size: 16px;
+  line-height: 24px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.registro {
+  background-color: var(--bg-page);
+  color: var(--ink-main);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+:where(.registro) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.registro) button {
+  font-family: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+}
+
+/* ==================== HEADER ==================== */
+.top-bar {
+  width: 100%;
+  padding: 20px 20px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.8px;
+  color: var(--ink-main);
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.top-link {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  transition: color 150ms ease;
+}
+
+.top-link:hover {
+  color: var(--accent-primary);
+}
+
+/* ==================== MAIN LAYOUT (MOBILE FIRST) ==================== */
+.page-main {
+  flex: 1;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 16px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* ==================== CARD ==================== */
+.auth-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 26px;
+  padding: 28px 20px;
+}
+
+.auth-header {
+  margin-bottom: 24px;
+}
+
+.auth-title {
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 500;
+  letter-spacing: -1.2px;
+  color: var(--ink-main);
+  margin-bottom: 8px;
+}
+
+.auth-sub {
+  font-size: 16px;
+  line-height: 23px;
+  color: var(--ink-secondary);
+}
+
+/* ==================== FORM ==================== */
+.signup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink-main);
+}
+
+.field-input {
+  width: 100%;
+  height: 50px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-page);
+  padding: 0 16px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--ink-main);
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.field-input::placeholder {
+  color: #9A92AA;
+}
+
+.field-input:focus {
+  outline: none;
+  background-color: var(--bg-card);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(74, 42, 165, 0.12);
+}
+
+/* Domain / Address Input */
+.domain-group {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 50px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-page);
+  overflow: hidden;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.domain-group:focus-within {
+  background-color: var(--bg-card);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(74, 42, 165, 0.12);
+}
+
+.domain-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 0 8px 0 16px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--ink-main);
+}
+
+.domain-input::placeholder {
+  color: #9A92AA;
+}
+
+.domain-input:focus {
+  outline: none;
+}
+
+.domain-suffix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px 0 6px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.domain-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.domain-status.is-available {
+  color: var(--status-ok);
+}
+
+.domain-status.is-taken {
+  color: var(--status-out);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.domain-status.is-available .status-dot {
+  background-color: var(--status-ok-dot);
+}
+
+.domain-status.is-taken .status-dot {
+  background-color: var(--status-out-dot);
+}
+
+/* Segmented Control (Rubro) */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-color);
+}
+
+.segmented-btn {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  text-align: center;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.segmented-btn.is-active {
+  background-color: var(--bg-card);
+  color: var(--accent-brand);
+  box-shadow: 0 1px 3px rgba(23, 18, 33, 0.08);
+}
+
+.segmented-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+/* Password Field */
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrap .field-input {
+  padding-right: 48px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-secondary);
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.password-toggle:hover {
+  color: var(--ink-main);
+  background-color: rgba(74, 42, 165, 0.06);
+}
+
+.password-toggle svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Start Mode (Trial vs Plan) */
+.start-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mode-option {
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  background-color: var(--bg-page);
+  padding: 14px 16px;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.mode-option.is-selected {
+  background-color: var(--bg-card);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 1px var(--accent-primary);
+}
+
+.mode-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+}
+
+.radio-circle {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: border-color 150ms ease;
+}
+
+.mode-option.is-selected .radio-circle {
+  border-color: var(--accent-primary);
+}
+
+.radio-circle::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--accent-primary);
+  transform: scale(0);
+  transition: transform 150ms var(--ease-out);
+}
+
+.mode-option.is-selected .radio-circle::after {
+  transform: scale(1);
+}
+
+.mode-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mode-title {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-main);
+}
+
+.mode-desc {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-secondary);
+}
+
+/* Plan Picker inside "Empezar con un plan" */
+.plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+
+.plan-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-page);
+  text-align: left;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.plan-item:hover {
+  border-color: var(--accent-light);
+}
+
+.plan-item.is-selected {
+  background-color: var(--accent-pill-soft);
+  border-color: var(--accent-primary);
+}
+
+.plan-item-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.plan-item-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plan-item-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  color: var(--ink-main);
+}
+
+.plan-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background-color: var(--accent-brand);
+  color: var(--ink-light);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.plan-item-tag {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-secondary);
+}
+
+.plan-item-price {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.plan-amount {
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  color: var(--ink-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-period {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-secondary);
+}
+
+/* Pill Buttons (from Reference) */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 50px;
+  padding: 0 28px;
+  border-radius: 35px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+  white-space: nowrap;
+}
+
+.pill:active {
+  transform: scale(0.98);
+}
+
+.pill-coral {
+  background-color: var(--accent-primary);
+  color: var(--ink-btn);
+}
+
+.pill-coral:hover {
+  background-color: var(--accent-primary-hover);
+}
+
+.pill-coral:focus-visible {
+  outline: 2px solid var(--accent-brand);
+  outline-offset: 2px;
+}
+
+.submit-wrap {
+  margin-top: 6px;
+}
+
+.auth-footer-note {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--ink-secondary);
+}
+
+.auth-footer-note a {
+  color: var(--accent-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ==================== FLOW DIVIDERS & NEXT STATES ==================== */
+.state-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 36px 0 20px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.state-divider::before,
+.state-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--border-color);
+}
+
+.state-card {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.state-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: var(--accent-pill-soft);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.state-icon.is-confirm {
+  background-color: var(--status-ok-bg);
+  color: var(--status-ok);
+}
+
+.state-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.state-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 33px;
+  font-weight: 500;
+  letter-spacing: -0.9px;
+  color: var(--ink-main);
+  margin-bottom: 10px;
+}
+
+.state-body {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--ink-secondary);
+  max-width: 390px;
+}
+
+.state-body strong {
+  color: var(--ink-main);
+  font-weight: 600;
+}
+
+.resend-row {
+  margin-top: 22px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-secondary);
+}
+
+.resend-btn {
+  color: var(--accent-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.resend-btn:hover {
+  color: var(--accent-primary-hover);
+}
+
+.resend-feedback {
+  display: none;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--status-ok);
+}
+
+.resend-feedback.is-visible {
+  display: block;
+}
+
+/* Confirm Summary Box */
+.confirm-summary {
+  width: 100%;
+  margin: 20px 0 24px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.confirm-shop {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  color: var(--ink-main);
+}
+
+.confirm-url {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--accent-primary);
+  word-break: break-all;
+}
+
+.confirm-done {
+  display: none;
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--status-ok);
+}
+
+.confirm-done.is-visible {
+  display: block;
+}
+
+/* ==================== FOOTER ==================== */
+.mini-footer {
+  padding: 24px 20px 36px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-secondary);
+}
+
+/* ==================== DESKTOP ENHANCEMENTS ==================== */
+@media (min-width: 600px) {
+  .top-bar {
+    padding: 32px 0 12px;
+  }
+
+  .page-main {
+    padding: 20px 0 80px;
+  }
+
+  .auth-card {
+    border-radius: 28px;
+    padding: 40px;
+  }
+
+  .auth-title {
+    font-size: 38px;
+    line-height: 42px;
+    letter-spacing: -1.4px;
+  }
+
+  .state-title {
+    font-size: 30px;
+    line-height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.registro) *,
+  :where(.registro) *::before,
+  :where(.registro) *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+  
+
+/* ==================== LO QUE JUICE NO DIBUJÓ ====================
+ * Estados que la maqueta estática no tiene. Sólo con las variables de arriba
+ * y copiando el tratamiento de una pieza vecina de Juice, sin valores nuevos
+ * de color.
+ */
+
+/* Mientras se consulta la dirección: el mismo renglón de .domain-status, en
+   la tinta secundaria y con el punto del borde fuerte. */
+.domain-status.is-checking {
+  color: var(--ink-secondary);
+}
+
+.domain-status.is-checking .status-dot {
+  background-color: var(--border-strong);
+}
+
+/* Un campo que el servidor rechazó: el borde en el rojo de "Ya está tomada",
+   que es el rojo que Juice ya usa para decir "esto no". */
+.field-input[aria-invalid="true"],
+.domain-group[data-invalido="true"] {
+  border-color: var(--status-out);
+}
+
+.field-error {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--status-out);
+}
+
+/* El error de todo el formulario (el freno): el renglón de .field-error
+   sobre el fondo rojo suave que Juice declaró en --status-out-bg. */
+.form-error {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background-color: var(--status-out-bg);
+  color: var(--status-out);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.pill:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.resend-feedback.is-error {
+  color: var(--status-out);
+}
+
+/* El honeypot: afuera de la pantalla y no display:none, que varios bots
+   saltean (mismo criterio que el de la landing, app/sitio/formulario.tsx). */
+.trampa {
+  position: absolute;
+  top: 0;
+  left: -9999px;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* El botón principal adentro de una tarjeta de estado ("Probá de nuevo"
+   cuando el mail no salió): suelto en la tarjeta como el "Confirmar y crear
+   mi negocio" de Juice, con los 24px que Juice deja arriba de ése. */
+.state-action {
+  margin-top: 24px;
+}
+
+/* Un formulario adentro de una tarjeta de estado (/registro/confirmar: el
+   botón de confirmar y el campo de otra dirección). La tarjeta centra a sus
+   hijos, y sin el ancho el form se encogería al botón; el campo vuelve a la
+   izquierda, como en el formulario de registro. */
+.state-form {
+  width: 100%;
+}
+
+.state-form .field {
+  text-align: left;
+}

@@ -51,13 +51,14 @@ vi.mock('next/headers', () => ({
 // El formulario es 'use client' y arrastra acciones.ts ('use server'); su
 // contrato ya lo prueba acciones.test.ts contra una base real.
 vi.mock('./formulario', () => ({
-  FormularioLogin: () => 'FORMULARIO',
+  FormularioLogin: (p: { emailInicial?: string; siguiente?: string | null }) =>
+    `FORMULARIO[${p.emailInicial ?? ''}|${p.siguiente ?? ''}]`,
 }))
 
-async function render() {
+async function render(searchParams?: Record<string, string | string[]>) {
   process.env.DOMINIO_BASE = 'arandano.test'
   const { default: Login } = await import('./page')
-  return Login()
+  return Login({ searchParams: Promise.resolve(searchParams ?? {}) })
 }
 
 describe('página de login', () => {
@@ -242,5 +243,45 @@ describe('página de login', () => {
     })
     sesionActual.mockResolvedValue({ usuario: { id: 'u1', rol: 'EMPLEADO' } })
     await expect(render()).rejects.toThrow('NEXT_REDIRECT:/vender')
+  })
+})
+
+describe('página de login: parámetros del registro', () => {
+  const UUID = '3f2b8c1e-9a4d-4e6b-8c7a-1d2e3f4a5b6c'
+  const tenant = {
+    tipo: 'tenant',
+    tenant: { id: 't1', nombre: 'Flor', estado: 'ACTIVO', accesoHasta: null, planId: null, acceso: 'normal' },
+    subdominio: 'flor',
+  }
+
+  beforeEach(() => {
+    vi.resetModules()
+    tenantDelRequest.mockReset().mockResolvedValue(tenant)
+    sesionActual.mockReset().mockResolvedValue(null)
+    redirect.mockClear()
+  })
+
+  it('pasa el mail y un siguiente válido al formulario', async () => {
+    const html = renderToStaticMarkup(
+      await render({ email: 'ana@ejemplo.com', siguiente: `/suscripcion?plan=${UUID}` }),
+    )
+    expect(html).toContain(`FORMULARIO[ana@ejemplo.com|/suscripcion?plan=${UUID}]`.replace('&', '&amp;'))
+  })
+
+  it.each(['//evil.com', 'https://evil.com', '/suscripcion/../x'])('descarta siguiente %s', async (malo) => {
+    const html = renderToStaticMarkup(await render({ siguiente: malo }))
+    expect(html).toContain('FORMULARIO[|]')
+  })
+
+  it('un parámetro repetido (array) se ignora', async () => {
+    const html = renderToStaticMarkup(await render({ email: ['a@b.c', 'd@e.f'], siguiente: ['/suscripcion'] }))
+    expect(html).toContain('FORMULARIO[|]')
+  })
+
+  it('con sesión de dueño y siguiente válido redirige ahí; de empleado, no', async () => {
+    sesionActual.mockResolvedValue({ usuario: { rol: 'DUENO' } })
+    await expect(render({ siguiente: '/suscripcion' })).rejects.toThrow('NEXT_REDIRECT:/suscripcion')
+    sesionActual.mockResolvedValue({ usuario: { rol: 'EMPLEADO' } })
+    await expect(render({ siguiente: '/suscripcion' })).rejects.toThrow('NEXT_REDIRECT:/vender')
   })
 })

@@ -18,3 +18,21 @@
   font-weight: 600;
   font-size: 0.9375rem; /* 15px */
 }
+
+/* El número de cada paso de la delegación, en su cuadro de acento (Juice,
+   2026-12-14): misma cara que los títulos, sin ancho propio. */
+.numeroDePaso {
+  composes: archivo;
+  font-weight: 700;
+  font-size: 0.75rem; /* 12px */
+}
+
+/* El CUIT de Arándano: lo que se copia, así que es lo más grande de la card
+   (Juice, 2026-12-14). Archivo como los importes, sin --marca: no es una cifra
+   que se diga en voz alta, es un dato para tipear en ARCA. */
+.cuit {
+  composes: archivo;
+  font-weight: 700;
+  font-size: 1.25rem; /* 20px */
+  line-height: 1.75rem;
+}

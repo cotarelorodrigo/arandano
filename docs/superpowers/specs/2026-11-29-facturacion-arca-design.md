@@ -441,6 +441,19 @@ de autenticación (código 600 de ARCA), que es lo que la verificación lee como
 "falta delegar". La mitad positiva —representar a un CUIT ajeno que SÍ
 autorizó— sigue pendiente del punto 1.
 
+**Medido el 2026-12-14**, sólo lectura, la mitad positiva: el dueño creó en
+WSASS la autorización de `wsfe` para `facturasTest` con un CUIT representado
+ajeno (persona jurídica, …3001, tomado de una fuente pública: el dueño no
+tenía otro a mano). **WSASS la aceptó sin ninguna intervención del titular**, y
+`ultimoAutorizado` representando a ese CUIT (punto de venta 1, Factura C)
+devolvió `0`, sin error de autenticación; el CUIT propio, por el mismo camino,
+devolvió `1`. O sea: la representación con un solo certificado funciona contra
+ARCA de verdad, y el riesgo del punto 1 queda cerrado. **Lo que no se probó**:
+emitir representando —el punto 1 pedía una factura de prueba—, porque es lo
+que construye el plan 2 y su test de integración lo cubre ahí. Que WSASS acepte
+un CUIT ajeno sin su titular es propio de homologación; en producción la
+delegación la inicia el local (decisión 5).
+
 El resultado se anota en el plan, y si contradice lo que este spec
 asume, el spec se corrige antes de planear.
 

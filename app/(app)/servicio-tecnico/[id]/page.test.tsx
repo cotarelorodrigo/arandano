@@ -396,3 +396,17 @@ describe('Cliente y Equipo se apilan en el teléfono (corrección del coordinado
     )
   })
 })
+
+describe('/servicio-tecnico/[id]: el paño sube a la cabecera (Juice, 2026-12-14)', () => {
+  it('el aviso de anulada y el paño van en `cabecera`, Cliente/Equipo/Falla/Plata siguen en la izquierda', () => {
+    const cabecera = FUENTE.indexOf('cabecera={')
+    const izquierda = FUENTE.indexOf('columnaIzquierda={')
+    expect(cabecera).toBeGreaterThan(-1)
+    expect(izquierda).toBeGreaterThan(cabecera)
+    const bloque = FUENTE.slice(cabecera, izquierda)
+    expect(bloque).toContain('{anulada ? (')
+    expect(bloque).toContain('<PanelEstado')
+    expect(FUENTE.slice(izquierda)).toContain('<CardCliente')
+    expect(FUENTE.slice(izquierda)).toContain('<CardFallaYDiagnostico')
+  })
+})

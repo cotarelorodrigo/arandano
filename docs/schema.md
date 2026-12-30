@@ -54,6 +54,7 @@ erDiagram
     uuid tenant_id FK "único junto a sku"
     text sku "único junto a tenant_id"
     text nombre
+    text descripcion
     tipo_articulo tipo
     text categoria "opcional"
     uuid categoria_id FK "opcional"
@@ -356,6 +357,21 @@ erDiagram
     timestamptz(3) creado_en
     timestamptz(3) actualizado_en
   }
+  registros_pendientes {
+    uuid id PK
+    text token_hash UK
+    text nombre_negocio "opcional"
+    text subdominio
+    modulo modulos "opcional"
+    text duenio_nombre "opcional"
+    text email "opcional"
+    text password_hash "opcional"
+    uuid plan_id FK "opcional"
+    timestamptz(3) creado_en
+    timestamptz(3) vence_en
+    timestamptz(3) confirmado_en "opcional"
+    uuid tenant_id "opcional"
+  }
   sessions {
     uuid id PK
     uuid tenant_id FK
@@ -488,6 +504,7 @@ erDiagram
   funciones ||--o{ funciones_de_plan : "ON DELETE RESTRICT"
   modelos_de_canje ||--o{ valores_de_canje : "ON DELETE CASCADE"
   ordenes_de_trabajo ||--o{ eventos_orden : "ON DELETE CASCADE"
+  planes_comerciales |o--o{ registros_pendientes : "ON DELETE RESTRICT"
   planes_comerciales |o--o{ tenants : "ON DELETE RESTRICT"
   planes_comerciales ||--o{ cobros_de_suscripcion : "ON DELETE RESTRICT"
   planes_comerciales ||--o{ funciones_de_plan : "ON DELETE RESTRICT"

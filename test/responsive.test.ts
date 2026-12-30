@@ -82,7 +82,8 @@ const ANCHO = /^(?:[a-z0-9@[\]&>_-]+:)*(?:min-)?(?:w|basis)-\[(\d+)px\]$/
  *   caracteres sobre el fuente — la versión que se escribió marcó cuatro
  *   archivos sanos, con el `flex-1` y el ancho fijo en contenedores distintos.
  *   Un caso que salta sobre no-defectos es el que se termina ignorando (la
- *   regla que este repo ya aplica en `test/maqueta.test.ts`). Hacerlo de verdad
+ *   regla que aplicaba `test/maqueta.test.ts`, borrado con la maqueta el
+ *   2026-12-14). Hacerlo de verdad
  *   pide parsear el JSX; hasta entonces, la regla vive escrita acá: **un
  *   `flex-1` al lado de un ancho fijo, adentro de un `flex` sin prefijo, se
  *   apila en el teléfono (`flex-col … lg:flex-row`) y el ancho se prefija
@@ -92,7 +93,7 @@ const ANCHO = /^(?:[a-z0-9@[\]&>_-]+:)*(?:min-)?(?:w|basis)-\[(\d+)px\]$/
 /**
  * Archivos donde un ancho grande sin `lg:` es correcto, con su razón. Un mapa
  * y no una lista: la razón tiene que estar escrita, igual que en SOLO_EN_CSS
- * de test/maqueta.test.ts.
+ * del `test/maqueta.test.ts` que hubo hasta el 2026-12-14.
  *
  * Vacío a propósito: las dos excepciones que traía el brief de la Task 12 (la
  * imagen de OpenGraph y el ticket térmico) se revisaron y se sacaron, porque

@@ -1213,6 +1213,7 @@ describe('altaArticulo con unidades por IMEI', () => {
     expect(r.valores).toEqual({
       tipo: 'PRODUCTO',
       nombre: 'Motorola dual SIM',
+      descripcion: '',
       sku: '',
       precio: '350000',
       stockInicial: '1',

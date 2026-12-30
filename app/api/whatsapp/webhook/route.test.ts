@@ -82,7 +82,7 @@ const BOT_CONECTADO = {
 beforeEach(() => {
   vi.clearAllMocks()
   delete process.env.BOT_HABILITADO_EN
-  process.env.ANTHROPIC_API_KEY = 'sk-test'
+  process.env.OPENROUTER_API_KEY = 'sk-test'
   tenantDelRequest.mockResolvedValue({
     tipo: 'tenant',
     subdominio: 'flor',
@@ -301,8 +301,8 @@ describe('el webhook de WhatsApp', () => {
       await noContesta('TOPE_CONVERSACION')
     })
 
-    it('sin ANTHROPIC_API_KEY guarda y calla', async () => {
-      delete process.env.ANTHROPIC_API_KEY
+    it('sin OPENROUTER_API_KEY guarda y calla', async () => {
+      delete process.env.OPENROUTER_API_KEY
       await noContesta('SIN_MODELO')
     })
 

@@ -409,6 +409,9 @@ const ENCABEZADO_COLUMNA =
  * que la pantalla no puede decir un precio distinto del que el mostrador cobra.
  */
 export function TablaDePlanes({ planes, ejemploBase }: { planes: FilaDePlan[]; ejemploBase: string }) {
+  // Las filas con 14 px arriba y abajo (Juice, 2026-12-14,
+  // `gen_uW6GRT8D061r45-1zu4qUMOg`): la tabla sólo se monta en escritorio, así
+  // que el teléfono no cambia.
   return (
     <Table className="table-fixed">
       <TableHeader>
@@ -428,7 +431,7 @@ export function TablaDePlanes({ planes, ejemploBase }: { planes: FilaDePlan[]; e
       <TableBody>
         {planes.map((p) => (
           <TableRow key={p.id} className={p.desactivado ? 'text-muted-foreground' : undefined}>
-            <TableCell className="py-[11px] pr-[7px] pl-[18px]">
+            <TableCell className="py-[14px] pr-[7px] pl-[18px]">
               <div className="flex flex-col gap-0.5">
                 <span className="truncate text-sm font-medium text-foreground">{p.nombre}</span>
                 {p.desactivado && (
@@ -438,15 +441,15 @@ export function TablaDePlanes({ planes, ejemploBase }: { planes: FilaDePlan[]; e
                 )}
               </div>
             </TableCell>
-            <TableCell className="px-[7px] py-[11px] text-[13px]">{p.rotuloMedio}</TableCell>
-            <TableCell className="px-[7px] py-[11px] text-[13px]">{p.cuotas}</TableCell>
-            <TableCell className="px-[7px] py-[11px] text-right text-[13px] font-medium tabular-nums">
+            <TableCell className="px-[7px] py-[14px] text-[13px]">{p.rotuloMedio}</TableCell>
+            <TableCell className="px-[7px] py-[14px] text-[13px]">{p.cuotas}</TableCell>
+            <TableCell className="px-[7px] py-[14px] text-right text-[13px] font-medium tabular-nums">
               {p.porcentajeMostrado}
             </TableCell>
-            <TableCell className="px-[7px] py-[11px] text-right text-[13px] tabular-nums">
+            <TableCell className="px-[7px] py-[14px] text-right text-[13px] tabular-nums">
               {p.ejemplo}
             </TableCell>
-            <TableCell className="py-[11px] pr-[18px] pl-[7px] text-right">
+            <TableCell className="py-[14px] pr-[18px] pl-[7px] text-right">
               <AccionesDeFila plan={p} />
             </TableCell>
           </TableRow>
@@ -466,8 +469,12 @@ export function TablaDePlanes({ planes, ejemploBase }: { planes: FilaDePlan[]; e
 export function SinPlanes() {
   return (
     <div className="flex flex-col items-center gap-2 px-[18px] py-12 text-center">
-      <CreditCard aria-hidden="true" className="size-6 text-muted-foreground" />
-      <p className="text-sm font-medium text-foreground">Todavía no hay planes</p>
+      {/* El ícono en un cuadro de acento y el título con el rol de título de
+          card (Juice, 2026-12-14), como los vacíos de /clientes y /caja. */}
+      <div aria-hidden="true" className="mb-1 flex size-11 items-center justify-center rounded-lg bg-accent text-primary">
+        <CreditCard className="size-[22px]" />
+      </div>
+      <p className={`${estilos.tituloDeCard} text-foreground`}>Todavía no hay planes</p>
       <p className="max-w-[420px] text-xs leading-[1.5] text-muted-foreground">
         Mientras no haya ninguno, todo se cobra al precio de lista del artículo y el mostrador
         no muestra ningún control de más.
@@ -529,11 +536,14 @@ export function TarjetasDePlanes({ planes, ejemploBase }: { planes: FilaDePlan[]
  * Las tres cosas que esta pantalla decide y que no se deducen mirando la
  * tabla. Texto fijo, pero no inventado: las tres las sostiene el servidor.
  *
- * Cambia de forma con el ancho, como la dibujan `E3iYW` y `NL4Vo`: en el
- * teléfono es una card con encabezado (el mismo de "Los planes del local") y
- * el contenido abajo; en escritorio, un rótulo en negrita adentro del padding.
- * Y la tercera ayuda dice dónde está el ejemplo en cada ancho, porque "la
- * columna de la derecha" no existe en el teléfono.
+ * La misma card en los dos anchos: encabezado con el rol de título de card
+ * (el mismo de "Los planes del local") y el contenido abajo. Hasta el
+ * 2026-12-14 el escritorio usaba un rótulo en negrita adentro del padding,
+ * como lo dibuja `E3iYW`; Juice (`gen_uW6GRT8D061r45-1zu4qUMOg`) le da a las
+ * dos cards el mismo encabezado, así se leen como pares, y en escritorio pone
+ * cada ayuda en su propio paño tenue. La tercera ayuda dice dónde está el
+ * ejemplo en cada ancho, porque "la columna de la derecha" no existe en el
+ * teléfono.
  */
 function CardComoFunciona({ ejemploBase }: { ejemploBase: string }) {
   const puntos: { clave: string; texto: React.ReactNode }[] = [
@@ -561,14 +571,13 @@ function CardComoFunciona({ ejemploBase }: { ejemploBase: string }) {
     },
   ]
   return (
-    <div className="flex flex-col rounded-2xl border bg-card lg:gap-[9px] lg:p-[18px]">
-      <div className="border-b px-[14px] py-3 lg:hidden">
+    <div className="flex flex-col rounded-2xl border bg-card">
+      <div className="border-b px-[14px] py-3 lg:px-[18px] lg:py-[13px]">
         <h2 className={`${estilos.tituloDeCard} text-foreground`}>Cómo se usa esto</h2>
       </div>
-      <h2 className="hidden text-[13px] font-bold text-foreground lg:block">Cómo se usa esto</h2>
-      <div className="flex flex-col gap-3 p-[14px] lg:gap-[9px] lg:p-0">
+      <div className="flex flex-col gap-3 p-[14px] lg:gap-2.5 lg:p-[18px]">
         {puntos.map(({ clave, texto }) => (
-          <div key={clave} className="flex gap-[9px]">
+          <div key={clave} className="flex gap-[9px] lg:rounded-lg lg:bg-muted lg:px-[13px] lg:py-3">
             <Info aria-hidden="true" className="mt-0.5 size-[15px] shrink-0 text-primary lg:size-[14px]" />
             <p className="text-xs leading-[1.4] text-foreground-soft lg:leading-[1.45]">{texto}</p>
           </div>

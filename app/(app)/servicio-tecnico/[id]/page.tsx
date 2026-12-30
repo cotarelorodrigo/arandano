@@ -472,7 +472,11 @@ export default async function DetalleDeOrden({ params }: { params: Promise<{ id:
       anulada={anulada}
       puedeAnular={puedeAnular}
       accionAnular={anular}
-      columnaIzquierda={
+      // A todo el ancho, arriba de las dos columnas (Juice, 2026-12-14,
+      // `gen_UND0o3Uj338qE3chI7Pampni`): el paño es lo primero que se mira
+      // y lo que más se toca. Sigue primero en el DOM, así que el teléfono
+      // lo ve igual que antes.
+      cabecera={
         <>
           {/* Hallazgo M6 de la review final: un `<p>` en `--muted-foreground`
               —el color más apagado de la paleta— era lo menos visible del
@@ -501,7 +505,10 @@ export default async function DetalleDeOrden({ params }: { params: Promise<{ id:
             diasEnEstado={diasEnEstado}
             cobro={verPlata ? { precarga: precargaDelCobro(orden) } : null}
           />
-
+        </>
+      }
+      columnaIzquierda={
+        <>
           {/* Corrección del coordinador tras el reporte de la Task 9: se
               apilan en el teléfono (frame `B3noN`), lado a lado en
               escritorio como hoy. */}

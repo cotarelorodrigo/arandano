@@ -161,3 +161,43 @@ describe('la cotización del local en la calculadora', () => {
     expect(FUENTE).toContain("const [dolar, setDolar] = useState(dolarInicial ?? '')")
   })
 })
+
+// La composición de Juice (2026-12-14, `gen_iNoHIL4zH3qAy6wbe6Tpx-6y`): lo que
+// se tomó, sobre los tokens. Todo con `lg:`: el teléfono no cambia.
+describe('/plan-canje: la composición de Juice', () => {
+  it('en escritorio, dos columnas casi iguales y no la cuenta en 380 px fijos', () => {
+    const html = renderToStaticMarkup(<Calculadora tabla={TABLA} puedeEditar={false} dolarInicial={null} />)
+    expect(html).toContain('lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]')
+    expect(html).not.toContain('lg:w-[380px]')
+    // Más aire entre las tres preguntas, sólo en escritorio.
+    expect(html).toMatch(/class="[^"]*gap-4[^"]*lg:gap-6[^"]*"><h2[^>]*>La operación/)
+  })
+
+  it('las líneas de la cuenta van separadas por un filete en escritorio', () => {
+    expect(panel()).toContain('lg:gap-0 lg:divide-y')
+  })
+
+  it('la cotización del dólar va separada de las líneas, con el campo a la derecha del rótulo', () => {
+    const html = panel({ equipo: { ...IPHONE_16, precio: '1500000', moneda: 'ARS' } })
+    expect(html).toMatch(/class="[^"]*lg:grid-cols-\[1fr_148px\][^"]*lg:border-t[^"]*"><label[^>]*for="dolar"/)
+  })
+
+  it('la banda sigue siendo la de /vender: redondeada, en fila, adentro del padding', () => {
+    // Juice la pegaba al pie de la card, a todo el ancho y en columna; la
+    // decisión escrita ("mismo markup que la banda del total de /vender") manda.
+    const html = renderToStaticMarkup(<BandaDeDiferencia resultado={null} />)
+    expect(html).toMatch(/^<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl px-\[22px\] py-5"/)
+  })
+
+  it('el aviso de sin cotización sigue siendo un aviso y no un error rojo', () => {
+    const html = panel({ bateriaTexto: '80' })
+    expect(html).toContain('Sin cotización cargada')
+    expect(html).not.toContain('destructive')
+  })
+
+  it('el equipo elegido va en un paño tenue en escritorio', async () => {
+    const { readFileSync } = await import('node:fs')
+    const FUENTE = readFileSync('app/(app)/plan-canje/calculadora.tsx', 'utf8')
+    expect(FUENTE).toContain('rounded-[9px] border px-3 py-2 lg:bg-muted lg:py-2.5')
+  })
+})

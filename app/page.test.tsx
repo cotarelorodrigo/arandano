@@ -49,6 +49,11 @@ vi.mock('next/navigation', () => ({
 // servidor de Next para ejecutarlo.
 vi.mock('@/app/sitio/acciones', () => ({ enviarLead: vi.fn() }))
 
+// El titular de la landing viaja partido en tres líneas (una <span> por
+// línea, para la animación de entrada): se lo busca en el texto, sin etiquetas.
+const TITULAR = 'Todo el local en un solo lugar'
+const texto = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
+
 // El ápex ahora arma el link de "Ya tengo cuenta" con piezasDeOrigen(), que lee
 // x-forwarded-proto para decidir el protocolo. No se mockea piezasDeOrigen sino
 // el header: así el test ejercita la función de verdad —incluida su lista
@@ -218,7 +223,7 @@ describe('página raíz', () => {
     expect(exigirSesion).not.toHaveBeenCalled()
     expect(redirect).not.toHaveBeenCalled()
     const html = renderToStaticMarkup(elemento)
-    expect(html).toContain('Todo el local en un solo lugar')
+    expect(texto(html)).toContain(TITULAR)
     expect(html).not.toContain('data-testid="tenant-nombre"')
   })
 
@@ -229,6 +234,15 @@ describe('página raíz', () => {
     expect(preciosDePlanes).toHaveBeenCalled()
     expect(html).toContain('89.900')
     expect(html).not.toContain('79.900')
+  })
+
+  // El id que /registro reconoce es el de la fila de `planes`: sale de la
+  // misma lectura que el precio, no de otra consulta.
+  it('cada tarjeta de la landing lleva al registro con el id del plan de la base', async () => {
+    process.env.DOMINIO_BASE = 'arandano.app'
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const html = renderToStaticMarkup(await render())
+    for (const id of ['p1', 'p2', 'p3']) expect(html).toContain(`href="/registro?plan=${id}"`)
   })
 
   it('la landing lista lo que incluye cada plan según el catálogo', async () => {
@@ -246,7 +260,7 @@ describe('página raíz', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const html = renderToStaticMarkup(await render())
-      expect(html).toContain('Todo el local en un solo lugar')
+      expect(texto(html)).toContain(TITULAR)
       expect(html).toContain('89.900')
       expect(html).not.toContain('7 usuarios de prueba')
       expect(error).toHaveBeenCalled()
@@ -262,9 +276,9 @@ describe('página raíz', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const html = renderToStaticMarkup(await render())
-      expect(html).toContain('Todo el local en un solo lugar')
-      expect(html).toContain('A medida')
-      expect(html).not.toContain('Más elegido')
+      expect(texto(html)).toContain(TITULAR)
+      expect(html).toContain('lo armamos a medida')
+      expect(html).not.toContain('MÁS ELEGIDO')
       expect(error).toHaveBeenCalled()
     } finally {
       error.mockRestore()

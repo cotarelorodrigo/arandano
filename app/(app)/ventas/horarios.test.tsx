@@ -48,12 +48,13 @@ describe('GraficoDeHorarios', () => {
       <GraficoDeHorarios horarios={CON_PICO} vista="hora" href={href} />,
     )
     const barras = barrasDe(html)
-    // Máximo = 2 ventas (hora 18), así que:
-    // Hora 15 (1 venta) = round(1/2*70) = 35
-    // Hora 18 (2 ventas, pico) = round(2/2*70) = 70
-    // Hora 19 (1 venta) = round(1/2*70) = 35
+    // Máximo = 2 ventas (hora 18), así que (barra más alta de 150 px desde
+    // la composición de Juice, 2026-12-14; antes 70):
+    // Hora 15 (1 venta) = round(1/2*150) = 75
+    // Hora 18 (2 ventas, pico) = round(2/2*150) = 150
+    // Hora 19 (1 venta) = round(1/2*150) = 75
     expect(barras).toHaveLength(5) // 15, 16, 17, 18, 19
-    expect(barras.map((b) => b.alto)).toEqual([35, 0, 0, 70, 35])
+    expect(barras.map((b) => b.alto)).toEqual([75, 0, 0, 150, 75])
     expect(barras.map((b) => b.clase)).toEqual([
       'bg-accent', 'bg-accent', 'bg-accent', 'bg-primary', 'bg-accent',
     ])
@@ -105,5 +106,25 @@ describe('GraficoDeHorarios', () => {
     // sola venta (agregarPorTiempo, HORA_DESDE_VACIO/HORA_HASTA_VACIO).
     expect(barras).toHaveLength(12)
     expect(barras.every((b) => b.alto === 0 && b.clase === 'bg-accent')).toBe(true)
+  })
+})
+
+// La composición de Juice (2026-12-14): bajada bajo el título que dice qué
+// cuenta cada barra según la vista, y el gráfico apoyado en el piso de la
+// card, que ahora comparte fila con "Cómo entró la plata".
+describe('GraficoDeHorarios: la composición de Juice', () => {
+  it('la bajada sigue a la vista: por hora del día o por día de la semana', () => {
+    const porHora = renderToStaticMarkup(<GraficoDeHorarios horarios={CON_PICO} vista="hora" href={href} />)
+    expect(porHora).toContain('ventas por hora del día')
+    const porDia = renderToStaticMarkup(
+      <GraficoDeHorarios horarios={agregarPorTiempo([], 'dia')} vista="dia" href={href} />,
+    )
+    expect(porDia).toContain('ventas por día de la semana')
+  })
+
+  it('el cuerpo se apoya en el piso de la card (flex-1 justify-end) y la fila mide 180 px', () => {
+    const html = renderToStaticMarkup(<GraficoDeHorarios horarios={CON_PICO} vista="hora" href={href} />)
+    expect(html).toContain('flex flex-1 flex-col justify-end')
+    expect(html).toContain('height:180px')
   })
 })

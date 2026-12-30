@@ -277,13 +277,41 @@ scripts/deploy.sh --minor             # minor: algo que el cliente ve
 scripts/deploy.sh --objetivo=ensayo   # la secuencia completa, sin tocar prod
 ```
 
+**A producción sólo va lo que está en `main`.** En el paso 1, `deploy.sh` trae
+el `main` de `origin` y aborta (código `1`, sin haber tocado nada) si no
+contiene el commit a publicar. Existe porque v1.45.0 se publicó con 77 commits
+que `main` no tenía. Hay dos mensajes, y se arreglan distinto:
+
+- **"a main le faltan N commit(s) de esta versión"**: pushear la rama, mergear
+  su pull request y deployar desde `main` actualizado (`git checkout main &&
+  git pull --ff-only`). Si el merge fue squash o rebase, el commit de la rama
+  sigue sin estar en `main`: hay que deployar el que quedó en `main`.
+- **"no se pudo comprobar"**: falló la consulta (red, credenciales) o el clon es
+  superficial (`git fetch --unshallow origin`). No dice nada sobre `main`.
+
+`--objetivo=ensayo` no lo exige: no publica ni tagea, y sirve para probar una
+rama antes de mergearla. `arandano-stage` no es un objetivo aparte: es el
+ensayo interno del mismo deploy, y ya pasó por el control. `rollback.sh`, a mano
+o automático, tampoco lo mira.
+
+En una emergencia (GitHub caído, un arreglo que no puede esperar el merge):
+
+```bash
+scripts/deploy.sh --permitir-fuera-de-main
+```
+
+Saltea sólo este control y deja un `AVISO` al principio y al final de la salida.
+Llevar ese commit a `main` antes del próximo deploy: si no, el próximo lo saca
+de producción.
+
 El script frena `arandano-dev` al arrancar (paso 6/18, antes del build — ver
 la regla de arriba) y lo vuelve a levantar al terminar, pase lo que pase.
 Toma un `flock`: si ya hay un deploy corriendo, **aborta** en vez de
 saltearse la corrida — salir con 0 sin haber promovido es cómo alguien cree
 que deployó algo que nunca deployó.
 
-Los 18 pasos, en orden: working tree limpio → migraciones nuevas sin SQL
+Los 18 pasos, en orden: working tree limpio y —sólo en `prod`— el commit
+contenido en el `main` de `origin` → migraciones nuevas sin SQL
 destructivo → `schema.prisma` sincronizado con las migraciones (shadow
 database local, mismo patrón que `verify-backup.sh`), el diagrama al día, —
 sólo con `--objetivo=prod`— el `Caddyfile` de `/srv/arandano/prod` idéntico al
@@ -362,7 +390,7 @@ hotfix. La copia es manual a propósito (producción no es un checkout), y el
 ```bash
 cp docker/Caddyfile /srv/arandano/prod/Caddyfile
 ( cd /srv/arandano/prod && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile )
-./scripts/verify-infra.sh network   # el 308 y el certificado, ya recargados
+./scripts/verify-infra.sh network   # los 308 (:80 y www) y el certificado, ya recargados
 ./scripts/verify-infra.sh env       # que el archivo copiado sea igual al del repo
 ```
 
@@ -784,6 +812,39 @@ curl -s -o /dev/null -w 'ssl_verify=%{ssl_verify_result}\n' \
 Un `ssl_verify=0` sin `-k` ni `--cacert` es lo único equivalente a lo que hace un
 navegador.
 
+### La IP del visitante, detrás de Cloudflare
+
+Desde el 2026-12-19 (ciclo del registro público) el site block de los clientes
+tiene dos ramas: si el par TCP está en un rango publicado de Cloudflare, Caddy
+le pasa a la app en `X-Forwarded-For` lo que trae `CF-Connecting-IP`; con
+cualquier otro par, la IP del par, como siempre. Antes de eso la app veía la IP
+del borde de Cloudflare, y los frenos por IP —intentos de login, formulario de
+la landing, registro público— agrupaban en un cupo a todos los que entraban por
+el mismo borde. El porqué de hacerlo con un matcher y no con
+`servers { trusted_proxies … }` está en el comentario del `Caddyfile`: esa
+opción le cree también el `X-Forwarded-Host`, que elige el tenant.
+
+`test/caddyfile.test.ts` mide las dos ramas con la imagen de Caddy de
+producción y el site block real. Lo que no puede medir es el último tramo de
+producción: que Docker le entregue a Caddy la IP del borde y no la del gateway
+de la red de Docker. Por IPv4 lo hace (el `ports:` publica con DNAT de
+iptables, que conserva el origen); si alguna vez el borde entrara por IPv6 sin
+IPv6 en Docker, el `docker-proxy` haría de intermediario y el par sería el
+gateway — que no es Cloudflare, así que la app recibiría la IP del gateway para
+todos (el modo de falla de antes, no uno más abierto). Se verifica en el
+deploy, después de copiar el `Caddyfile` y recargar:
+
+```bash
+# Los pares que ve Caddy tienen que ser rangos de Cloudflare
+# (104.16.0.0/13, 172.64.0.0/13, 162.158.0.0/15, ...), no 172.x de Docker.
+docker exec arandano-prod-caddy-1 netstat -tn | awk '$4 ~ /:443$/ {print $5}' | sort | uniq -c | sort -rn | head
+```
+
+**Los rangos se copian a mano** de https://www.cloudflare.com/ips-v4 y
+https://www.cloudflare.com/ips-v6, con la fecha en el comentario del
+`Caddyfile`. Si Cloudflare suma uno y no se copia, los visitantes que entren
+por él vuelven a contar como la IP del borde.
+
 ## Facturación ARCA: el certificado y las delegaciones
 
 Arándano le habla a ARCA con **un solo certificado propio** y representa el CUIT
@@ -886,9 +947,9 @@ DOMINIO_BASE=dev.arandano.app \
     --modulos=ORDENES_DE_TRABAJO --duenio=flor@ejemplo.com --duenio-nombre="Flor"
 ```
 
-**Desde el ciclo de cobro, `tenant:crear` crea el local en un trial de 5
-días** (`acceso_hasta = ahora + 5 días`): es lo que va a hacer el registro
-público, y a los 15 días (5 de trial y 10 de gracia) el local se suspende por falta
+**Desde el ciclo de cobro, `tenant:crear` crea el local en un trial de 7
+días** (`acceso_hasta = ahora + 7 días`): es lo que va a hacer el registro
+público, y a los 17 días (7 de trial y 10 de gracia) el local se suspende por falta
 de pago. Un local que no tiene que pagar nunca (el canario,
 uno propio, una demo que se quiere dejar viva) se da de alta con `--exento`
 (`acceso_hasta` queda en `NULL`). Los locales que ya existían antes del ciclo
@@ -1031,7 +1092,7 @@ de `tenants` y con uno inventado devuelva 0.
 - En **dev** sí hay que crearlo a mano, una vez, con el comando de arriba
   (con `--subdominio=canario` en vez de `flor`, **y con `--exento`**):
   `deploy.sh` nunca corre contra dev, así que ningún paso automático lo va a
-  crear ahí. Sin `--exento`, el canario nace en un trial de 5 días y después
+  crear ahí. Sin `--exento`, el canario nace en un trial de 7 días y después
   entra en la gracia y se suspende por falta de pago, como cualquier local
   (ver *Cobro con Mercado Pago*). En stage, ensayo y prod el gate ya lo pasa.
 

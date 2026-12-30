@@ -5,6 +5,7 @@ import { exigirUsuario } from '@/lib/ventas/pertenencia'
 import { ErrorDeInventario, traducirErrorDeBase } from './errores'
 import { asegurarCategoria, ramaElegida, textoDeCategoria } from './categorias'
 import { crearUnidadesEnTx, normalizarLista } from './unidades'
+import { DESCRIPCION_MAXIMA } from './descripcion'
 
 type Decimal = Prisma.Decimal
 
@@ -15,6 +16,8 @@ export type EntradaCrearArticulo = {
   // sin autor no se puede auditar.
   usuarioId: string
   nombre: string
+  /** Opcional: sin ella el artículo nace con la descripción vacía. */
+  descripcion?: string
   tipo: 'PRODUCTO' | 'SERVICIO'
   precio: Decimal
   sku?: string
@@ -99,6 +102,22 @@ function notaDelStockInicial(factura: string | null | undefined): string {
 // misma forma, y ahí el mensaje de error es mejor respuesta que seguir
 // contando para siempre.
 const INTENTOS_SKU = 5
+
+export { DESCRIPCION_MAXIMA }
+
+function limpiarDescripcion(descripcion: string | undefined): string {
+  // El navegador cuenta cada salto de línea como UN carácter para el
+  // `maxLength`, pero el formulario lo postea como `\r\n`: sin normalizar, una
+  // descripción que el control aceptó con 500 la rechazaría el servidor.
+  const limpia = (descripcion ?? '').replace(/\r\n?/g, '\n').trim()
+  if (limpia.length > DESCRIPCION_MAXIMA) {
+    throw new ErrorDeInventario(
+      'DESCRIPCION_LARGA',
+      `la descripción puede tener hasta ${DESCRIPCION_MAXIMA} caracteres`,
+    )
+  }
+  return limpia
+}
 
 function exigirNombre(nombre: string): string {
   const limpio = nombre.trim()
@@ -251,6 +270,7 @@ export async function crearArticulo(
   const categoria = limpiarCategoria(entrada.categoria)
 
   const nombre = exigirNombre(entrada.nombre)
+  const descripcion = limpiarDescripcion(entrada.descripcion)
   exigirPrecio(precio)
 
   const skuTipeado = entrada.sku?.trim()
@@ -376,7 +396,7 @@ export async function crearArticulo(
 
         const articulo = await tx.articulo.create({
           data: {
-            tenantId, sku, nombre, tipo, precio,
+            tenantId, sku, nombre, descripcion, tipo, precio,
             moneda: entrada.moneda ?? 'ARS',
             categoria: rama.texto,
             categoriaId: rama.id,
@@ -508,6 +528,9 @@ export async function editarArticulo(entrada: {
   tenantId: string
   articuloId: string
   nombre: string
+  /** Requerida por lo mismo que `categoriaId`: la ficha la manda siempre, y
+   *  un llamador que la omitiera la dejaría vieja sin que nadie lo decidiera. */
+  descripcion: string
   sku: string
   precio: Decimal
   categoriaId: string | null
@@ -521,6 +544,7 @@ export async function editarArticulo(entrada: {
   const { tenantId, articuloId, precio, categoriaId, moneda } = entrada
 
   const nombre = exigirNombre(entrada.nombre)
+  const descripcion = limpiarDescripcion(entrada.descripcion)
   exigirPrecio(precio)
 
   const sku = entrada.sku.trim()
@@ -546,7 +570,7 @@ export async function editarArticulo(entrada: {
       // `codigo`. Contar filas afectadas deja decirlo con el error del módulo.
       const { count } = await tx.articulo.updateMany({
         where: { id: articuloId },
-        data: { nombre, sku, precio, moneda, categoriaId: rama.id, categoria: rama.texto },
+        data: { nombre, descripcion, sku, precio, moneda, categoriaId: rama.id, categoria: rama.texto },
       })
       if (count === 0) {
         throw new ErrorDeInventario(
