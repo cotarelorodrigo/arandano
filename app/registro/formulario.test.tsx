@@ -66,6 +66,7 @@ describe('seleccionInicial', () => {
     detalle: plan.detalle,
     destacado: plan.destacado === true,
     monto: 1,
+    proximas: [],
   }))
 
   it('sin ?plan: la prueba gratis, y "Empezar con un plan" arranca en Negocio', () => {

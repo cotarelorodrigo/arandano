@@ -4983,8 +4983,7 @@ Y del producto:
   cambian. El acceso por plan ya salía entero de `funciones_de_plan`, así que
   el cambio de fondo es una fila: la suma la migración
   `20261230120000_arca_en_negocio`. Las actions de `/facturacion`, el menú, el
-  bloqueo ("disponible en el plan Negocio") y las tarjetas de la portada la
-  leen de ahí y no se tocaron.
+  bloqueo y las tarjetas de la portada la leen de ahí.
   - **Migración y no `planes:funcion`**: viaja con el deploy que cambia la
     página y deja iguales dev, stage, tests y producción. Es una fila nueva
     (el historial queda) y no hace nada si alguien ya lo había prendido.
@@ -5000,15 +4999,25 @@ Y del producto:
     no hay clientes que respalden lo primero. En `/registro`, "Empezar con un
     plan" ahora arranca con Negocio marcado.
 
+  - **ARCA se anuncia como "Próximamente" en Negocio y en Profesional**
+    (decisión del dueño, 2026-12-30), porque emitir todavía no existe (plan 2
+    de facturación) y en producción la facturación está apagada hasta tener el
+    certificado. Es sólo el anuncio: el acceso, la carga de datos fiscales, la
+    delegación y la verificación no cambian.
+  - La marca vive en un solo lugar, `lib/planes/proximamente.ts`. La leen la
+    portada (la lista de cada plan y la tarjeta "Facturación ARCA"),
+    `/registro`, el bloqueo de Básico y `/facturacion`. Profesional la lista
+    aunque diga "Todo lo del Negocio": escondida ahí se daría por disponible.
+  - **Cuando se pueda emitir**: borrar `'arca'` de esa lista y actualizar los
+    tests que la fijan (`proximamente.test.ts` y los que fallen con él). A
+    mano, sólo si se quiere: volver a nombrar la facturación en la descripción
+    de `app/page.tsx`, que hoy no la menciona.
+
   **A definir por el dueño antes de publicar:**
   1. **Tope de comprobantes en Negocio**, sólo si emitir tiene costo por
      comprobante. En el código no aparece ninguno: `facturas` es Apache-2.0 y
      habla directo con ARCA, sin intermediario.
   2. **Diferencial de Profesional**: le quedan los 15 usuarios.
-  3. **La emisión todavía no existe** (plan 2 de facturación) y en producción
-     la facturación está apagada hasta tener el certificado. La portada ya
-     anunciaba "Facturación ARCA" en Profesional; ahora la anuncia también en
-     el plan recomendado.
 
 ### Bloqueantes antes del primer tenant real
 

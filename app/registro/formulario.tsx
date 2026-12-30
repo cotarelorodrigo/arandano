@@ -8,6 +8,7 @@ import { RUBROS, type Rubro } from '@/lib/registro/rubros'
 import type { Disponibilidad } from '@/lib/registro/disponibilidad'
 import { montoDeLista } from '@/app/sitio/datos'
 import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
+import { PROXIMAMENTE } from '@/lib/planes/proximamente'
 import { comprobarSubdominio, reenviarConfirmacion, registrarse, type EstadoRegistro } from './acciones'
 import { c } from './clases'
 
@@ -24,6 +25,8 @@ export type PlanOfrecido = {
   detalle: string
   destacado: boolean
   monto: number
+  /** Lo que incluye y todavía no se puede usar ("Facturación ARCA"). */
+  proximas: string[]
 }
 
 /**
@@ -554,6 +557,11 @@ export function FormularioDeRegistro({
                             {plan.destacado ? <span className={c('plan-badge')}>Recomendado</span> : null}
                           </span>
                           <span className={c('plan-item-tag')}>{plan.detalle}</span>
+                          {plan.proximas.map((funcion) => (
+                            <span key={funcion} className={c('plan-item-soon')}>
+                              {funcion} <span className={c('soon-badge')}>{PROXIMAMENTE}</span>
+                            </span>
+                          ))}
                         </span>
                         <span className={c('plan-item-price')}>
                           <span className={c('plan-amount')} style={{ display: 'block' }}>

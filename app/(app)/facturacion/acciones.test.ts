@@ -226,7 +226,7 @@ describe('sin ARCA en el plan', () => {
   it('guardar no inicia la configuración, y dice en qué plan está', async () => {
     enBasico()
     const r = await guardar(INICIAL, formulario(DATOS))
-    expect(r.error).toMatch(/Facturar con ARCA está disponible en el plan Negocio/)
+    expect(r.error).toMatch(/Facturar con ARCA va a estar disponible próximamente en el plan Negocio/)
     expect(r.aviso).toBeNull()
     expect(await configuracionFiscal(local)).toBeNull()
   })
@@ -235,7 +235,7 @@ describe('sin ARCA en el plan', () => {
     await guardar(INICIAL, formulario(DATOS))
     enBasico()
     const r = await guardar(INICIAL, formulario({ ...DATOS, puntoDeVenta: '9' }))
-    expect(r.error).toMatch(/disponible en el plan Negocio/)
+    expect(r.error).toMatch(/disponible próximamente en el plan Negocio/)
     expect((await configuracionFiscal(local))?.puntoDeVenta).toBe(5)
   })
 
@@ -243,7 +243,7 @@ describe('sin ARCA en el plan', () => {
     await guardar(INICIAL, formulario(DATOS))
     enBasico()
     const r = await yaDelegue()
-    expect(r.error).toMatch(/disponible en el plan Negocio/)
+    expect(r.error).toMatch(/disponible próximamente en el plan Negocio/)
     expect((await configuracionFiscal(local))?.delegacionAvisadaEn).toBeNull()
   })
 
@@ -253,7 +253,7 @@ describe('sin ARCA en el plan', () => {
     const ultimoAutorizado = vi.fn(async () => 0)
     estado.arca = { ultimoAutorizado }
     const r = await verificar()
-    expect(r.error).toMatch(/disponible en el plan Negocio/)
+    expect(r.error).toMatch(/disponible próximamente en el plan Negocio/)
     expect(ultimoAutorizado).not.toHaveBeenCalled()
     expect((await configuracionFiscal(local))?.estado).toBe('SIN_VERIFICAR')
   })
@@ -308,7 +308,7 @@ describe('con ARCA en el plan', () => {
     await guardar(INICIAL, formulario(DATOS))
     await verificar()
     enPlan(planBasico)
-    expect((await verificar()).error).toMatch(/disponible en el plan Negocio/)
+    expect((await verificar()).error).toMatch(/disponible próximamente en el plan Negocio/)
     expect((await configuracionFiscal(local))?.estado).toBe('VERIFICADA')
     enPlan(planNegocio)
     expect(await verificar()).toMatchObject({ error: null })

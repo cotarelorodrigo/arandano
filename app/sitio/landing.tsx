@@ -13,6 +13,8 @@ import { DialogoDePrueba } from './formulario'
 import { AbrirCuenta, AbrirPrueba, Efectos, PanelDeVentas, ProveedorDeDialogos } from './interacciones'
 import { CAJA_DEL_DIA, PRODUCTOS_EN_STOCK, STOCK_DE_REPUESTOS } from './muestra'
 import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
+import type { Interruptor } from '@/lib/planes/funciones'
+import { PROXIMAMENTE, esProxima } from '@/lib/planes/proximamente'
 
 /**
  * A dónde lleva "probar": el registro público (spec
@@ -525,19 +527,24 @@ function Sectores() {
   )
 }
 
-const PRODUCTOS: { titulo: string; texto: string; imagen: string; alt: string }[] = [
+/** `funcion` es la del catálogo de planes: decide si la tarjeta lleva
+ *  "Próximamente" (lib/planes/proximamente.ts). */
+const PRODUCTOS: { titulo: string; texto: string; imagen: string; alt: string; funcion: Interruptor }[] = [
   {
     titulo: 'Catálogo público',
     texto: 'Tu producto online con stock y precio real. El cliente lo ve, elige y te escribe por WhatsApp.',
     imagen: '/sitio/catalogo.jpg',
     alt: 'Mujer trabajando con su notebook en un local',
+    funcion: 'catalogo_publico',
   },
   {
-    // ARCA y no AFIP: AFIP ya no existe con ese nombre.
+    // ARCA y no AFIP: AFIP ya no existe con ese nombre. Y sin "Emití": todavía
+    // no se puede. Escrito sin verbo, vale igual con y sin "Próximamente".
     titulo: 'Facturación ARCA',
-    texto: 'Emití facturas y comprobantes conectados con ARCA. Sin salir del sistema.',
+    texto: 'Facturas y comprobantes conectados con ARCA. Sin salir del sistema.',
     imagen: '/sitio/facturacion.jpg',
     alt: 'Mujer gestionando facturación desde su notebook',
+    funcion: 'arca',
   },
   {
     // Sin "turnos": el bot atiende pedidos y consultas; los turnos llegan con
@@ -546,6 +553,7 @@ const PRODUCTOS: { titulo: string; texto: string; imagen: string; alt: string }[
     texto: 'Atendé pedidos y consultas automáticamente. Con los precios y el stock reales de tu negocio.',
     imagen: '/sitio/bot.jpg',
     alt: 'Mujer respondiendo pedidos desde su local',
+    funcion: 'bot',
   },
 ]
 
@@ -566,7 +574,17 @@ function Productos() {
               <div className={c('product-strip-wrap')}>
                 <img src={producto.imagen} alt={producto.alt} loading="lazy" />
               </div>
-              <h3 className={c('product-title')}>{producto.titulo}</h3>
+              {/* La marca va adentro del título —se dibuja sobre la foto— para
+                  que quien navega por encabezados la escuche con el nombre. */}
+              <h3 className={c('product-title')}>
+                {producto.titulo}
+                {esProxima(producto.funcion) ? (
+                  <>
+                    {' '}
+                    <span className={c('plan-badge product-soon')}>{PROXIMAMENTE}</span>
+                  </>
+                ) : null}
+              </h3>
               <p className={c('product-desc')}>{producto.texto}</p>
               <div className={c('product-footer')}>
                 <a href="#empezar" className={c('pill pill-soft')}>
@@ -594,6 +612,25 @@ function Tilde() {
       aria-hidden="true"
     >
       <polyline points="20 6 9 17 4 12" />
+    </svg>
+  )
+}
+
+/** El ícono de lo que todavía no está: un reloj, no la tilde de lo incluido. */
+function Reloj() {
+  return (
+    <svg
+      className={c('plan-check')}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15 14" />
     </svg>
   )
 }
@@ -645,9 +682,15 @@ function Precios({ precios, incluye }: { precios: PreciosDeLista; incluye: Inclu
                 </div>
                 <ul className={c('plan-features')}>
                   {(incluye[plan.clave] ?? []).map((linea) => (
-                    <li key={linea}>
-                      <Tilde />
-                      <span>{linea}</span>
+                    <li key={linea.texto}>
+                      {linea.proximamente ? <Reloj /> : <Tilde />}
+                      <span>{linea.texto}</span>
+                      {linea.proximamente ? (
+                        <>
+                          {' '}
+                          <span className={c('soon-badge')}>{PROXIMAMENTE}</span>
+                        </>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

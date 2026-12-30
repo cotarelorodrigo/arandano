@@ -51,6 +51,24 @@ describe('con la facturación apagada', () => {
   })
 })
 
+// Lo que el plan ya da es dejar todo listo; emitir todavía no existe
+// (lib/planes/proximamente.ts). La pantalla lo dice antes del formulario.
+describe('emitir todavía no se puede', () => {
+  it('con ARCA en el plan lo dice, sin sacar el formulario ni la verificación', () => {
+    const h = html({ configuracion: config() })
+    expect(h).toContain('Emitir comprobantes: próximamente.')
+    expect(h).toContain('Arándano va a facturar a nombre de tu negocio')
+    expect(h).not.toContain('Arándano factura a nombre')
+    expect(h).toContain('>Guardar<')
+    expect(h).toContain('Ya delegué')
+    expect(h).toContain('Verificar')
+  })
+
+  it('sin ARCA en el plan alcanza con el bloqueo', () => {
+    expect(html({ arcaEnElPlan: false, planConArca: 'Negocio' })).not.toContain('Emitir comprobantes')
+  })
+})
+
 describe('un local sin configurar', () => {
   it('ve el formulario y el chip "Sin configurar", pero no los pasos de la delegación', () => {
     const h = html()
@@ -174,7 +192,7 @@ describe('sin ARCA en el plan', () => {
   it('sin configurar: el bloqueo con el plan que lo tiene, y ningún formulario que iniciar', () => {
     const h = html({ arcaEnElPlan: false, planConArca: 'Negocio' })
     expect(h).toContain('data-bloqueo-de-plan')
-    expect(h).toContain('Facturar con ARCA está disponible en el plan Negocio.')
+    expect(h).toContain('Facturar con ARCA va a estar disponible próximamente en el plan Negocio.')
     // La pantalla es sólo del dueño: el link va siempre.
     expect(h).toContain('href="/suscripcion"')
     expect(h).not.toContain('name="cuit"')

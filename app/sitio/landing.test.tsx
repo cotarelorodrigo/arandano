@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { Landing } from './landing'
 import { MODULOS, RUBROS, type PreciosDeLista } from './datos'
+import type { LineaDePlan } from '@/lib/planes/proximamente'
 import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 
 vi.mock('./acciones', () => ({ enviarLead: vi.fn() }))
@@ -17,10 +18,12 @@ const PRECIOS: PreciosDeLista = {
 /** Los montos con un id inventado: los casos de precio sólo miran el número. */
 const montos = (m: Record<string, number>): PreciosDeLista =>
   Object.fromEntries(Object.entries(m).map(([clave, monto]) => [clave, { monto, planId: `id-${clave}` }]))
+const lineas = (...textos: string[]): LineaDePlan[] => textos.map((texto) => ({ texto, proximamente: false }))
+const ARCA: LineaDePlan = { texto: 'Facturación ARCA', proximamente: true }
 const INCLUYE = {
-  BASICO: ['3 usuarios', 'Ventas, stock y caja', 'Catálogo público'],
-  NEGOCIO: ['5 usuarios', 'Todo lo del Básico', 'Bot de WhatsApp', 'Reportes', 'Facturación ARCA'],
-  PROFESIONAL: ['15 usuarios', 'Todo lo del Negocio'],
+  BASICO: lineas('3 usuarios', 'Ventas, stock y caja', 'Catálogo público'),
+  NEGOCIO: [...lineas('5 usuarios', 'Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'), ARCA],
+  PROFESIONAL: [...lineas('15 usuarios', 'Todo lo del Negocio'), ARCA],
 }
 
 function html({
@@ -215,7 +218,7 @@ describe('¿Cuánto cuesta?', () => {
 
   it('lista lo que incluye cada plan según el catálogo, no la lista de Juice', () => {
     const salida = texto(html())
-    for (const linea of INCLUYE.NEGOCIO) expect(salida).toContain(linea)
+    for (const linea of INCLUYE.NEGOCIO) expect(salida).toContain(linea.texto)
     expect(salida).not.toContain('Reportes de ventas y stock')
     expect(salida).not.toContain('Hasta 3 usuarios')
   })
@@ -227,6 +230,30 @@ describe('¿Cuánto cuesta?', () => {
     const links = [...salida.matchAll(/<a href="([^"]+)" [^>]*>Empezar con este plan<\/a>/g)].map((m) => m[1])
     expect(links).toEqual(['/registro?plan=id-basico', '/registro?plan=id-negocio', '/registro?plan=id-profesional'])
     expect(texto(salida)).not.toMatch(/Probar \d+ días gratis.*Probar \d+ días gratis.*Probar \d+ días gratis/)
+  })
+
+  // Con el texto y no sólo con el reloj o el color: es lo que lee un lector de
+  // pantalla. Y sin la tilde, que quiere decir "ya lo tenés".
+  it('ARCA dice "Próximamente" en Negocio y en Profesional, y ningún otro renglón', () => {
+    const tarjetas = html().split(/<div class="[^"]*plan-wrap[^"]*">/).slice(1)
+    const renglones = tarjetas.map((t) => [...t.matchAll(/<li>[\s\S]*?<\/li>/g)].map((m) => m[0]))
+    const marcados = renglones.map((r) => r.filter((li) => li.includes('Próximamente')).map((li) => texto(li).trim()))
+    expect(marcados).toEqual([[], ['Facturación ARCA Próximamente'], ['Facturación ARCA Próximamente']])
+    for (const li of renglones.flat()) {
+      expect(li.includes('points="20 6 9 17 4 12"'), li).toBe(!li.includes('Próximamente'))
+    }
+  })
+
+  it('la tarjeta de ARCA de "Todo lo que tu negocio necesita" también, y las otras dos no', () => {
+    const titulos = [...html().matchAll(/<h3 class="[^"]*product-title[^"]*">([\s\S]*?)<\/h3>/g)].map((m) => texto(m[1]))
+    expect(titulos).toEqual(['Catálogo público', 'Facturación ARCA Próximamente', 'Bot de WhatsApp'])
+  })
+
+  it('nada de la portada invita a facturar hoy', () => {
+    const salida = texto(html())
+    expect(salida).not.toMatch(/emití|facturá/i)
+    // Cada mención de ARCA que es un nombre de función va con su marca.
+    expect(salida.match(/Facturación ARCA(?! Próximamente)/g)).toBeNull()
   })
 
   it('un plan sin entrada en el catálogo sale con la lista vacía, sin romper', () => {

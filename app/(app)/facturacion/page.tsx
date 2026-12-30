@@ -32,7 +32,7 @@ export default async function Facturacion() {
 
   return (
     <>
-      <Encabezado titulo="Facturación" subtitulo="Facturá a ARCA a nombre de tu negocio" />
+      <Encabezado titulo="Facturación" subtitulo="Tus datos fiscales y la delegación en ARCA" />
       <CuerpoFacturacion
         disponible={entorno.habilitada}
         configuracion={configuracion}

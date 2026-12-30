@@ -1,4 +1,5 @@
 import type { ClavePlan } from '@/generated/prisma/enums'
+import type { LineaDePlan } from '@/lib/planes/proximamente'
 
 /**
  * Los HECHOS de la landing: qué hace el producto, para qué rubros y a qué
@@ -166,7 +167,7 @@ export function avisoDeRubro(modulos: ClaveDeModulo[]): string | null {
 export type PreciosDeLista = Partial<Record<ClavePlan, { monto: number; planId: string }>>
 
 /** Lo que da cada plan, como lo arma `incluyeDePlanes` del catálogo. */
-export type IncluyeDePlanes = Partial<Record<ClavePlan, string[]>>
+export type IncluyeDePlanes = Partial<Record<ClavePlan, LineaDePlan[]>>
 
 const LISTA = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
 
