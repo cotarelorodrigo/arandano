@@ -1,4 +1,6 @@
 import { logs, SeverityNumber, type AnyValueMap } from '@opentelemetry/api-logs'
+import { capturarError } from './captura'
+import { ERRORES_CON_DATOS, MENSAJE_OMITIDO } from './filtro'
 
 /**
  * El log de la aplicación: escribe en consola, como siempre, y además emite el
@@ -10,6 +12,9 @@ import { logs, SeverityNumber, type AnyValueMap } from '@opentelemetry/api-logs'
  * exportación la arranca `lib/observabilidad/iniciar.ts` desde
  * `instrumentation.ts`; mientras nadie la arranque, `logs.getLogger` devuelve
  * el logger no-op de la API y este módulo sólo escribe en consola.
+ *
+ * Un `log.error` con su error va además a Error Tracking (`captura.ts`), que es
+ * lo que agrupa los repetidos en un issue.
  *
  * Reemplaza a Sentry (decisión del 2026-12-03, ver
  * docs/contexto/opciones-descartadas.md): los errores no atrapados entran por
@@ -36,14 +41,6 @@ const MAX_MENSAJE = 2000
 const MAX_STACK = 4000
 
 /**
- * Los errores de validación de Prisma copian la invocación entera en el
- * mensaje —con los valores de los argumentos—, así que pueden llevar datos de
- * un cliente del local. De esos va sólo el tipo. El resto de los errores de
- * Prisma (P2002 y compañía) nombran campos, no valores.
- */
-const ERRORES_CON_DATOS = new Set(['PrismaClientValidationError'])
-
-/**
  * Los atributos de un error según las convenciones semánticas de OpenTelemetry
  * (`exception.*`), que son las que PostHog muestra como error.
  *
@@ -60,7 +57,7 @@ export function atributosDeError(error: unknown): Record<string, string> {
   const atributos: Record<string, string> = {
     'exception.type': tipo,
     'exception.message': conDatos
-      ? '[omitido: puede contener datos de la query]'
+      ? MENSAJE_OMITIDO
       : error.message.slice(0, MAX_MENSAJE),
   }
   const marcos = (error.stack ?? '')
@@ -93,6 +90,10 @@ function emitir(nivel: Nivel, mensaje: string, atributos: Atributos = {}, error?
   } catch {
     // Sin a dónde reportarlo: la línea de consola de arriba ya quedó.
   }
+
+  // Sólo los `error` que traen un error: un warn es algo previsto, y sin
+  // excepción no hay stack que agrupar.
+  if (nivel === 'error' && error !== undefined) capturarError(error, atributos)
 }
 
 export const log = {

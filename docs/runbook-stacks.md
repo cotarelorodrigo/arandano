@@ -652,6 +652,24 @@ propósito, para que rotar este token no lo ponga en rojo. El token de stage
 (`efimero-salud`) no se rota: vive en claro en `docker/compose.stage.yml` y en
 `scripts/deploy.sh` porque ese stack es efímero y nunca ve datos de clientes.
 
+### La API key de PostHog para los source maps
+
+Sin ella el deploy anda igual, pero los errores del navegador llegan minificados
+a Error Tracking y el paso 7 lo avisa. Se crea en PostHog (Settings → Personal
+API keys) con el permiso `error_tracking:write` y nada más, y va en un archivo
+**aparte** del `.env`:
+
+```bash
+install -m 600 /dev/null /srv/arandano/prod/.env.build
+# y adentro, con un editor:
+# HOG_PERSONAL_API_KEY=phx_…
+# HOG_PROJECT_ID=<el número de la URL del proyecto>
+```
+
+En `.env` NO: ese archivo entra completo al contenedor de la app por
+`env_file`, y la app no usa esta key. No está en los backups a propósito: si se
+pierde, se revoca y se crea otra.
+
 ### Rotar el token de Cloudflare
 
 `CLOUDFLARE_API_TOKEN` es con lo que Caddy resuelve el desafío DNS-01 que emite y

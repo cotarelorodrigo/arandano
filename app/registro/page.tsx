@@ -9,6 +9,7 @@ import { log } from '@/lib/observabilidad/log'
 import { PLANES } from '@/app/sitio/datos'
 import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 import { alt, contentType, size } from '@/app/opengraph-image'
+import { Seguimiento } from '@/components/observabilidad/seguimiento'
 import { MarcoDeRegistro } from './marco'
 import { FormularioDeRegistro, type PlanOfrecido } from './formulario'
 
@@ -119,6 +120,7 @@ export default async function Registro({
         planInicial={planInicial}
         limites={{ nombre: LARGO_MAXIMO_NOMBRE, claveMinima: largos.minimo, claveMaxima: largos.maximo }}
       />
+      <Seguimiento />
     </MarcoDeRegistro>
   )
 }
