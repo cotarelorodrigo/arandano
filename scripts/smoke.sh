@@ -276,6 +276,30 @@ caso_indexacion_en_apex() {
   grep -qE "<link rel=\"canonical\" href=\"${origen}/registro\"" <<<"$registro"
 }
 
+# La vista previa al compartir la portada y /registro: og:image y twitter:image
+# con el dominio público, y esa imagen respondiendo. Va contra el build de
+# producción porque ahí se ve el error que cuida: Next resuelve la imagen del
+# segmento raíz antes de conocer el metadataBase de la página y publica
+# http://localhost:… (ver app/registro/page.tsx).
+#
+# La imagen se pide a URL_BASE y no a la dirección publicada: en stage el
+# dominio no tiene por qué resolver desde donde corre esto.
+caso_imagen_social_en_apex() {
+  local origen ruta cuerpo etiqueta url imagen tipo
+  origen="https?://${DOMINIO_BASE//./\\.}(:[0-9]+)?"
+  for ruta in / /registro; do
+    cuerpo=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE$ruta") || return 1
+    for etiqueta in 'property="og:image"' 'name="twitter:image"'; do
+      url=$(sed -nE "s/.*<meta ${etiqueta} content=\"([^\"]*)\".*/\1/p" <<<"$cuerpo")
+      grep -qE "^${origen}/" <<<"$url" || return 1
+      imagen="/${url#*://*/}"
+      tipo=$(curl -fsS -o /dev/null --max-time 20 -w '%{content_type}' \
+        -H "Host: ${DOMINIO_BASE}" "$URL_BASE$imagen") || return 1
+      [[ "$tipo" == image/png* ]] || return 1
+    done
+  done
+}
+
 # Y en un local, nada de eso: ni sitemap ni canónica. Tampoco un Disallow, que
 # le impediría al buscador leer el `noindex` de la página.
 caso_indexacion_no_existe_en_tenant() {
@@ -586,6 +610,7 @@ for caso in \
   caso_registro_en_apex \
   caso_registro_no_existe_en_tenant \
   caso_indexacion_en_apex \
+  caso_imagen_social_en_apex \
   caso_indexacion_no_existe_en_tenant \
   caso_subdominio_inexistente_404 \
   caso_host_ajeno_404 \
