@@ -23,6 +23,14 @@ RUN npm run build
 # aplicar: los stacks que llegan a PostHog dirían chunks/xxx.js:1:48211. Son
 # ~46 MB; se copian sólo los .map, los chunks que el standalone no trazó no.
 RUN cd .next/server && find . -name '*.map' | tar -cf - -T - | tar -xf - -C ../standalone/.next/server
+# Los del navegador se suben a PostHog y se borran (ver el script). La API key
+# entra como secreto de BuildKit: no queda en ninguna capa ni en el historial.
+# Sin ella el build sigue y los borra igual. El ARG va acá abajo y no arriba
+# para que un SHA nuevo no invalide la capa de `npm run build`.
+ARG GIT_SHA
+RUN --mount=type=secret,id=hog_api_key,env=HOG_PERSONAL_API_KEY \
+    --mount=type=secret,id=hog_project_id,env=HOG_PROJECT_ID \
+    GIT_SHA=$GIT_SHA sh scripts/source-maps-navegador.sh .next/static
 
 # Imagen de migración: el CLI de Prisma no está en la de runtime, que sale del
 # output standalone y no lleva devDependencies. Se buildea del mismo SHA que la

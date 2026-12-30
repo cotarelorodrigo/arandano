@@ -5,6 +5,7 @@ import { sesionActual } from '@/lib/auth/sesion'
 import { destinoAlEntrar } from '@/lib/auth/destino'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
 import { piezasDeOrigen } from '@/lib/auth/origen'
+import { Seguimiento } from '@/components/observabilidad/seguimiento'
 import { FormularioLogin } from './formulario'
 import { Personaje } from '@/components/marca/personaje'
 import estilos from './persiana.module.css'
@@ -105,6 +106,7 @@ export default async function Login() {
       <div className="flex flex-1 px-[22px] py-6 lg:items-center lg:justify-center lg:p-12">
         <FormularioLogin dominio={dominio} />
       </div>
+      <Seguimiento contexto={{ tenant_id: resolucion.tenant.id }} />
     </main>
   )
 }
