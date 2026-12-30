@@ -4928,6 +4928,21 @@ Y del producto:
   - Un check de `deploy.sh` o de `verify-infra.sh` que mire que los workflows
     de Knock existan en Production: hoy es un paso a mano (1, arriba).
 
+- ~~Sitemap, línea `Sitemap` en `robots.txt` y URL canónica del sitio público
+  (ARA-3).~~ **Implementado** (2026-12-30). `app/sitemap.ts` lista a mano la
+  portada y `/registro`, que se indexa por decisión de producto; `app/robots.ts`
+  declara el sitemap sólo en el ápex; las dos páginas declaran su canónica. En
+  los subdominios no hay sitemap ni canónica, y tampoco `Disallow`: impediría
+  leer el `noindex`. Lo fijan `test/indexacion.test.ts` y dos casos de
+  `scripts/smoke.sh`.
+
+  **Al deployar**: mirar `https://arandano.app/robots.txt`, porque Cloudflare le
+  antepone su bloque al nuestro, y cargar el sitemap en Search Console.
+
+  **Pendiente**: el `og:image` de `/registro` sale con `http://localhost:…`
+  (medido con un build de producción). Ponerle `metadataBase` a la página no lo
+  arregla: la imagen es del segmento raíz y se resuelve sin esa base.
+
 ### Bloqueantes antes del primer tenant real
 
 1. **Completar el healthcheck.** El check de identidad del rol de conexión ya

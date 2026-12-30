@@ -258,6 +258,40 @@ caso_registro_no_existe_en_tenant() {
   [[ "$code" == "404" ]]
 }
 
+# Lo que un buscador ve del sitio público: el sitemap con la portada y /registro
+# (y nada más), robots.txt que lo declara, y la canónica de cada una. Protocolo
+# y puerto cambian según el stack, así que sólo se fija el dominio.
+caso_indexacion_en_apex() {
+  local origen sitemap robots portada registro
+  origen="https?://${DOMINIO_BASE//./\\.}(:[0-9]+)?"
+  sitemap=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/sitemap.xml") || return 1
+  robots=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/robots.txt") || return 1
+  portada=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/") || return 1
+  registro=$(curl -fsS --max-time 10 -H "Host: ${DOMINIO_BASE}" "$URL_BASE/registro") || return 1
+  [[ "$(grep -o '<loc>' <<<"$sitemap" | wc -l)" -eq 2 ]] || return 1
+  grep -qE "<loc>${origen}</loc>" <<<"$sitemap" || return 1
+  grep -qE "<loc>${origen}/registro</loc>" <<<"$sitemap" || return 1
+  grep -qE "^Sitemap: ${origen}/sitemap\\.xml$" <<<"$robots" || return 1
+  grep -qE "<link rel=\"canonical\" href=\"${origen}\"" <<<"$portada" || return 1
+  grep -qE "<link rel=\"canonical\" href=\"${origen}/registro\"" <<<"$registro"
+}
+
+# Y en un local, nada de eso: ni sitemap ni canónica. Tampoco un Disallow, que
+# le impediría al buscador leer el `noindex` de la página.
+caso_indexacion_no_existe_en_tenant() {
+  local codigo robots login
+  codigo=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' \
+    -H "Host: ${SUBDOMINIO_CANARIO}.${DOMINIO_BASE}" "$URL_BASE/sitemap.xml")
+  [[ "$codigo" == "404" ]] || return 1
+  robots=$(curl -fsS --max-time 10 \
+    -H "Host: ${SUBDOMINIO_CANARIO}.${DOMINIO_BASE}" "$URL_BASE/robots.txt") || return 1
+  ! grep -qiE '^(sitemap|disallow):' <<<"$robots" || return 1
+  login=$(curl -fsS --max-time 10 \
+    -H "Host: ${SUBDOMINIO_CANARIO}.${DOMINIO_BASE}" "$URL_BASE/login") || return 1
+  ! grep -q 'rel="canonical"' <<<"$login" || return 1
+  grep -q '<meta name="robots" content="noindex' <<<"$login"
+}
+
 # El ápex no tiene login, y no puede delatar nada distinto de una ruta que no
 # existe. CLAUDE.md ya tenía anotado que los casos de login entran acá cuando
 # exista el login; éste y el de arriba son los primeros.
@@ -551,6 +585,8 @@ for caso in \
   caso_login_no_existe_en_apex \
   caso_registro_en_apex \
   caso_registro_no_existe_en_tenant \
+  caso_indexacion_en_apex \
+  caso_indexacion_no_existe_en_tenant \
   caso_subdominio_inexistente_404 \
   caso_host_ajeno_404 \
   caso_tenant_no_cacheable \

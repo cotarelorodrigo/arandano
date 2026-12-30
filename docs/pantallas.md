@@ -67,11 +67,13 @@ no cambiaron; el CSS se regeneró con el mismo paso mecánico. Ver
 
 **Decisiones**
 
-- **Es la única página que se indexa.** Toda pantalla de tenant lleva
-  `robots: noindex`: un local no quiere su punto de venta en Google. Se decide
-  acá y no en un `robots.txt`, que sería el mismo archivo para el ápex y para
-  todos los subdominios — justamente la distinción que hay que hacer.
-  `test/indexacion.test.ts` lo fija.
+- **Se indexa, y junto con `/registro` son las únicas dos.** Las dos están en
+  `/sitemap.xml` (`app/sitemap.ts`, una lista escrita a mano) y cada una declara
+  su URL canónica. Toda pantalla de tenant lleva `robots: noindex`: un local no
+  quiere su punto de venta en Google. En los subdominios no hay sitemap ni
+  canónica, y `robots.txt` (`app/robots.ts`) no los bloquea con `Disallow`: un
+  buscador que no puede entrar no lee el `noindex`. `test/indexacion.test.ts`
+  lo fija.
 
 - **El héroe dejó de ser una captura y pasó a ser el producto.** Era un retrato
   estático con un pie que decía "no es una captura", y la única forma de
@@ -111,8 +113,8 @@ no cambiaron; el CSS se regeneró con el mismo paso mecánico. Ver
   la barra de progreso. Se construyó por decisión del dueño del producto,
   contra la recomendación, y la objeción vive escrita en el docblock de ese
   archivo: el revelado por sección es el patrón más repetido de las landings
-  generadas y el titular tipeado empuja el LCP de la única página que el
-  producto indexa.
+  generadas y el titular tipeado empuja el LCP de la portada, que el producto
+  indexa.
 
   Tres defensas la hacen tolerable, y las tres tienen caso propio en
   `app/sitio/movimiento.test.tsx`: **el texto del titular viaja completo en el
@@ -174,7 +176,7 @@ no cambiaron; el CSS se regeneró con el mismo paso mecánico. Ver
 
 - **El video es un `.mp4` propio, no un embed.** `public/video/presentacion.mp4`
   con `preload="none"`: no baja un byte hasta el click, y no mete scripts de
-  YouTube o Vimeo en la única página que se indexa. La capa del póster es un
+  YouTube o Vimeo en la portada, que se indexa. La capa del póster es un
   botón opaco que tapa los controles nativos hasta el primer click; sin
   JavaScript un `<noscript>` la esconde junto con los capítulos y queda el
   reproductor nativo. El copy dice lo que el video tiene (36 segundos), no lo
@@ -380,6 +382,9 @@ dominio ajeno da 404.
 
 **Decisiones**
 
+- **Se indexa** (decisión de producto, 2026-12-30): está en `/sitemap.xml` y su
+  canónica es `/registro`, sin el `?plan=<id>` de las tarjetas de la landing.
+  `/registro/confirmar` no: lleva un token en la URL.
 - **Sale de Juice 1:1** (`docs/diseno/registro/registro.html`), como la
   landing: `app/registro/registro.module.css` es su `<style>` con el alcance
   colgado de `.registro`, y está exceptuado de la escala en

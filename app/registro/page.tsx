@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { tenantDelRequest } from '@/lib/tenant/desde-request'
-import { piezasDeOrigen } from '@/lib/auth/origen'
+import { origenDelApex, piezasDeOrigen } from '@/lib/auth/origen'
 import { preciosDePlanes } from '@/lib/suscripcion/precios'
 import { largosDeClave } from '@/lib/registro/clave'
 import { LARGO_MAXIMO_NOMBRE } from '@/lib/registro/registrar'
@@ -16,9 +16,27 @@ import { FormularioDeRegistro, type PlanOfrecido } from './formulario'
 // test/prerender.test.ts para toda página.
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Crear tu negocio — Arándano',
-  description: `Probá Arándano ${DIAS_DE_TRIAL} días gratis, sin tarjeta.`,
+/**
+ * Se indexa, junto con la portada (ver app/sitemap.ts). La canónica junta en
+ * una sola página las variantes `?plan=<id>` que enlaza la landing.
+ *
+ * Fuera del ápex esta ruta es un 404: ni canónica ni base, que serían las de
+ * otro dominio.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const textos: Metadata = {
+    title: 'Crear tu negocio — Arándano',
+    description: `Probá Arándano ${DIAS_DE_TRIAL} días gratis, sin tarjeta.`,
+  }
+
+  const resolucion = await tenantDelRequest()
+  if (resolucion.tipo !== 'apex') return textos
+
+  return {
+    ...textos,
+    metadataBase: new URL(await origenDelApex()),
+    alternates: { canonical: '/registro' },
+  }
 }
 
 /**

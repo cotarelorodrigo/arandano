@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 
 const tenantDelRequest = vi.fn()
 vi.mock('@/lib/tenant/desde-request', () => ({
@@ -12,10 +14,26 @@ vi.mock('next/headers', () => ({
   headers: async () => new Headers({ 'x-forwarded-proto': cabeceras.proto }),
 }))
 
+const notFound = vi.fn(() => {
+  throw new Error('NEXT_NOT_FOUND')
+})
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  notFound: () => notFound(),
+}))
+
+// Todo lo que no es el ápex. El sitemap y la canónica son sólo de él.
+const FUERA_DEL_APEX = [
+  ['un local', { tipo: 'tenant', subdominio: 'flor', tenant: { id: 'x', nombre: 'Flor', estado: 'TRIAL' } }],
+  ['un subdominio inexistente', { tipo: 'inexistente', subdominio: 'nadie' }],
+  ['un subdominio reservado', { tipo: 'reservado', subdominio: 'www' }],
+  ['un dominio ajeno', { tipo: 'ajeno' }],
+] as const
+
 /**
  * Un local no quiere su punto de venta en Google, y hasta este ciclo nada lo
- * impedía. La regla es simple y este archivo la sostiene: el ápex se indexa,
- * todo lo que sea de un tenant no.
+ * impedía. La regla es simple y este archivo la sostiene: las páginas públicas
+ * del ápex (la portada y /registro) se indexan, todo lo que sea de un tenant no.
  */
 describe('indexación', () => {
   beforeEach(() => {
@@ -90,4 +108,111 @@ describe('indexación', () => {
     const { metadata } = await import('@/app/login/page')
     expect(metadata.robots).toMatchObject({ index: false })
   })
+})
+
+describe('URL canónica', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    tenantDelRequest.mockReset()
+    process.env.DOMINIO_BASE = 'arandano.app'
+  })
+
+  it('la portada declara la suya', async () => {
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const { generateMetadata } = await import('@/app/page')
+    expect((await generateMetadata()).alternates?.canonical).toBe('/')
+  })
+
+  // `?plan=<id>` (las tarjetas de la landing) son la misma página: sin la
+  // canónica, cada plan es una URL duplicada para un buscador.
+  it('/registro declara la suya, contra el dominio del ápex, y se indexa', async () => {
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const { generateMetadata } = await import('@/app/registro/page')
+    const meta = await generateMetadata()
+    expect(meta.alternates?.canonical).toBe('/registro')
+    expect(meta.metadataBase).toEqual(new URL('https://arandano.app'))
+    expect(meta.robots).toBeUndefined()
+    expect(meta.title).toBe('Crear tu negocio — Arándano')
+    expect(meta.description).toContain('gratis, sin tarjeta')
+  })
+
+  it.each(FUERA_DEL_APEX)('%s no declara ninguna', async (_, resolucion) => {
+    tenantDelRequest.mockResolvedValue(resolucion)
+    const portada = await import('@/app/page')
+    const registro = await import('@/app/registro/page')
+    expect((await portada.generateMetadata()).alternates).toBeUndefined()
+    expect((await registro.generateMetadata()).alternates).toBeUndefined()
+  })
+
+  // En el layout raíz la heredarían los locales, y cada uno declararía que su
+  // versión canónica es la portada de Arándano.
+  it('el layout raíz no declara ninguna: la heredarían los subdominios', () => {
+    const fuente = readFileSync(path.join(process.cwd(), 'app/layout.tsx'), 'utf8')
+    expect(fuente).not.toMatch(/canonical|alternates/)
+  })
+})
+
+describe('/sitemap.xml', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    tenantDelRequest.mockReset()
+    process.env.DOMINIO_BASE = 'arandano.app'
+  })
+
+  // Lista exacta y no "contiene": una página privada o de prueba que se cuele
+  // tiene que romper acá.
+  it('en el ápex lista la portada y /registro, y nada más', async () => {
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const { default: sitemap } = await import('@/app/sitemap')
+    expect((await sitemap()).map((entrada) => entrada.url)).toEqual([
+      'https://arandano.app',
+      'https://arandano.app/registro',
+    ])
+  })
+
+  it.each(FUERA_DEL_APEX)('404 en %s', async (_, resolucion) => {
+    tenantDelRequest.mockResolvedValue(resolucion)
+    const { default: sitemap } = await import('@/app/sitemap')
+    await expect(sitemap()).rejects.toThrow('NEXT_NOT_FOUND')
+  })
+})
+
+describe('/robots.txt', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    tenantDelRequest.mockReset()
+    process.env.DOMINIO_BASE = 'arandano.app'
+  })
+
+  it('en el ápex declara el sitemap', async () => {
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const { default: robots } = await import('@/app/robots')
+    expect(await robots()).toEqual({
+      rules: { userAgent: '*', allow: '/' },
+      sitemap: 'https://arandano.app/sitemap.xml',
+    })
+  })
+
+  // Sin Disallow a propósito: un buscador que no puede entrar no lee el
+  // `noindex` de la página, y puede listar la URL igual.
+  it.each(FUERA_DEL_APEX)('en %s no declara sitemap ni bloquea nada', async (_, resolucion) => {
+    tenantDelRequest.mockResolvedValue(resolucion)
+    const { default: robots } = await import('@/app/robots')
+    expect(await robots()).toEqual({ rules: { userAgent: '*', allow: '/' } })
+  })
+})
+
+// Sin esto Next los resuelve en el build, donde no hay Host ni DOMINIO_BASE.
+it.each(['app/sitemap.ts', 'app/robots.ts'])('%s declara force-dynamic', (archivo) => {
+  const fuente = readFileSync(path.join(process.cwd(), archivo), 'utf8')
+  expect(fuente).toContain("export const dynamic = 'force-dynamic'")
+})
+
+// `npm test` no corre scripts/smoke.sh: esto evita que los casos se pierdan.
+it('el smoke test del deploy cubre sitemap, robots y canónica en los dos hosts', () => {
+  const smoke = readFileSync(path.join(process.cwd(), 'scripts/smoke.sh'), 'utf8')
+  for (const caso of ['caso_indexacion_en_apex', 'caso_indexacion_no_existe_en_tenant']) {
+    expect(smoke).toMatch(new RegExp(`^${caso}\\(\\) \\{`, 'm'))
+    expect(smoke).toMatch(new RegExp(`^  ${caso} \\\\$`, 'm'))
+  }
 })
