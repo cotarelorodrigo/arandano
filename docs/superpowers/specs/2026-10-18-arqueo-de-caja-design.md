@@ -159,7 +159,7 @@ eligió la opción más conservadora.
   versión `findFirst` + `create`.
 - **La ventana del turno abierto no tiene cota superior** (`creadoEn >=
   abiertaEn`, sin `< ahora`): sólo se calcula para la caja abierta, y una cota
-  con el reloj del proceso contra el `now()` de Postgres no compra nada. Un
+  `< ahora` no compra nada. Un
   COBRO concurrente con el cierre no toma el lock (`crearVenta` no toca la
   caja, y eso no cambia): una venta que commitea después del recálculo con un
   `creado_en` anterior al cierre no queda en el esperado de nadie. Es una
@@ -227,11 +227,11 @@ eligió la opción más conservadora.
   estaba fuera de alcance): un pago en efectivo en dólares con vuelto en pesos
   suma los dólares entregados y no resta los pesos del vuelto, así que el
   arqueo muestra "sobran US$ …" y "faltan $ …" a la vez.
-- **`cerradaEn` sale del reloj del proceso** (`new Date()` en `cerrarCaja`), y
-  `abierta_en`, `creado_en` de ventas, pagos y movimientos del `now()` de
-  Postgres. Pasarlo al reloj de la base no es trivial con operaciones de
-  modelo de Prisma (no hay un `now()` en `data` sin `$executeRaw`, que este
-  módulo evita). Los dos contenedores leen el reloj del mismo host, y el
+- **`cerradaEn` sale del reloj del proceso** (`new Date()` en `cerrarCaja`),
+  igual que `abierta_en` y el `creado_en` de ventas, pagos y movimientos:
+  Prisma resuelve `@default(now())` en Node (corregido en ARA-8; acá decía que
+  los escribía Postgres). La que sale del `now()` de Postgres es `anulada_en`
+  (`lib/ventas/anular.ts`). Los dos contenedores leen el reloj del mismo host, y el
   esperado no depende de esa marca: se calcula sin cota superior. Sí la usan
   `/caja` (filtro por fecha de cierre) y la ventana de las anulaciones entre
   turnos, donde un desfase de milisegundos no cambia nada práctico.

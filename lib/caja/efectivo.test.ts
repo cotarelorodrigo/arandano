@@ -64,31 +64,40 @@ type PagoCrudo = {
   monto: string
   // El `creado_en` del pago, por defecto el de la venta. Distinto sólo para
   // simular una edición, que recrea los pagos con `creadoEn = ahora`.
-  creadoEn?: string
+  creadoEn?: Date
 }
 
+const MINUTO = 60_000
+const HORA = 60 * MINUTO
+const DIA = 24 * HORA
+
 /**
- * Una venta con sus pagos, insertada cruda. `creadoEn` y `anuladaEn` son
- * expresiones SQL relativas a `now()` (`"now() - interval '2 hours'"`), que es
- * el mismo reloj con el que Postgres escribe `abierta_en`.
+ * Un instante relativo a ahora, con el reloj del PROCESO: es el que usa
+ * `abierta_en` (Prisma resuelve `@default(now())` en Node y lo manda como
+ * parámetro) y también `cerrada_en`. Ninguna fecha de este archivo sale del
+ * `now()` de Postgres: en Docker para Mac ese reloj va unos milisegundos
+ * atrás, y una venta recién insertada caía antes de la apertura (ARA-8).
  */
+const hace = (ms: number) => new Date(Date.now() - ms)
+
+/** Una venta con sus pagos, insertada cruda, con las fechas que se le pasen. */
 async function venta(
   tenantId: string,
   usuarioId: string,
   pagos: PagoCrudo[],
-  { creadoEn = 'now()', anuladaEn = 'NULL' }: { creadoEn?: string; anuladaEn?: string } = {},
+  { creadoEn = new Date(), anuladaEn = null }: { creadoEn?: Date; anuladaEn?: Date | null } = {},
 ): Promise<string> {
   const { rows } = await owner.query(
     `INSERT INTO ventas (id, tenant_id, numero, usuario_id, total, anulada_en, creado_en)
-     VALUES (gen_random_uuid(), $1, $2, $3, 0, ${anuladaEn}, ${creadoEn}) RETURNING id`,
-    [tenantId, proximoNumero++, usuarioId],
+     VALUES (gen_random_uuid(), $1, $2, $3, 0, $4, $5) RETURNING id`,
+    [tenantId, proximoNumero++, usuarioId, anuladaEn, creadoEn],
   )
   const ventaId = rows[0].id
   for (const p of pagos) {
     await owner.query(
       `INSERT INTO pagos (id, tenant_id, venta_id, medio, moneda, monto, cotizacion, creado_en)
-       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, 1, ${p.creadoEn ?? creadoEn})`,
-      [tenantId, ventaId, p.medio ?? 'EFECTIVO', p.moneda ?? 'ARS', p.monto],
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, 1, $6)`,
+      [tenantId, ventaId, p.medio ?? 'EFECTIVO', p.moneda ?? 'ARS', p.monto, p.creadoEn ?? creadoEn],
     )
   }
   return ventaId
@@ -192,7 +201,7 @@ describe('el cobrado del turno', () => {
   })
 
   it('sólo las ventas de la ventana: una creada antes de abrir no suma', async () => {
-    await venta(tenantA, usuarioA, [{ monto: '9999' }], { creadoEn: "now() - interval '2 hours'" })
+    await venta(tenantA, usuarioA, [{ monto: '9999' }], { creadoEn: hace(2 * HORA) })
     await mod.abrirCaja(tenantA, usuarioA, '0')
     await venta(tenantA, usuarioA, [{ monto: '100' }])
     expect((await actual(tenantA)).cobrado.ars).toBe('100.00')
@@ -200,7 +209,7 @@ describe('el cobrado del turno', () => {
 
   it('una venta creada y anulada en el mismo turno no suma', async () => {
     await mod.abrirCaja(tenantA, usuarioA, '0')
-    await venta(tenantA, usuarioA, [{ monto: '700' }], { anuladaEn: 'now()' })
+    await venta(tenantA, usuarioA, [{ monto: '700' }], { anuladaEn: new Date() })
     await venta(tenantA, usuarioA, [{ monto: '100' }])
     const e = await actual(tenantA)
     expect(e.cobrado.ars).toBe('100.00')
@@ -209,12 +218,12 @@ describe('el cobrado del turno', () => {
   })
 
   it('una venta de un turno anterior anulada en éste resta: la plata sale de este cajón', async () => {
-    await venta(tenantA, usuarioA, [{ monto: '800' }], { creadoEn: "now() - interval '1 day'" })
+    await venta(tenantA, usuarioA, [{ monto: '800' }], { creadoEn: hace(DIA) })
     // Abre DESPUÉS de la venta y la anulación cae dentro del turno. Se anula
     // con un UPDATE posterior a la apertura para que `anulada_en` quede
     // adentro de la ventana con el mismo reloj que `abierta_en`.
     await mod.abrirCaja(tenantA, usuarioA, '1000')
-    await owner.query(`UPDATE ventas SET anulada_en = now() WHERE tenant_id = $1`, [tenantA])
+    await owner.query('UPDATE ventas SET anulada_en = $2 WHERE tenant_id = $1', [tenantA, new Date()])
     const e = await actual(tenantA)
     expect(e.devuelto.ars).toBe('800.00')
     expect(e.cobrado.ars).toBe('0.00')
@@ -228,19 +237,19 @@ describe('el cobrado del turno', () => {
     // Turno A, cerrado hace una hora, con una venta adentro.
     const { rows } = await owner.query(
       `INSERT INTO cajas (id, tenant_id, abierta_en, abierta_por_id, saldo_inicial, cerrada_en, cerrada_por_id, creado_en)
-       VALUES (gen_random_uuid(), $1, now() - interval '3 hours', $2, 0, now() - interval '1 hour', $2, now())
+       VALUES (gen_random_uuid(), $1, $3, $2, 0, $4, $2, $3)
        RETURNING id`,
-      [tenantA, usuarioA],
+      [tenantA, usuarioA, hace(3 * HORA), hace(HORA)],
     )
     expect(rows).toHaveLength(1)
     await venta(tenantA, usuarioA, [{ monto: '800' }], {
-      creadoEn: "now() - interval '2 hours'",
-      anuladaEn: "now() - interval '30 minutes'",
+      creadoEn: hace(2 * HORA),
+      anuladaEn: hace(30 * MINUTO),
     })
     // Una venta creada Y anulada en el hueco nunca estuvo en un cajón contado.
     await venta(tenantA, usuarioA, [{ monto: '50' }], {
-      creadoEn: "now() - interval '40 minutes'",
-      anuladaEn: "now() - interval '20 minutes'",
+      creadoEn: hace(40 * MINUTO),
+      anuladaEn: hace(20 * MINUTO),
     })
     await mod.abrirCaja(tenantA, usuarioA, '1000')
     const e = await actual(tenantA)
@@ -250,8 +259,8 @@ describe('el cobrado del turno', () => {
 
   it('una venta de un turno anterior anulada ANTES de abrir éste no toca este cajón', async () => {
     await venta(tenantA, usuarioA, [{ monto: '800' }], {
-      creadoEn: "now() - interval '1 day'",
-      anuladaEn: "now() - interval '1 hour'",
+      creadoEn: hace(DIA),
+      anuladaEn: hace(HORA),
     })
     await mod.abrirCaja(tenantA, usuarioA, '1000')
     expect((await actual(tenantA)).devuelto.ars).toBe('0.00')
@@ -262,8 +271,8 @@ describe('el cobrado del turno', () => {
   // ahora. Filtrando por el pago, corregir hoy una venta de ayer metía su
   // efectivo en el cajón de hoy.
   it('una venta de otro turno editada durante éste no se mueve de turno', async () => {
-    await venta(tenantA, usuarioA, [{ monto: '5000', creadoEn: "now() + interval '1 minute'" }], {
-      creadoEn: "now() - interval '1 day'",
+    await venta(tenantA, usuarioA, [{ monto: '5000', creadoEn: hace(-MINUTO) }], {
+      creadoEn: hace(DIA),
     })
     await mod.abrirCaja(tenantA, usuarioA, '0')
     expect((await actual(tenantA)).cobrado.ars).toBe('0.00')
@@ -381,8 +390,8 @@ describe('la apertura sugerida', () => {
     await mod.cerrarCaja(tenantA, usuarioA, { contadoArs: '5000' })
     await mod.abrirCaja(tenantA, usuarioA, '5000')
     await owner.query(
-      `UPDATE cajas SET cerrada_en = now(), cerrada_por_id = $2 WHERE tenant_id = $1 AND cerrada_en IS NULL`,
-      [tenantA, usuarioA],
+      `UPDATE cajas SET cerrada_en = $3, cerrada_por_id = $2 WHERE tenant_id = $1 AND cerrada_en IS NULL`,
+      [tenantA, usuarioA, new Date()],
     )
     expect(await mod.aperturaSugerida(tenantA)).toBeNull()
   })

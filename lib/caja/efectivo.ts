@@ -67,10 +67,11 @@ function restar(a: Totales, b: Totales): Totales {
  * **La ventana es `[abiertaEn, ahora)` y no lleva cota superior**, a propósito:
  * sólo se calcula para la caja ABIERTA (la del cierre todavía lo está adentro
  * de su transacción hasta el commit), y para una caja abierta "todo lo creado
- * desde que abrió" ES el turno. Una cota `lt: new Date()` metería el reloj del
- * proceso contra el `now()` de Postgres, que es quien escribe `creado_en`, sin
- * comprar nada. Una caja cerrada no se recalcula: su esperado es el que quedó
- * guardado.
+ * desde que abrió" ES el turno. Una cota `lt: new Date()` no compraría nada.
+ * `abierta_en` y `creado_en` salen del reloj del proceso (Prisma resuelve
+ * `@default(now())` en Node); `anulada_en`, del `now()` de Postgres
+ * (lib/ventas/anular.ts). Una caja cerrada no se recalcula: su esperado es el
+ * que quedó guardado.
  *
  * **Las cuatro decisiones del cobrado, una por cláusula del `where`:**
  *
