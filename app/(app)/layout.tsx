@@ -130,6 +130,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
         medir="pantallas"
         contexto={{
           tenant_id: sesion.tenant.id,
+          usuario_id: sesion.usuario.id,
           rol: sesion.usuario.rol,
           plan: funciones.plan,
           // Para sacarlo de los tableros: es nuestro, no un cliente.

@@ -10,7 +10,16 @@
 import type { PostHog } from 'posthog-js'
 import { filtrarEvento, patronDeRuta } from './filtro'
 
-export type Contexto = { tenant_id?: string; rol?: string; plan?: string; canario?: boolean; version?: string }
+export type Contexto = {
+  tenant_id?: string
+  /** El id interno, nunca el email ni el nombre. Va aparte y no como
+   *  `distinct_id`, que es el local: así "usuarios" en PostHog sigue siendo "locales". */
+  usuario_id?: string
+  rol?: string
+  plan?: string
+  canario?: boolean
+  version?: string
+}
 export type Configuracion = { clave: string; host: string; contexto: Contexto }
 
 /** Por carga de página: un error dentro de un intervalo no puede vaciar la cuota. */

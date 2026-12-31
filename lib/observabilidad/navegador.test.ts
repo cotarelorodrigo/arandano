@@ -66,6 +66,17 @@ describe('errores del navegador', () => {
     expect(posthog.captureException).toHaveBeenCalledTimes(MAX_POR_CARGA)
   })
 
+  it('el usuario va como propiedad y el identificado sigue siendo el local', async () => {
+    const { iniciarEnNavegador, opcionesDePosthog, registrarEvento } = await modulo()
+    const config = { ...CONFIG, contexto: { ...CONFIG.contexto, usuario_id: 'u1' } }
+    expect(opcionesDePosthog(config)).toMatchObject({ bootstrap: { distinctID: 't1' }, person_profiles: 'never' })
+    iniciarEnNavegador(config)
+    cuandoPueda()
+    await vi.waitFor(() => expect(posthog.init).toHaveBeenCalled())
+    registrarEvento('pantalla_vista')
+    expect(posthog.capture.mock.calls[0][1]).toMatchObject({ tenant_id: 't1', usuario_id: 'u1' })
+  })
+
   it('no captura nada solo ni guarda nada en el navegador', async () => {
     const { opcionesDePosthog } = await modulo()
     expect(opcionesDePosthog(CONFIG)).toMatchObject({

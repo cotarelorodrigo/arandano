@@ -37,6 +37,8 @@ describe('Seguimiento', () => {
   it('las pantallas se miden sólo en la plataforma, y el canario va marcado', () => {
     const layout = readFileSync('app/(app)/layout.tsx', 'utf8')
     expect(layout).toMatch(/medir="pantallas"/)
+    expect(layout).toMatch(/usuario_id: sesion\.usuario\.id/)
+    expect(layout.slice(layout.indexOf('<Seguimiento'))).not.toMatch(/usuario\.(email|nombre)/)
     expect(layout).toMatch(/canario: sesion\.subdominio === process\.env\.TENANT_CANARIO_SUBDOMINIO/)
   })
 

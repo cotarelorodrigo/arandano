@@ -151,10 +151,10 @@ describe('filtrarEvento', () => {
   })
 
   it('una pantalla vista no lleva la URL, que ya es la de la pantalla siguiente', () => {
-    const propias = { pantalla: '/clientes/[id]', segundos: 12, tramo: 1, plan: 'Negocio', rol: 'DUENO', canario: false }
+    const propias = { pantalla: '/clientes/[id]', segundos: 12, tramo: 1, plan: 'Negocio', rol: 'DUENO', canario: false, usuario_id: 'u1' }
     const evento = filtrarEvento({
       event: 'pantalla_vista',
-      properties: { ...propias, $pathname: '/ventas/0198c1', $current_url: 'https://flor.arandano.app/ventas/0198c1' },
+      properties: { ...propias, email: 'flor@a.com', nombre: 'Flor', $pathname: '/ventas/0198c1', $current_url: 'https://flor.arandano.app/ventas/0198c1' },
     })!
     expect(evento.properties).toEqual(propias)
   })

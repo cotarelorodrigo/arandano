@@ -5,7 +5,8 @@
  * (`iniciar-errores.ts`), así que no importa nada de ninguno de los dos.
  *
  * La regla que cuida: a un tercero no viajan datos de los clientes de un local
- * (nombre, DNI, CUIT, teléfono). Ids de tenant sí.
+ * (nombre, DNI, CUIT, teléfono), ni el email o el nombre de quien lo usa. Ids de
+ * tenant y de usuario sí.
  */
 
 const MAX_MENSAJE = 2000
@@ -146,7 +147,7 @@ const PROPIEDADES = [
   '$host', '$referring_domain',
   // Lo nuestro.
   'clic', 'lugar', 'plan', 'segundos', 'tramo', 'canario',
-  'pantalla', 'tenant_id', 'rol', 'version', 'origen',
+  'pantalla', 'tenant_id', 'usuario_id', 'rol', 'version', 'origen',
   'http.request.method', 'http.route', 'next.route_type',
 ] as const
 
