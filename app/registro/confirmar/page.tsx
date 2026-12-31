@@ -71,7 +71,7 @@ export default async function Confirmar({
       ) : (
         <LinkVencido />
       )}
-      <Seguimiento sitio />
+      <Seguimiento medir="sitio" />
     </MarcoDeRegistro>
   )
 }

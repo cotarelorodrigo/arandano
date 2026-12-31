@@ -120,7 +120,7 @@ export default async function Registro({
         planInicial={planInicial}
         limites={{ nombre: LARGO_MAXIMO_NOMBRE, claveMinima: largos.minimo, claveMaxima: largos.maximo }}
       />
-      <Seguimiento sitio />
+      <Seguimiento medir="sitio" />
     </MarcoDeRegistro>
   )
 }

@@ -33,7 +33,9 @@ locales.
 - **La clave llega en runtime** desde el servidor, no como `NEXT_PUBLIC_*`: la
   misma imagen corre en stage y en prod, y sólo prod declara la clave.
 - **El id distinto es el local** (`tenant_id`), no la persona: "usuarios
-  afectados" en PostHog se lee como "locales afectados".
+  afectados" en PostHog se lee como "locales afectados". La persona va aparte,
+  como `usuario_id` (el id interno, nunca el email ni el nombre), sólo desde la
+  plataforma.
 - **Un error de servidor se reporta una vez.** El navegador no repite los que
   traen `digest`, que ya salieron por `onRequestError`.
 - **`app/global-error.tsx` sí, `app/(app)/error.tsx` no**: taparía el marcador del

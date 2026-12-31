@@ -110,6 +110,7 @@ describe('funcionesDelLocal', () => {
     expect(f.limite('usuarios')).toBeNull()
     expect(f.recortes).toEqual([])
     expect(f.disponibleEn('arca')).toBeNull()
+    expect(f.plan).toBe('Exento')
     expect(prismaParaTenant).not.toHaveBeenCalled()
     expect(connect).not.toHaveBeenCalled()
     expect(query).not.toHaveBeenCalled()
@@ -131,6 +132,7 @@ describe('funcionesDelLocal', () => {
     expect(f.tiene('bot')).toBe(false)
     expect(f.tiene('arca')).toBe(false)
     expect(f.limite('usuarios')).toBe(3)
+    expect(f.plan).toBe('Básico')
   })
 
   it('la excepción le gana al plan, para arriba y para abajo', async () => {
@@ -163,6 +165,8 @@ describe('funcionesDelLocal', () => {
     const f = await mod.funcionesDelLocal(local(t, null), HOY)
     expect(f.tiene('arca')).toBe(true)
     expect(f.limite('usuarios')).toBe(15)
+    // Prueba lo del Profesional, pero no lo eligió: en la analítica no es uno.
+    expect(f.plan).toBe('Prueba')
   })
 
   it('falta la fila de una función: interruptor false, cantidad 0', async () => {

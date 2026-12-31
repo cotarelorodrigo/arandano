@@ -5,7 +5,8 @@
  * (`iniciar-errores.ts`), así que no importa nada de ninguno de los dos.
  *
  * La regla que cuida: a un tercero no viajan datos de los clientes de un local
- * (nombre, DNI, CUIT, teléfono). Ids de tenant sí.
+ * (nombre, DNI, CUIT, teléfono), ni el email o el nombre de quien lo usa. Ids de
+ * tenant y de usuario sí.
  */
 
 const MAX_MENSAJE = 2000
@@ -124,6 +125,8 @@ const EVENTOS: ReadonlySet<string> = new Set([
   '$exception',
   // El sitio público (ver sitio.ts).
   '$pageview', 'clic_sitio', 'lead_enviado', 'registro_enviado',
+  // Las pantallas de la plataforma (ver pantallas.ts).
+  'pantalla_vista',
 ])
 
 /** Las escribe quien arma el link, así que pueden traer cualquier cosa. */
@@ -143,8 +146,8 @@ const PROPIEDADES = [
   // De dónde vino la visita: el dominio, nunca la URL entera (`$referrer`).
   '$host', '$referring_domain',
   // Lo nuestro.
-  'clic', 'lugar', 'plan',
-  'pantalla', 'tenant_id', 'rol', 'version', 'origen',
+  'clic', 'lugar', 'plan', 'segundos', 'tramo', 'canario',
+  'pantalla', 'tenant_id', 'usuario_id', 'rol', 'version', 'origen',
   'http.request.method', 'http.route', 'next.route_type',
 ] as const
 
@@ -161,6 +164,11 @@ export function filtrarEvento<T extends { event: string; properties?: Record<str
     const properties = elegir(crudas, PROPIEDADES)
     if (typeof crudas.$current_url === 'string') properties.$current_url = limpiarUrl(crudas.$current_url)
     if (typeof crudas.$pathname === 'string') properties.$pathname = patronDeRuta(crudas.$pathname)
+    if (evento.event === 'pantalla_vista') {
+      // Sale al dejar la pantalla: la URL ya es la de la siguiente.
+      delete properties.$pathname
+      delete properties.$current_url
+    }
     for (const utm of UTM) {
       if (typeof crudas[utm] === 'string') properties[utm] = limpiarTexto(crudas[utm]).slice(0, MAX_UTM)
     }
