@@ -30,12 +30,20 @@ describe('Seguimiento', () => {
   ])(
     'está montado en %s',
     (archivo) => {
-      expect(readFileSync(archivo, 'utf8')).toMatch(/<Seguimiento[ /]/)
+      expect(readFileSync(archivo, 'utf8')).toMatch(/<Seguimiento[\s/]/)
     },
   )
 
+  it('las pantallas se miden sólo en la plataforma, y el canario va marcado', () => {
+    const layout = readFileSync('app/(app)/layout.tsx', 'utf8')
+    expect(layout).toMatch(/medir="pantallas"/)
+    expect(layout).toMatch(/usuario_id: sesion\.usuario\.id/)
+    expect(layout.slice(layout.indexOf('<Seguimiento'))).not.toMatch(/usuario\.(email|nombre)/)
+    expect(layout).toMatch(/canario: sesion\.subdominio === process\.env\.TENANT_CANARIO_SUBDOMINIO/)
+  })
+
   it('la analítica del sitio va sólo en las páginas públicas, nunca en las de un local', () => {
-    const conSitio = (archivo: string) => /<Seguimiento sitio \/>/.test(readFileSync(archivo, 'utf8'))
+    const conSitio = (archivo: string) => /medir="sitio"/.test(readFileSync(archivo, 'utf8'))
     for (const a of ['app/page.tsx', 'app/registro/page.tsx', 'app/registro/confirmar/page.tsx']) expect(conSitio(a)).toBe(true)
     for (const a of ['app/(app)/layout.tsx', 'app/login/page.tsx', 'app/suscripcion/layout.tsx']) expect(conSitio(a)).toBe(false)
   })

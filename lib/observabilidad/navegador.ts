@@ -10,12 +10,22 @@
 import type { PostHog } from 'posthog-js'
 import { filtrarEvento, patronDeRuta } from './filtro'
 
-export type Contexto = { tenant_id?: string; rol?: string; version?: string }
+export type Contexto = {
+  tenant_id?: string
+  /** El id interno, nunca el email ni el nombre. Va aparte y no como
+   *  `distinct_id`, que es el local: así "usuarios" en PostHog sigue siendo "locales". */
+  usuario_id?: string
+  rol?: string
+  plan?: string
+  canario?: boolean
+  version?: string
+}
 export type Configuracion = { clave: string; host: string; contexto: Contexto }
 
 /** Por carga de página: un error dentro de un intervalo no puede vaciar la cuota. */
 export const MAX_POR_CARGA = 20
-export const MAX_EVENTOS_POR_CARGA = 50
+/** Por minuto y no por carga: un mostrador deja la aplicación abierta todo el día. */
+export const MAX_EVENTOS_POR_MINUTO = 50
 
 /** Lo que espera a que cargue el SDK. */
 type Envio = (posthog: PostHog) => void
@@ -25,6 +35,7 @@ let contexto: Contexto = {}
 let iniciado = false
 let reportados = 0
 let registrados = 0
+let minuto = 0
 let pendientes: Envio[] = []
 
 /** Ruido conocido, sin nada que arreglar de nuestro lado. */
@@ -56,15 +67,21 @@ export function reportarError(error: unknown): void {
  * Un evento de uso. Tiene que estar en `EVENTOS` de filtro.ts, y cada propiedad
  * en `PROPIEDADES`: si no, no sale. Sin la clave (dev, stage) no hace nada.
  *
- * `alSalir`: el clic lleva a otra página, así que no puede esperar al próximo lote.
+ * `alSalir`: la página se va, así que no puede esperar al próximo lote.
  */
 export function registrarEvento(
   nombre: string,
-  propiedades: Record<string, string> = {},
+  propiedades: Record<string, string | number> = {},
   { alSalir = false }: { alSalir?: boolean } = {},
 ): void {
   try {
-    if (!iniciado || ++registrados > MAX_EVENTOS_POR_CARGA) return
+    if (!iniciado) return
+    const ahora = Math.floor(Date.now() / 60_000)
+    if (ahora !== minuto) {
+      minuto = ahora
+      registrados = 0
+    }
+    if (++registrados > MAX_EVENTOS_POR_MINUTO) return
     const pantalla = patronDeRuta(window.location.pathname)
     enviar((posthog) =>
       posthog.capture(

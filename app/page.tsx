@@ -92,7 +92,7 @@ function PaginaApex({
   return (
     <>
       <Landing base={base} whatsapp={whatsapp} precios={precios} incluye={incluye} />
-      <Seguimiento sitio />
+      <Seguimiento medir="sitio" />
     </>
   )
 }

@@ -19,6 +19,8 @@ export type Interruptor = (typeof INTERRUPTORES)[number]
 export type Cantidad = (typeof CANTIDADES)[number]
 
 export type FuncionesDelLocal = {
+  /** Nombre del plan; 'Prueba' sin plan elegido, 'Exento' si no paga. Para la analítica. */
+  plan: string
   tiene(f: Interruptor): boolean
   limite(f: Cantidad): number | null // null = ilimitado
   disponibleEn(f: Interruptor): string | null // nombre del plan activo más barato que la tiene
@@ -68,6 +70,7 @@ export function resolver(entrada: {
  *  por todos los requests de todos los exentos, y un llamador que lo tocara
  *  se lo cambiaría a todos. */
 const TODO: FuncionesDelLocal = Object.freeze({
+  plan: 'Exento',
   ...resolver({ exento: true, valoresDelPlan: new Map(), excepciones: new Map() }),
   disponibleEn: () => null,
   planConMasDe: () => null,
@@ -165,6 +168,7 @@ export async function funcionesDelLocal(
   // Por función, el valor vigente de cada plan activo, del más barato al más caro.
   const porPlanActivo = new Map<string, ValorDePlan[]>()
   const recortes: FuncionesDelLocal['recortes'] = []
+  let nombreDelPlan = 'Prueba'
 
   for (const funcion of catalogo) {
     if (!CLAVES.has(funcion.clave)) continue
@@ -183,6 +187,7 @@ export async function funcionesDelLocal(
       const vigente = laVigente(filas, ahora)
       if (plan.activo && vigente) activos.push({ nombre: plan.nombre, orden: plan.orden, valor: vigente.valor })
       if (!esDelLocal(plan)) continue
+      if (tenant.planId) nombreDelPlan = plan.nombre
       if (vigente) valoresDelPlan.set(funcion.clave, vigente.valor)
 
       // Lo que viene y saca algo, para avisarle al dueño. Con una excepción
@@ -211,6 +216,7 @@ export async function funcionesDelLocal(
   recortes.sort((a, b) => a.desde.getTime() - b.desde.getTime())
 
   return {
+    plan: nombreDelPlan,
     ...resolver({ exento: false, valoresDelPlan, excepciones }),
     disponibleEn: (f) => porPlanActivo.get(f)?.find((p) => p.valor === 1)?.nombre ?? null,
     planConMasDe: armarPlanConMasDe(porPlanActivo),
