@@ -3747,8 +3747,8 @@ Y del producto:
   cuya transacción empezó antes de abrir la caja y commitea después no entra en
   ningún turno (ventana de milisegundos, como la del cierre); un pago en dólares
   con vuelto en pesos se ve en el arqueo como "sobran US$ / faltan $", porque
-  el vuelto no se guarda; `cerradaEn` sale del reloj del proceso y no del
-  `now()` de Postgres (mismo host; pasarlo a la base pide `$executeRaw`).
+  el vuelto no se guarda; `cerradaEn` sale del reloj del proceso, como
+  `abierta_en`, y `anulada_en` del `now()` de Postgres (mismo host; ver ARA-8).
 
   **Preguntas abiertas para el cliente** (el diseño asume que sí a las dos, y
   las deja fáciles de apagar):
@@ -5040,6 +5040,16 @@ Y del producto:
      comprobante. En el código no aparece ninguno: `facturas` es Apache-2.0 y
      habla directo con ARCA, sin intermediario.
   2. **Diferencial de Profesional**: le quedan los 15 usuarios.
+
+- ~~**`lib/caja/efectivo.test.ts` fallaba de a ratos en la Mac** (ARA-8).~~
+  **Hecho** (2026-12-31). Mezclaba dos relojes: Prisma resuelve
+  `@default(now())` en Node y lo manda como parámetro, y el test insertaba las
+  ventas con el `now()` de Postgres, que en Docker para Mac va milisegundos
+  atrás. **Un test que compare una fecha escrita a mano contra una de la app usa
+  `new Date()`, no `now()`.** `test/health-planes.test.ts` tenía lo mismo.
+  - **Queda, en la app**: `anularVenta` fecha `anulada_en` con el `now()` de
+    Postgres y la caja compara esa fecha contra `abierta_en` y `cerrada_en`, que
+    son del proceso. En el VPS los dos leen el reloj del mismo host.
 
 ### Bloqueantes antes del primer tenant real
 

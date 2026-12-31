@@ -180,10 +180,12 @@ function validarArqueo(a: ArqueoTipeado): ArqueoValidado {
  * anterior al cierre no queda en el esperado de nadie. Es una ventana de
  * milisegundos, y la diferencia que produciría la muestra el arqueo.
  *
- * `cerradaEn` sale del reloj del PROCESO (`new Date()`), mientras que
- * `creado_en` de ventas y pagos lo escribe el `now()` de Postgres. Los dos
- * contenedores leen el reloj del mismo host, y el esperado no depende de esa
- * marca (se calcula sin cota superior); queda anotado en el spec.
+ * `cerradaEn` sale del reloj del PROCESO (`new Date()`), igual que `abierta_en`
+ * y el `creado_en` de ventas y pagos (Prisma resuelve `@default(now())` en
+ * Node). La que escribe el `now()` de Postgres es `anulada_en`
+ * (lib/ventas/anular.ts). En producción los dos contenedores leen el reloj del
+ * mismo host, y el esperado de este cierre no depende de `cerradaEn` (se
+ * calcula sin cota superior); queda anotado en el spec.
  */
 export async function cerrarCaja(
   tenantId: string,

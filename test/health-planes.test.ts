@@ -58,11 +58,14 @@ describe('check de planes, contra Postgres real', () => {
   // Profesional con planes:funcion, sin deploy, y el healthcheck sigue verde.
   // Una suba rige ya, sin el aviso de 30 días de un recorte.
   it('con el límite de Profesional cambiado sin deploy, sigue pasando', async () => {
+    // Con el reloj del proceso, que es contra el que el check mira la vigencia:
+    // el now() de Postgres puede ir adelante y dejar la fila en el futuro.
     const { rows } = await owner.query(
       `INSERT INTO funciones_de_plan (id, plan_id, funcion, valor, anunciado_en, vigente_desde, carga_inicial)
-       SELECT gen_random_uuid(), id, 'usuarios', 20, now(), now(), false
+       SELECT gen_random_uuid(), id, 'usuarios', 20, $1, $1, false
          FROM planes_comerciales WHERE clave = 'PROFESIONAL'
        RETURNING id`,
+      [new Date()],
     )
     cargadas.push(rows[0].id)
 
