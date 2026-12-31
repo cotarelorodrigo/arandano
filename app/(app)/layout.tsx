@@ -126,7 +126,16 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
           raíz, que también sirve el ápex — la landing no es una aplicación
           instalable, y app/manifest.ts le devuelve 404 por lo mismo. */}
       <RegistrarServiceWorker />
-      <Seguimiento contexto={{ tenant_id: sesion.tenant.id, rol: sesion.usuario.rol }} />
+      <Seguimiento
+        medir="pantallas"
+        contexto={{
+          tenant_id: sesion.tenant.id,
+          rol: sesion.usuario.rol,
+          plan: funciones.plan,
+          // Para sacarlo de los tableros: es nuestro, no un cliente.
+          canario: sesion.subdominio === process.env.TENANT_CANARIO_SUBDOMINIO,
+        }}
+      />
     </SidebarProvider>
   )
 }

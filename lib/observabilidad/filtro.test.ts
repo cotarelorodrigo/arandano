@@ -150,6 +150,15 @@ describe('filtrarEvento', () => {
     })
   })
 
+  it('una pantalla vista no lleva la URL, que ya es la de la pantalla siguiente', () => {
+    const propias = { pantalla: '/clientes/[id]', segundos: 12, tramo: 1, plan: 'Negocio', rol: 'DUENO', canario: false }
+    const evento = filtrarEvento({
+      event: 'pantalla_vista',
+      properties: { ...propias, $pathname: '/ventas/0198c1', $current_url: 'https://flor.arandano.app/ventas/0198c1' },
+    })!
+    expect(evento.properties).toEqual(propias)
+  })
+
   it('los formularios enviados no llevan el contacto', () => {
     for (const event of ['lead_enviado', 'registro_enviado']) {
       expect(filtrarEvento({ event, properties: { plan: 'Negocio', contacto: '1122223333', email: 'a@b.com' } })!.properties)

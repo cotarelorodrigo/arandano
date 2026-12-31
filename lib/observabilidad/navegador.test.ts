@@ -91,8 +91,9 @@ describe('eventos', () => {
     expect(posthog.capture).not.toHaveBeenCalled()
   })
 
-  it('guarda los que pasan antes de que cargue el SDK y tiene tope por carga', async () => {
-    const { iniciarEnNavegador, registrarEvento, MAX_EVENTOS_POR_CARGA } = await modulo()
+  it('guarda los que pasan antes de que cargue el SDK y tiene tope por minuto', async () => {
+    const reloj = vi.spyOn(Date, 'now').mockReturnValue(60_000_000)
+    const { iniciarEnNavegador, registrarEvento, MAX_EVENTOS_POR_MINUTO } = await modulo()
     iniciarEnNavegador(CONFIG)
     registrarEvento('$pageview', { utm_source: 'ig' })
     expect(posthog.capture).not.toHaveBeenCalled()
@@ -103,8 +104,12 @@ describe('eventos', () => {
       { tenant_id: 't1', rol: 'DUENO', version: 'abc', pantalla: '/clientes/[id]', utm_source: 'ig' },
       undefined,
     )
-    for (let i = 0; i < MAX_EVENTOS_POR_CARGA + 5; i++) registrarEvento('clic_sitio')
-    expect(posthog.capture).toHaveBeenCalledTimes(MAX_EVENTOS_POR_CARGA)
+    for (let i = 0; i < MAX_EVENTOS_POR_MINUTO + 5; i++) registrarEvento('clic_sitio')
+    expect(posthog.capture).toHaveBeenCalledTimes(MAX_EVENTOS_POR_MINUTO)
+    reloj.mockReturnValue(60_060_000)
+    registrarEvento('clic_sitio')
+    expect(posthog.capture).toHaveBeenCalledTimes(MAX_EVENTOS_POR_MINUTO + 1)
+    reloj.mockRestore()
   })
 
   it('el de un clic que se va de la página sale en el momento', async () => {
