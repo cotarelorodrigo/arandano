@@ -1,6 +1,7 @@
 'use client'
 
-import { useActionState, useId } from 'react'
+import { useActionState, useEffect, useId } from 'react'
+import { registrarEnSitio } from '@/lib/observabilidad/sitio'
 import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 import { enviarLead, type EstadoLead } from './acciones'
 import { c } from './clases'
@@ -33,7 +34,12 @@ export function PantallaDeGracias({ whatsapp }: { whatsapp: string }) {
         <>
           {' '}
           Si querés apurarlo,{' '}
-          <a className={c('enterprise-link')} href={`https://wa.me/${whatsapp}`}>
+          <a
+            className={c('enterprise-link')}
+            href={`https://wa.me/${whatsapp}`}
+            data-clic="whatsapp"
+            data-lugar="gracias"
+          >
             mandanos un WhatsApp
           </a>
           .
@@ -71,6 +77,11 @@ export function DialogoDePrueba({ whatsapp }: { whatsapp: string }) {
   const idContacto = useId()
   const idHoneypot = useId()
   const idTitulo = useId()
+
+  // Cuando el servidor lo guardó, y sin el contacto, que es un dato personal.
+  useEffect(() => {
+    if (estado.enviado) registrarEnSitio('lead_enviado')
+  }, [estado.enviado])
 
   return (
     <Dialogo cual="prueba" idTitulo={idTitulo}>

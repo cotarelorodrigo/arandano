@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const posthog = { init: vi.fn(), captureException: vi.fn() }
+const posthog = { init: vi.fn(), captureException: vi.fn(), capture: vi.fn() }
 vi.mock('posthog-js/dist/module.slim.no-external', () => ({ default: posthog }))
 vi.mock('posthog-js/dist/extension-bundles', () => ({ ErrorTrackingExtensions: {} }))
 
@@ -18,6 +18,7 @@ const tirar = (tipo: string, datos: object) => ventana.dispatchEvent(Object.assi
 beforeEach(() => {
   posthog.init.mockReset()
   posthog.captureException.mockReset()
+  posthog.capture.mockReset()
   ventana = Object.assign(new EventTarget(), {
     location: { pathname: '/clientes/0198c1' },
     requestIdleCallback: (f: () => void) => { cuandoPueda = f },
@@ -77,5 +78,41 @@ describe('errores del navegador', () => {
       advanced_disable_flags: true,
       bootstrap: { distinctID: 't1' },
     })
+  })
+})
+
+describe('eventos', () => {
+  it('sin iniciar no hace nada: es lo que pasa en dev y en stage, que no tienen la clave', async () => {
+    const { iniciarEnNavegador, registrarEvento } = await modulo()
+    registrarEvento('lead_enviado')
+    iniciarEnNavegador(CONFIG)
+    cuandoPueda()
+    await vi.waitFor(() => expect(posthog.init).toHaveBeenCalled())
+    expect(posthog.capture).not.toHaveBeenCalled()
+  })
+
+  it('guarda los que pasan antes de que cargue el SDK y tiene tope por carga', async () => {
+    const { iniciarEnNavegador, registrarEvento, MAX_EVENTOS_POR_CARGA } = await modulo()
+    iniciarEnNavegador(CONFIG)
+    registrarEvento('$pageview', { utm_source: 'ig' })
+    expect(posthog.capture).not.toHaveBeenCalled()
+    cuandoPueda()
+    await vi.waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(1))
+    expect(posthog.capture).toHaveBeenCalledWith(
+      '$pageview',
+      { tenant_id: 't1', rol: 'DUENO', version: 'abc', pantalla: '/clientes/[id]', utm_source: 'ig' },
+      undefined,
+    )
+    for (let i = 0; i < MAX_EVENTOS_POR_CARGA + 5; i++) registrarEvento('clic_sitio')
+    expect(posthog.capture).toHaveBeenCalledTimes(MAX_EVENTOS_POR_CARGA)
+  })
+
+  it('el de un clic que se va de la página sale en el momento', async () => {
+    const { iniciarEnNavegador, registrarEvento } = await modulo()
+    iniciarEnNavegador(CONFIG)
+    cuandoPueda()
+    await vi.waitFor(() => expect(posthog.init).toHaveBeenCalled())
+    registrarEvento('clic_sitio', { clic: 'probar' }, { alSalir: true })
+    expect(posthog.capture.mock.calls[0][2]).toEqual({ transport: 'sendBeacon', send_instantly: true })
   })
 })

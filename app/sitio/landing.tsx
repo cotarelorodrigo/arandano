@@ -113,7 +113,7 @@ function Hero() {
 
         <div className={c('header-actions')}>
           <AbrirCuenta className={c('nav-link')}>Ya tengo cuenta</AbrirCuenta>
-          <a href={REGISTRO} className={c('pill pill-coral')}>
+          <a href={REGISTRO} data-clic="probar" data-lugar="encabezado" className={c('pill pill-coral')}>
             ¡Empezá gratis!
           </a>
         </div>
@@ -137,7 +137,7 @@ function Hero() {
             según tu rubro y activá los que necesitás.
           </p>
           <div className={c('hero-ctas')}>
-            <a href={REGISTRO} className={c('pill pill-coral')}>
+            <a href={REGISTRO} data-clic="probar" data-lugar="hero" className={c('pill pill-coral')}>
               {PROBAR_GRATIS}
             </a>
             <a href="#empezar" className={c('hero-demo-link')}>
@@ -657,6 +657,9 @@ function Precios({ precios, incluye }: { precios: PreciosDeLista; incluye: Inclu
                     elegido es lo que /suscripcion ofrece después. */}
                 <a
                   href={`${REGISTRO}?plan=${encodeURIComponent(plan.planId)}`}
+                  data-clic="probar"
+                  data-lugar="precios"
+                  data-plan={plan.nombre}
                   className={c(plan.destacado ? 'pill pill-cream' : 'pill pill-outline-light')}
                 >
                   Empezar con este plan
@@ -678,7 +681,7 @@ function Precios({ precios, incluye }: { precios: PreciosDeLista; incluye: Inclu
           </div>
           <div className={c('enterprise-line')}>
             <span className={c('enterprise-dot')} style={{ backgroundColor: 'var(--dot-sage)' }} />
-            <AbrirPrueba href="#empezar" className={c('enterprise-link')}>
+            <AbrirPrueba href="#empezar" lugar="precios" className={c('enterprise-link')}>
               {A_MEDIDA.invitacion}
             </AbrirPrueba>
           </div>
@@ -709,7 +712,7 @@ function Cierre() {
           Te damos {DIAS_DE_TRIAL} días gratis para que pruebes Arándano con tus productos, tus precios y tu forma de
           trabajar. Sin tarjeta, sin compromiso.
         </p>
-        <a href={REGISTRO} className={c('pill pill-coral')}>
+        <a href={REGISTRO} data-clic="probar" data-lugar="cierre" className={c('pill pill-coral')}>
           {PROBAR_GRATIS}
         </a>
         {/* El formulario de contacto, de secundario: el mismo diálogo de
@@ -717,7 +720,7 @@ function Cierre() {
             al propio Cierre, como el "a medida" de Precios: sin JavaScript no
             abre nada, pero tampoco lleva a ningún lado roto. */}
         <p className={c('closing-note')}>
-          <AbrirPrueba href="#empezar" className={c('enterprise-link')}>
+          <AbrirPrueba href="#empezar" lugar="cierre" className={c('enterprise-link')}>
             ¿Preferís que te contactemos?
           </AbrirPrueba>{' '}
           Dejanos tu WhatsApp o tu mail y te armamos el negocio con datos de ejemplo para que lo pruebes a fondo.
@@ -740,7 +743,13 @@ function Pie({ whatsapp }: { whatsapp: string }) {
       <div>Arándano, Buenos Aires</div>
       <div className={c('social-row')} aria-label="Contacto">
         {whatsapp ? (
-          <a href={`https://wa.me/${whatsapp}`} className={c('social-disc')} aria-label="Escribinos por WhatsApp">
+          <a
+            href={`https://wa.me/${whatsapp}`}
+            data-clic="whatsapp"
+            data-lugar="pie"
+            className={c('social-disc')}
+            aria-label="Escribinos por WhatsApp"
+          >
             <svg
               viewBox="0 0 24 24"
               fill="none"

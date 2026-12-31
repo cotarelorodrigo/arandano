@@ -6,6 +6,7 @@ import { validarSubdominio, LARGO_MAXIMO_SUBDOMINIO } from '@/lib/tenant/subdomi
 import { sugerirSubdominio } from '@/lib/registro/sugerir-subdominio'
 import { RUBROS, type Rubro } from '@/lib/registro/rubros'
 import type { Disponibilidad } from '@/lib/registro/disponibilidad'
+import { registrarEnSitio } from '@/lib/observabilidad/sitio'
 import { montoDeLista } from '@/app/sitio/datos'
 import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 import { comprobarSubdominio, reenviarConfirmacion, registrarse, type EstadoRegistro } from './acciones'
@@ -274,6 +275,13 @@ export function FormularioDeRegistro({
     const destino = document.querySelector<HTMLElement>(`[data-campo="${estado.campo}"]`)
     destino?.focus()
   }, [estado])
+
+  // Cuando el servidor lo aceptó y el mail salió, sin ningún dato del formulario.
+  const enviado = estado.fase === 'enviado'
+  const planElegido = (modo === 'plan' && planes.find((p) => p.id === planId)?.nombre) || 'prueba'
+  useEffect(() => {
+    if (enviado) registrarEnSitio('registro_enviado', { plan: planElegido })
+  }, [enviado, planElegido])
 
   if (estado.fase === 'enviado') return <RevisaTuMail email={estado.email} />
   if (estado.fase === 'sin-envio') return <NoSalioElMail email={estado.email} />

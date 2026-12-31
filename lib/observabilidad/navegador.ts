@@ -1,5 +1,6 @@
 /**
- * Error Tracking del navegador. Sólo lo importan componentes de cliente.
+ * Lo que sale a PostHog desde el navegador: errores y eventos. Sólo lo importan
+ * componentes de cliente.
  *
  * Los errores se escuchan con código propio y no con la captura automática del
  * SDK por dos motivos: el SDK se carga DESPUÉS de la pantalla (74 KB que la de
@@ -14,20 +15,24 @@ export type Configuracion = { clave: string; host: string; contexto: Contexto }
 
 /** Por carga de página: un error dentro de un intervalo no puede vaciar la cuota. */
 export const MAX_POR_CARGA = 20
+export const MAX_EVENTOS_POR_CARGA = 50
 
-type Pendiente = { error: unknown; pantalla: string }
+/** Lo que espera a que cargue el SDK. */
+type Envio = (posthog: PostHog) => void
 
 let cliente: PostHog | null = null
 let contexto: Contexto = {}
 let iniciado = false
 let reportados = 0
-let pendientes: Pendiente[] = []
+let registrados = 0
+let pendientes: Envio[] = []
 
 /** Ruido conocido, sin nada que arreglar de nuestro lado. */
 const RUIDO = [/^ResizeObserver loop/, /^Script error\.?$/]
 
-function enviar({ error, pantalla }: Pendiente): void {
-  cliente?.captureException(error, { ...contexto, pantalla, origen: 'navegador' })
+function enviar(envio: Envio): void {
+  if (cliente) envio(cliente)
+  else pendientes.push(envio)
 }
 
 export function reportarError(error: unknown): void {
@@ -40,11 +45,36 @@ export function reportarError(error: unknown): void {
     if (++reportados > MAX_POR_CARGA) return
     // La pantalla se anota ahora: cuando el SDK termine de cargar, el usuario
     // puede estar en otra.
-    const pendiente = { error, pantalla: patronDeRuta(window.location.pathname) }
-    if (cliente) enviar(pendiente)
-    else pendientes.push(pendiente)
+    const pantalla = patronDeRuta(window.location.pathname)
+    enviar((posthog) => posthog.captureException(error, { ...contexto, pantalla, origen: 'navegador' }))
   } catch {
     // Reportar un error nunca puede generar otro.
+  }
+}
+
+/**
+ * Un evento de uso. Tiene que estar en `EVENTOS` de filtro.ts, y cada propiedad
+ * en `PROPIEDADES`: si no, no sale. Sin la clave (dev, stage) no hace nada.
+ *
+ * `alSalir`: el clic lleva a otra página, así que no puede esperar al próximo lote.
+ */
+export function registrarEvento(
+  nombre: string,
+  propiedades: Record<string, string> = {},
+  { alSalir = false }: { alSalir?: boolean } = {},
+): void {
+  try {
+    if (!iniciado || ++registrados > MAX_EVENTOS_POR_CARGA) return
+    const pantalla = patronDeRuta(window.location.pathname)
+    enviar((posthog) =>
+      posthog.capture(
+        nombre,
+        { ...contexto, pantalla, ...propiedades },
+        alSalir ? { transport: 'sendBeacon', send_instantly: true } : undefined,
+      ),
+    )
+  } catch {
+    // Medir nunca puede romper la página.
   }
 }
 
