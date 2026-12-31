@@ -99,7 +99,7 @@ describe('página raíz', () => {
     preciosDePlanes.mockReset()
     preciosDePlanes.mockResolvedValue(PRECIOS_DE_LA_BASE)
     incluyeDePlanes.mockReset()
-    incluyeDePlanes.mockResolvedValue({ BASICO: ['7 usuarios de prueba'] })
+    incluyeDePlanes.mockResolvedValue({ BASICO: [{ texto: '7 usuarios de prueba', proximamente: false }] })
   })
 
   it('404 para un dominio ajeno', async () => {
@@ -245,6 +245,17 @@ describe('página raíz', () => {
     for (const id of ['p1', 'p2', 'p3']) expect(html).toContain(`href="/registro?plan=${id}"`)
   })
 
+  // Es lo que muestran Google y el link compartido, y ahí no entra la marca de
+  // "Próximamente": mientras no se pueda emitir, no se nombra.
+  it('la descripción de la portada no promete facturar', async () => {
+    process.env.DOMINIO_BASE = 'arandano.app'
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const { generateMetadata } = await import('@/app/page')
+    const meta = await generateMetadata()
+    expect(meta.description).toContain('Ventas, stock')
+    expect(JSON.stringify([meta.title, meta.description, meta.openGraph])).not.toMatch(/factur|arca\b/i)
+  })
+
   it('la landing lista lo que incluye cada plan según el catálogo', async () => {
     process.env.DOMINIO_BASE = 'arandano.app'
     tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
@@ -278,7 +289,7 @@ describe('página raíz', () => {
       const html = renderToStaticMarkup(await render())
       expect(texto(html)).toContain(TITULAR)
       expect(html).toContain('lo armamos a medida')
-      expect(html).not.toContain('MÁS ELEGIDO')
+      expect(html).not.toContain('RECOMENDADO')
       expect(error).toHaveBeenCalled()
     } finally {
       error.mockRestore()

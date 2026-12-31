@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import type { ClavePlan } from '@/generated/prisma/enums'
 import { tenantDelRequest } from '@/lib/tenant/desde-request'
 import { origenDelApex, piezasDeOrigen } from '@/lib/auth/origen'
 import { preciosDePlanes } from '@/lib/suscripcion/precios'
@@ -7,6 +8,7 @@ import { largosDeClave } from '@/lib/registro/clave'
 import { LARGO_MAXIMO_NOMBRE } from '@/lib/registro/registrar'
 import { log } from '@/lib/observabilidad/log'
 import { PLANES } from '@/app/sitio/datos'
+import { incluyeDePlanes } from '@/lib/planes/para-precios'
 import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
 import { alt, contentType, size } from '@/app/opengraph-image'
 import { Seguimiento } from '@/components/observabilidad/seguimiento'
@@ -48,6 +50,27 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
+ * Lo que cada plan incluye pero todavía no se puede usar, para decirlo en la
+ * lista: la prueba y los planes se eligen acá, y nadie tiene que enterarse
+ * después de pagar. Si el catálogo no se puede leer, los planes salen igual,
+ * sin ese renglón (y sin prometer nada).
+ */
+async function proximasDePlanes(ahora: Date): Promise<Partial<Record<ClavePlan, string[]>>> {
+  try {
+    const incluye = await incluyeDePlanes(ahora)
+    return Object.fromEntries(
+      Object.entries(incluye).map(([clave, lineas]) => [
+        clave,
+        lineas.filter((l) => l.proximamente).map((l) => l.texto),
+      ]),
+    )
+  } catch (e) {
+    log.error('el registro no pudo leer lo que incluye cada plan', {}, e)
+    return {}
+  }
+}
+
+/**
  * Los planes con precio que se ofrecen para empezar pagando, en el orden y
  * con la bajada de la landing (`PLANES`), y el número de `precios_de_plan`.
  *
@@ -59,7 +82,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 async function planesOfrecidos(ahora: Date): Promise<PlanOfrecido[]> {
   try {
-    const precios = await preciosDePlanes(ahora)
+    const [precios, proximas] = await Promise.all([preciosDePlanes(ahora), proximasDePlanes(ahora)])
     return PLANES.flatMap((plan) => {
       const precio = precios.find((p) => p.clave === plan.clave)
       if (!precio) return []
@@ -70,6 +93,7 @@ async function planesOfrecidos(ahora: Date): Promise<PlanOfrecido[]> {
           detalle: plan.detalle,
           destacado: plan.destacado === true,
           monto: precio.vigente,
+          proximas: proximas[plan.clave] ?? [],
         },
       ]
     })

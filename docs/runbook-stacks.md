@@ -1510,8 +1510,8 @@ no escribe, dice qué cambiaría y a cuántos locales alcanza (los exentos no
 cuentan: tienen todo igual).
 
 ```bash
-npm run planes:funcion -- NEGOCIO arca si                      # ensayo
-npm run planes:funcion -- NEGOCIO arca si --aplicar            # rige ya
+npm run planes:funcion -- NEGOCIO usuarios 8                   # ensayo
+npm run planes:funcion -- NEGOCIO usuarios 8 --aplicar         # rige ya
 npm run planes:funcion -- NEGOCIO usuarios 3 --desde 2027-02-01 --aplicar
 ```
 
@@ -1533,7 +1533,7 @@ npm run planes:funcion -- NEGOCIO usuarios 3 --desde 2027-02-01 --aplicar
   (rechaza el `no`): la app no los mira para bloquear nada, así que apagarlos
   sólo haría que la página de precios mintiera. Cambiar eso es una migración.
 
-**Una excepción para un local** (un Profesional sin ARCA, un Negocio con 20
+**Una excepción para un local** (un Negocio sin ARCA, un Negocio con 20
 usuarios). Rige **en el momento y sin aviso**: es un acuerdo con ese cliente.
 Le gana al plan y **sobrevive a un cambio de plan**.
 
@@ -1554,7 +1554,7 @@ comandos corren como `arandano_owner`; la app sólo puede leer estas tablas). De
 
 ```bash
 MIGRATE_DATABASE_URL="$(grep -m1 MIGRATE_DATABASE_URL .env.dev | cut -d= -f2- | sed 's/@postgres:5432/@100.64.81.63:5433/')" \
-  npm run planes:funcion -- NEGOCIO arca si
+  npm run planes:funcion -- NEGOCIO usuarios 8
 ```
 
 Producción, adentro de la imagen de migración enganchada a la red del stack
@@ -1566,7 +1566,7 @@ SHA=$(docker inspect --format '{{.Config.Image}}' arandano-prod-app-1 | cut -d: 
 docker run --rm --network arandano-prod_default \
   -e MIGRATE_DATABASE_URL="$(grep -m1 MIGRATE_DATABASE_URL /srv/arandano/prod/.env | cut -d= -f2-)" \
   --entrypoint npx "arandano-migrate:$SHA" \
-  tsx scripts/funcion-de-plan.mts NEGOCIO arca si --aplicar
+  tsx scripts/funcion-de-plan.mts NEGOCIO usuarios 8 --aplicar
 ```
 
 y con `tsx scripts/excepcion-de-funcion.mts flor arca no --aplicar` para una

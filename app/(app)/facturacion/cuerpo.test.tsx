@@ -51,6 +51,24 @@ describe('con la facturación apagada', () => {
   })
 })
 
+// Lo que el plan ya da es dejar todo listo; emitir todavía no existe
+// (lib/planes/proximamente.ts). La pantalla lo dice antes del formulario.
+describe('emitir todavía no se puede', () => {
+  it('con ARCA en el plan lo dice, sin sacar el formulario ni la verificación', () => {
+    const h = html({ configuracion: config() })
+    expect(h).toContain('Emitir comprobantes: próximamente.')
+    expect(h).toContain('Arándano va a facturar a nombre de tu negocio')
+    expect(h).not.toContain('Arándano factura a nombre')
+    expect(h).toContain('>Guardar<')
+    expect(h).toContain('Ya delegué')
+    expect(h).toContain('Verificar')
+  })
+
+  it('sin ARCA en el plan alcanza con el bloqueo', () => {
+    expect(html({ arcaEnElPlan: false, planConArca: 'Negocio' })).not.toContain('Emitir comprobantes')
+  })
+})
+
 describe('un local sin configurar', () => {
   it('ve el formulario y el chip "Sin configurar", pero no los pasos de la delegación', () => {
     const h = html()
@@ -172,9 +190,9 @@ describe('puedeGuardar', () => {
  */
 describe('sin ARCA en el plan', () => {
   it('sin configurar: el bloqueo con el plan que lo tiene, y ningún formulario que iniciar', () => {
-    const h = html({ arcaEnElPlan: false, planConArca: 'Profesional' })
+    const h = html({ arcaEnElPlan: false, planConArca: 'Negocio' })
     expect(h).toContain('data-bloqueo-de-plan')
-    expect(h).toContain('Facturar con ARCA está disponible en el plan Profesional.')
+    expect(h).toContain('Facturar con ARCA va a estar disponible próximamente en el plan Negocio.')
     // La pantalla es sólo del dueño: el link va siempre.
     expect(h).toContain('href="/suscripcion"')
     expect(h).not.toContain('name="cuit"')
@@ -182,7 +200,7 @@ describe('sin ARCA en el plan', () => {
   })
 
   it('configurado: los datos se ven, en un formulario apagado, sin botones para guardar ni verificar', () => {
-    const h = html({ arcaEnElPlan: false, planConArca: 'Profesional', configuracion: config() })
+    const h = html({ arcaEnElPlan: false, planConArca: 'Negocio', configuracion: config() })
     expect(h).toContain('data-bloqueo-de-plan')
     expect(h).toContain('value="20-22222222-3"')
     expect(h).toMatch(/<fieldset[^>]*disabled/)
@@ -194,7 +212,7 @@ describe('sin ARCA en el plan', () => {
   // Lo hecho se sigue viendo: una delegación ya verificada se muestra, sin el
   // botón que la vuelve a consultar.
   it('con la delegación verificada, se ve que lo está, sin "Verificar"', () => {
-    const h = html({ arcaEnElPlan: false, planConArca: 'Profesional', configuracion: config({ estado: 'VERIFICADA' }) })
+    const h = html({ arcaEnElPlan: false, planConArca: 'Negocio', configuracion: config({ estado: 'VERIFICADA' }) })
     expect(h).toContain('Delegación en ARCA')
     expect(h).toContain('ARCA nos deja operar por tu CUIT')
     expect(h).not.toContain('Verificar')
@@ -206,7 +224,7 @@ describe('sin ARCA en el plan', () => {
   it('con la delegación avisada y sin verificar, se ve en qué quedó, sin pasos ni botones', () => {
     const h = html({
       arcaEnElPlan: false,
-      planConArca: 'Profesional',
+      planConArca: 'Negocio',
       configuracion: config({ delegacionAvisadaEn: new Date('2026-11-30T12:00:00Z') }),
     })
     expect(h).toContain('Delegá la facturación en ARCA')
@@ -217,7 +235,7 @@ describe('sin ARCA en el plan', () => {
   })
 
   it('sin avisar la delegación, no hay card de delegación que ver', () => {
-    const h = html({ arcaEnElPlan: false, planConArca: 'Profesional', configuracion: config() })
+    const h = html({ arcaEnElPlan: false, planConArca: 'Negocio', configuracion: config() })
     expect(h).not.toContain('Delegá la facturación en ARCA')
   })
 
@@ -230,9 +248,9 @@ describe('sin ARCA en el plan', () => {
   })
 
   // El entorno manda: con la facturación apagada en Arándano no hay plan que
-  // la prenda, y prometer "disponible en Profesional" sería mentir.
+  // la prenda, y prometer "disponible en <plan>" sería mentir.
   it('con la facturación apagada, el aviso es el del entorno y no el del plan', () => {
-    const h = html({ disponible: false, cuitDeArandano: null, arcaEnElPlan: false, planConArca: 'Profesional' })
+    const h = html({ disponible: false, cuitDeArandano: null, arcaEnElPlan: false, planConArca: 'Negocio' })
     expect(h).toContain('todavía no está disponible en Arándano')
     expect(h).not.toContain('data-bloqueo-de-plan')
   })

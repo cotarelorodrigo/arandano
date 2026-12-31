@@ -377,7 +377,7 @@ export default async function Dashboard({
       <>
         <Encabezado titulo="Dashboard" />
         <div className="p-[14px] lg:p-6">
-          <BloqueoDePlan plan={funciones.disponibleEn('reportes')} que="El tablero de reportes" esDuenio />
+          <BloqueoDePlan funcion="reportes" plan={funciones.disponibleEn('reportes')} que="El tablero de reportes" esDuenio />
         </div>
       </>
     )

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { PLANES } from '@/app/sitio/datos'
 
 // acciones.ts es 'use server': acá sólo importa qué se renderiza.
 //
@@ -21,8 +22,14 @@ vi.mock('./acciones', () => {
   }
 })
 
-const { limpiarSubdominioTipeado, avisoDeDireccion, RevisaTuMail, NoSalioElMail, FormularioDeRegistro } =
-  await import('./formulario')
+const {
+  limpiarSubdominioTipeado,
+  avisoDeDireccion,
+  seleccionInicial,
+  RevisaTuMail,
+  NoSalioElMail,
+  FormularioDeRegistro,
+} = await import('./formulario')
 
 const texto = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
@@ -48,6 +55,32 @@ describe('avisoDeDireccion', () => {
       clase: 'is-taken',
       texto: 'Tiene que tener entre 3 y 63 caracteres',
     })
+  })
+})
+
+describe('seleccionInicial', () => {
+  // Con los PLANES de verdad: lo que se fija es que el marcado sea Negocio.
+  const ofrecidos = PLANES.map((plan) => ({
+    id: `id-${plan.clave}`,
+    nombre: plan.nombre,
+    detalle: plan.detalle,
+    destacado: plan.destacado === true,
+    monto: 1,
+    proximas: [],
+  }))
+
+  it('sin ?plan: la prueba gratis, y "Empezar con un plan" arranca en Negocio', () => {
+    expect(seleccionInicial(ofrecidos, null)).toEqual({ modo: 'prueba', planId: 'id-NEGOCIO' })
+  })
+
+  it.each(['BASICO', 'NEGOCIO', 'PROFESIONAL'])('con ?plan de %s: ese plan, no el recomendado', (clave) => {
+    expect(seleccionInicial(ofrecidos, `id-${clave}`)).toEqual({ modo: 'plan', planId: `id-${clave}` })
+  })
+
+  it('si el recomendado no se ofrece, el primero; sin planes, ninguno', () => {
+    const sinNegocio = ofrecidos.filter((p) => !p.destacado)
+    expect(seleccionInicial(sinNegocio, null)).toEqual({ modo: 'prueba', planId: 'id-BASICO' })
+    expect(seleccionInicial([], null)).toEqual({ modo: 'prueba', planId: null })
   })
 })
 

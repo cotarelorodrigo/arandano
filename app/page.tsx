@@ -14,8 +14,10 @@ import { log } from '@/lib/observabilidad/log'
 import { incluyeDePlanes } from '@/lib/planes/para-precios'
 
 const TITULO = 'Arándano — el sistema para tu negocio'
+// Sin "facturación" mientras ARCA esté en lib/planes/proximamente.ts: acá no hay
+// dónde colgar la marca, y es lo que se lee en Google y al compartir el link.
 const DESCRIPCION =
-  'Ventas, stock, caja en pesos y dólares, facturación y un bot que atiende por WhatsApp. ' +
+  'Ventas, stock, caja en pesos y dólares y un bot que atiende por WhatsApp. ' +
   'Para cualquier negocio argentino, en un solo lugar.'
 
 /**

@@ -49,6 +49,10 @@ violeta y lila, y DM Sans a Archivo. La estructura, los textos y los tamaños
 no cambiaron; el CSS se regeneró con el mismo paso mecánico. Ver
 `docs/sistema-de-diseno.md`, *La landing sale de Juice*.
 
+**Lo que todavía no se puede usar lleva "Próximamente"** (2026-12-30, ARA-4):
+hoy, la facturación ARCA en Negocio, en Profesional y en su tarjeta de producto.
+Sale de `lib/planes/proximamente.ts`, el único lugar donde se saca.
+
 **Qué se puede hacer**
 
 - En `arandano.app`: leer qué es el producto —hero, los doce rubros, ventas,
@@ -375,7 +379,9 @@ dominio ajeno da 404.
   edita, con el chequeo en vivo de si está libre), rubro (celulares / servicio
   técnico u otro comercio), nombre, mail y contraseña.
 - Elegir cómo empezar: probar 7 días gratis o un plan con su precio vigente.
-  `?plan=<id>` lo llega preseleccionado si es un plan que se ofrece.
+  `?plan=<id>` lo llega preseleccionado si es un plan que se ofrece. Cada plan
+  dice qué incluye que todavía no se puede usar (hoy, "Facturación ARCA
+  Próximamente" en Negocio y en Profesional).
 - Después de mandar, "Revisá tu mail" con el mail tipeado y "¿No te llegó?
   Reenviar". Si el mail no salió, "Probá de nuevo", que pasa por el mismo
   reenviar.
@@ -3795,7 +3801,8 @@ Abrir, cerrar y registrar movimientos NO viven acá: viven en el chip de caja de
 Los datos fiscales del local y la delegación de la facturación en ARCA. Ciclo
 de facturación ARCA, plan 1 (2026-11-30); spec en
 `docs/superpowers/specs/2026-11-29-facturacion-arca-design.md`. **Todavía no se
-emite ningún comprobante**: eso es el plan 2.
+emite ningún comprobante**: eso es el plan 2, y la pantalla lo dice ("Emitir
+comprobantes: próximamente", de `lib/planes/proximamente.ts`).
 
 No está dibujada en `design/arandano.pen`: reusa las cards, el control
 segmentado y los chips de `/usuarios`.

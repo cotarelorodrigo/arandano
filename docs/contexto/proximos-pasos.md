@@ -4995,6 +4995,51 @@ Y del producto:
     compartiría es el `/login` de un local: hay que decidir si muestra la
     imagen de Arándano, una del local o ninguna.
 
+- ~~**ARCA desde el plan Negocio, que pasa a ser el "Recomendado".**~~
+  **Implementado** (2026-12-30), ARA-4, rama
+  `cotarelorodrigo/ara-4-arca-en-negocio`. Decisión del dueño; los precios no
+  cambian. El acceso por plan ya salía entero de `funciones_de_plan`, así que
+  el cambio de fondo es una fila: la suma la migración
+  `20261230120000_arca_en_negocio`. Las actions de `/facturacion`, el menú, el
+  bloqueo y las tarjetas de la portada la leen de ahí.
+  - **Migración y no `planes:funcion`**: viaja con el deploy que cambia la
+    página y deja iguales dev, stage, tests y producción. Es una fila nueva
+    (el historial queda) y no hace nada si alguien ya lo había prendido.
+  - **Los locales que ya están en Negocio la reciben en el momento**, sin paso
+    a mano: el plan se resuelve en cada request. Un local con una excepción
+    `arca = no` sigue sin ella.
+  - **Antes de deployar**, mirar que Negocio no tenga filas de `arca` a futuro
+    (la consulta está en el PR #5). Con un "no" programado a menos de 30 días
+    de su anuncio, el trigger de aviso rechaza la migración.
+  - **Volver atrás no es gratis**: sacarle ARCA a Negocio es un recorte y pide
+    30 días de aviso. El rollback de la imagen no revierte la fila.
+  - "Más elegido" pasó a "Recomendado" en la portada y en `/registro`: todavía
+    no hay clientes que respalden lo primero. En `/registro`, "Empezar con un
+    plan" ahora arranca con Negocio marcado. En la portada la insignia va junto
+    al nombre del plan: Juice la había dibujado suelta debajo de la tarjeta,
+    donde servía con el destacado último (Profesional), pero en Negocio quedaba
+    entre dos tarjetas y se leía como el título de Profesional.
+
+  - **ARCA se anuncia como "Próximamente" en Negocio y en Profesional**
+    (decisión del dueño, 2026-12-30), porque emitir todavía no existe (plan 2
+    de facturación) y en producción la facturación está apagada hasta tener el
+    certificado. Es sólo el anuncio: el acceso, la carga de datos fiscales, la
+    delegación y la verificación no cambian.
+  - La marca vive en un solo lugar, `lib/planes/proximamente.ts`. La leen la
+    portada (la lista de cada plan y la tarjeta "Facturación ARCA"),
+    `/registro`, el bloqueo de Básico y `/facturacion`. Profesional la lista
+    aunque diga "Todo lo del Negocio": escondida ahí se daría por disponible.
+  - **Cuando se pueda emitir**: borrar `'arca'` de esa lista y actualizar los
+    tests que la fijan (`proximamente.test.ts` y los que fallen con él). A
+    mano, sólo si se quiere: volver a nombrar la facturación en la descripción
+    de `app/page.tsx`, que hoy no la menciona.
+
+  **A definir por el dueño antes de publicar:**
+  1. **Tope de comprobantes en Negocio**, sólo si emitir tiene costo por
+     comprobante. En el código no aparece ninguno: `facturas` es Apache-2.0 y
+     habla directo con ARCA, sin intermediario.
+  2. **Diferencial de Profesional**: le quedan los 15 usuarios.
+
 ### Bloqueantes antes del primer tenant real
 
 1. **Completar el healthcheck.** El check de identidad del rol de conexión ya

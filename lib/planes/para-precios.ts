@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db'
 import type { ClavePlan } from '@/generated/prisma/enums'
+import { esProxima, type LineaDePlan } from './proximamente'
 
 /**
  * Lo que la página de precios lista bajo cada plan, leído del catálogo
@@ -15,6 +16,10 @@ import type { ClavePlan } from '@/generated/prisma/enums'
  *      el 2 no se cumple: la escalera se cortó y no se puede apoyar en ella).
  * Cada grupo va por `funciones.orden`. Repetir en un plan lo que el de abajo ya
  * da es el lugar donde las listas se desincronizan al mover algo de escalón.
+ *
+ * LO QUE TODAVÍA NO SE PUEDE USAR (`./proximamente`) va marcado y se lista en
+ * CADA plan que lo tiene, aunque el anterior también lo tenga: escondido adentro
+ * de "Todo lo del Negocio", Profesional lo daría por disponible.
  *
  * Una cantidad en 0 no se lista ("0 usuarios" no le dice nada a nadie), y un
  * interruptor en 0 tampoco: lo que no se da no se anuncia.
@@ -40,7 +45,7 @@ function rotuloDeCantidad(rotulo: string, valor: number | null): string {
   return `${sinNumero.charAt(0).toUpperCase()}${sinNumero.slice(1)} ilimitados`
 }
 
-export async function incluyeDePlanes(ahora: Date): Promise<Partial<Record<ClavePlan, string[]>>> {
+export async function incluyeDePlanes(ahora: Date): Promise<Partial<Record<ClavePlan, LineaDePlan[]>>> {
   const [planes, funciones, filas] = await Promise.all([
     prisma.planComercial.findMany({
       where: { activo: true },
@@ -63,15 +68,16 @@ export async function incluyeDePlanes(ahora: Date): Promise<Partial<Record<Clave
     vigentes.set(fila.planId, delPlan)
   }
 
-  const resultado: Partial<Record<ClavePlan, string[]>> = {}
+  const resultado: Partial<Record<ClavePlan, LineaDePlan[]>> = {}
   let anterior: { nombre: string; valores: Valores } | null = null
   for (const plan of planes) {
     const valores = vigentes.get(plan.id) ?? new Map()
-    const lineas: string[] = []
+    const lineas: LineaDePlan[] = []
+    const disponible = (texto: string) => lineas.push({ texto, proximamente: false })
     for (const f of funciones) {
       if (f.tipo !== 'CANTIDAD' || !valores.has(f.clave)) continue
       const valor = valores.get(f.clave) ?? null
-      if (valor !== 0) lineas.push(rotuloDeCantidad(f.rotulo, valor))
+      if (valor !== 0) disponible(rotuloDeCantidad(f.rotulo, valor))
     }
     // "Todo lo del <anterior>" sólo si es verdad: que este plan tenga prendido
     // cada interruptor que el anterior tiene. Si no (un recorte que dejó a
@@ -80,11 +86,12 @@ export async function incluyeDePlanes(ahora: Date): Promise<Partial<Record<Clave
     const prendidos = (v: Valores) =>
       funciones.filter((f) => f.tipo === 'INTERRUPTOR' && v.get(f.clave) === 1).map((f) => f.clave)
     const acumula = anterior !== null && prendidos(anterior.valores).every((clave) => valores.get(clave) === 1)
-    if (anterior && acumula) lineas.push(`Todo lo del ${anterior.nombre}`)
+    if (anterior && acumula) disponible(`Todo lo del ${anterior.nombre}`)
     for (const f of funciones) {
       if (f.tipo !== 'INTERRUPTOR' || valores.get(f.clave) !== 1) continue
-      if (acumula && anterior?.valores.get(f.clave) === 1) continue
-      lineas.push(f.rotulo)
+      const proximamente = esProxima(f.clave)
+      if (!proximamente && acumula && anterior?.valores.get(f.clave) === 1) continue
+      lineas.push({ texto: f.rotulo, proximamente })
     }
     resultado[plan.clave] = lineas
     anterior = { nombre: plan.nombre, valores }

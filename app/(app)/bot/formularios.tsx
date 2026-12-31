@@ -680,7 +680,7 @@ export function CuerpoBot({ vista }: { vista: VistaDelBot }) {
     // de afuera es una columna: las dos columnas de siempre quedan adentro.
     <div className="flex flex-col gap-3 p-[14px] lg:gap-4 lg:p-6">
       {!vista.enElPlan && (
-        <BloqueoDePlan plan={vista.planConBot} que="El bot de WhatsApp" esDuenio={vista.esDuenio} />
+        <BloqueoDePlan funcion="bot" plan={vista.planConBot} que="El bot de WhatsApp" esDuenio={vista.esDuenio} />
       )}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-3 lg:gap-4">
