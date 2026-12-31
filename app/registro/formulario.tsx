@@ -9,6 +9,7 @@ import type { Disponibilidad } from '@/lib/registro/disponibilidad'
 import { registrarEnSitio } from '@/lib/observabilidad/sitio'
 import { montoDeLista } from '@/app/sitio/datos'
 import { DIAS_DE_TRIAL } from '@/lib/suscripcion/acceso'
+import { PROXIMAMENTE } from '@/lib/planes/proximamente'
 import { comprobarSubdominio, reenviarConfirmacion, registrarse, type EstadoRegistro } from './acciones'
 import { c } from './clases'
 
@@ -25,6 +26,22 @@ export type PlanOfrecido = {
   detalle: string
   destacado: boolean
   monto: number
+  /** Lo que incluye y todavía no se puede usar ("Facturación ARCA"). */
+  proximas: string[]
+}
+
+/**
+ * Con qué arranca "Cómo querés empezar". Con un plan pedido por la URL, ese
+ * plan. Si no, la prueba gratis, y el plan que queda marcado al pasar a
+ * "Empezar con un plan" es el destacado (o el primero, si no hay ninguno).
+ */
+export function seleccionInicial(
+  planes: PlanOfrecido[],
+  planInicial: string | null,
+): { modo: 'prueba' | 'plan'; planId: string | null } {
+  if (planInicial) return { modo: 'plan', planId: planInicial }
+  const destacado = planes.find((p) => p.destacado) ?? planes[0]
+  return { modo: 'prueba', planId: destacado?.id ?? null }
 }
 
 export type LimitesDelFormulario = {
@@ -262,9 +279,9 @@ export function FormularioDeRegistro({
   const [editada, setEditada] = useState(false)
   const [rubro, setRubro] = useState<Rubro>('celulares')
   const [mostrarClave, setMostrarClave] = useState(false)
-  const destacado = planes.find((p) => p.destacado) ?? planes[0]
-  const [modo, setModo] = useState<'prueba' | 'plan'>(planInicial ? 'plan' : 'prueba')
-  const [planId, setPlanId] = useState<string | null>(planInicial ?? destacado?.id ?? null)
+  const inicial = seleccionInicial(planes, planInicial)
+  const [modo, setModo] = useState(inicial.modo)
+  const [planId, setPlanId] = useState(inicial.planId)
 
   const chequeo = useChequeoDeDireccion(subdominio)
   const aviso = avisoDeDireccion(chequeo)
@@ -545,9 +562,14 @@ export function FormularioDeRegistro({
                         <span className={c('plan-item-left')}>
                           <span className={c('plan-item-head')}>
                             <span className={c('plan-item-name')}>{plan.nombre}</span>
-                            {plan.destacado ? <span className={c('plan-badge')}>Más elegido</span> : null}
+                            {plan.destacado ? <span className={c('plan-badge')}>Recomendado</span> : null}
                           </span>
                           <span className={c('plan-item-tag')}>{plan.detalle}</span>
+                          {plan.proximas.map((funcion) => (
+                            <span key={funcion} className={c('plan-item-soon')}>
+                              {funcion} <span className={c('soon-badge')}>{PROXIMAMENTE}</span>
+                            </span>
+                          ))}
                         </span>
                         <span className={c('plan-item-price')}>
                           <span className={c('plan-amount')} style={{ display: 'block' }}>

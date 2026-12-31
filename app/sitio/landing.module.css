@@ -10,7 +10,8 @@
  * :where(.sitio) para conservar la especificidad de un selector de elemento
  * — con .sitio a "a secas", un `.sitio a { text-decoration: none }` le ganaba
  * al subrayado de .hero-demo-link y de .enterprise-link. Ningún valor cambió.
- * La única regla que no dibujó Juice es .sector-badge (sólo posición).
+ * Las reglas que no dibujó Juice: .sector-badge, .product-soon y .plan-featured
+ * (sólo dónde va la insignia) y .soon-badge (el "Próximamente" de un renglón de plan).
  *
  * LA PALETA ES LA DE LA APLICACIÓN (violeta, lila, Archivo para títulos),
  * escrita en hex por Juice y no como var(--primary): la landing sigue siendo
@@ -1050,6 +1051,13 @@
   z-index: 2;
 }
 
+.product-soon {
+  position: absolute;
+  top: 40px;
+  left: 40px;
+  font-family: var(--font-system);
+}
+
 .products-section {
   padding-top: 100px;
   padding-bottom: 170px;
@@ -1067,6 +1075,7 @@
 }
 
 .product-card {
+  position: relative;
   background-color: var(--card-product);
   border-radius: 26px;
   min-height: 450px;
@@ -1220,6 +1229,10 @@
 }
 
 .plan-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   font-family: var(--font-display);
   font-size: 30px;
   line-height: 36px;
@@ -1296,10 +1309,8 @@
   background-color: var(--accent-primary-hover);
 }
 
-.plan-badge-wrap {
-  display: flex;
-  justify-content: center;
-  margin-top: 16px;
+.plan-featured {
+  font-family: var(--font-system);
 }
 
 .plan-badge {
@@ -1312,6 +1323,16 @@
   letter-spacing: 0.04em;
   padding: 6px 16px;
   border-radius: 20px;
+}
+
+.soon-badge {
+  border: 1px solid currentColor;
+  border-radius: 20px;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .pricing-enterprise {

@@ -15,6 +15,7 @@ import { mostrarCuit } from '@/lib/facturacion/cuit'
 // (test/limite-cliente-servidor.test.ts).
 import type { ConfiguracionFiscalDelLocal } from '@/lib/facturacion/configuracion'
 import { BloqueoDePlan } from '@/components/bloqueo-de-plan'
+import { PROXIMAMENTE, esProxima } from '@/lib/planes/proximamente'
 import estilos from './tipografia.module.css'
 
 // Acá y no en acciones.ts: aquel archivo es 'use server' y sólo puede exportar
@@ -323,7 +324,7 @@ function Delegacion({
         ) : (
           <>
             <p className="text-sm text-foreground-soft">
-              Arándano factura a nombre de tu negocio. Para eso tenés que autorizarnos una sola vez
+              {esProxima('arca') ? 'Arándano va a facturar' : 'Arándano factura'} a nombre de tu negocio. Para eso tenés que autorizarnos una sola vez
               en ARCA, con tu clave fiscal:
             </p>
             {/* Los pasos con su número en un cuadro de acento (Juice,
@@ -421,7 +422,7 @@ function Delegacion({
  * cambia: el bloqueo arriba, los datos ya guardados en sólo lectura, y sin
  * configuración no hay nada que ver, así que queda sólo el bloqueo. El entorno
  * va primero: con la facturación apagada en Arándano ningún plan la prende, y
- * prometer "disponible en Profesional" sería mentir.
+ * prometer "disponible en <plan>" sería mentir.
  */
 export function CuerpoFacturacion({
   disponible,
@@ -459,7 +460,16 @@ export function CuerpoFacturacion({
   return (
     <div className="flex max-w-[640px] flex-col gap-3 p-[14px] lg:gap-4 lg:p-6">
       {/* `esDuenio` fijo: la página exige dueño antes de dibujar nada. */}
-      {soloLectura && <BloqueoDePlan plan={planConArca} que="Facturar con ARCA" esDuenio />}
+      {soloLectura && <BloqueoDePlan funcion="arca" plan={planConArca} que="Facturar con ARCA" esDuenio />}
+      {/* Con el bloqueo no hace falta: ya dice que es próximamente. */}
+      {!soloLectura && esProxima('arca') && (
+        <Alert>
+          <AlertDescription>
+            Emitir comprobantes: {PROXIMAMENTE.toLowerCase()}. Mientras tanto podés dejar listos tus
+            datos fiscales y la delegación en ARCA.
+          </AlertDescription>
+        </Alert>
+      )}
       {(!soloLectura || configuracion) && (
         <DatosFiscales configuracion={configuracion} soloLectura={soloLectura} />
       )}

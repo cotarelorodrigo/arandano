@@ -8,7 +8,7 @@ Plataforma de gestión para cualquier tipo de negocio del mercado argentino. Con
 
 Sobre esa base, cada rubro suma lo suyo: órdenes de trabajo para servicio técnico y oficios, agenda para servicios con turno, mesas y comandas para gastronomía. El primer vertical que se implementa es locales de celulares, tecnología y servicio técnico — es el mercado que ya está validado —, pero el sistema se diseña desde el inicio para el resto.
 
-Planes comerciales: Básico, Negocio, Profesional (más elegido, incluye bot) y Premium (a medida, infraestructura dedicada).
+Planes comerciales: Básico, Negocio (el recomendado; incluye bot y facturación ARCA, que se anuncia como "Próximamente" hasta que se pueda emitir: `lib/planes/proximamente.ts`), Profesional (todo lo de Negocio y más usuarios) y Premium (a medida, infraestructura dedicada).
 
 ## Arquitectura de producto: núcleo, módulos y presets de rubro
 

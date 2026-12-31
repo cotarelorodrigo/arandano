@@ -159,7 +159,7 @@ export async function funcionesDelLocal(
     orderBy: { orden: 'asc' },
   })
 
-  // Sin plan y no exento: trial, que prueba lo mismo que el plan más elegido.
+  // Sin plan y no exento: trial, que prueba lo mismo que el plan más completo.
   const esDelLocal = (p: { id: string; clave: string }) =>
     tenant.planId ? p.id === tenant.planId : p.clave === 'PROFESIONAL'
 

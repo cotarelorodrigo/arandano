@@ -9,6 +9,7 @@ import { ErrorFiscal } from '@/lib/facturacion/errores'
 import type { PuertoArca } from '@/lib/facturacion/puerto'
 import { verificarDelegacion } from '@/lib/facturacion/verificar'
 import { funcionesDelRequest } from '@/lib/planes/del-request'
+import { dondeEstaDisponible } from '@/lib/planes/proximamente'
 
 export type EstadoFiscalDePantalla = { error: string | null; aviso: string | null }
 
@@ -56,11 +57,8 @@ async function comoDuenio(
     }
     const funciones = await funcionesDelRequest(sesion.tenant)
     if (!funciones.tiene('arca')) {
-      const plan = funciones.disponibleEn('arca')
       return {
-        error: plan
-          ? `Facturar con ARCA está disponible en el plan ${plan}.`
-          : 'Facturar con ARCA no está incluido en tu plan.',
+        error: dondeEstaDisponible('arca', 'Facturar con ARCA', funciones.disponibleEn('arca')),
         aviso: null,
       }
     }

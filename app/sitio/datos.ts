@@ -1,4 +1,5 @@
 import type { ClavePlan } from '@/generated/prisma/enums'
+import type { LineaDePlan } from '@/lib/planes/proximamente'
 
 /**
  * Los HECHOS de la landing: qué hace el producto, para qué rubros y a qué
@@ -166,7 +167,7 @@ export function avisoDeRubro(modulos: ClaveDeModulo[]): string | null {
 export type PreciosDeLista = Partial<Record<ClavePlan, { monto: number; planId: string }>>
 
 /** Lo que da cada plan, como lo arma `incluyeDePlanes` del catálogo. */
-export type IncluyeDePlanes = Partial<Record<ClavePlan, string[]>>
+export type IncluyeDePlanes = Partial<Record<ClavePlan, LineaDePlan[]>>
 
 const LISTA = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 })
 
@@ -189,10 +190,11 @@ export function montoDeLista(monto: number): string {
  * misma fuente de la que el servidor decide qué puede hacer cada local. Juice
  * había escrito sus propias listas; la tarjeta muestra la de la base.
  *
- * EL DESTACADO ES PROFESIONAL, no Negocio como lo dibujó Juice: "Más elegido"
- * es un dato comercial (CLAUDE.md, "Planes comerciales"), no una elección de
- * diseño. El tratamiento —la tarjeta crema con la insignia abajo— es el de
- * Juice, aplicado al plan que corresponde.
+ * EL DESTACADO ES NEGOCIO, y dice "Recomendado" (decisión del dueño,
+ * 2026-12-30, ARA-4). No "Más elegido", que es un dato y todavía no hay
+ * clientes que lo respalden. La tarjeta clara es la de Juice; la insignia, que
+ * Juice dibujó suelta debajo, va junto al nombre, como en /registro: abajo se
+ * leía como el título del plan siguiente.
  */
 export type Plan = {
   nombre: string
@@ -204,8 +206,8 @@ export type Plan = {
 
 export const PLANES: Plan[] = [
   { nombre: 'Básico', clave: 'BASICO', detalle: 'El local chico' },
-  { nombre: 'Negocio', clave: 'NEGOCIO', detalle: 'El local con equipo' },
-  { nombre: 'Profesional', clave: 'PROFESIONAL', detalle: 'Para el negocio grande', destacado: true },
+  { nombre: 'Negocio', clave: 'NEGOCIO', detalle: 'El local con equipo', destacado: true },
+  { nombre: 'Profesional', clave: 'PROFESIONAL', detalle: 'Para el negocio grande' },
 ]
 
 /**

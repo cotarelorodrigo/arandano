@@ -525,6 +525,25 @@
   color: var(--ink-secondary);
 }
 
+/* Lo que el plan incluye y todavía no se puede usar. No lo dibujó Juice. */
+.plan-item-soon {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-secondary);
+}
+
+.soon-badge {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: 20px;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .plan-item-price {
   text-align: right;
   flex-shrink: 0;

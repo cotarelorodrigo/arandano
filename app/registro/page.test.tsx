@@ -30,6 +30,13 @@ vi.mock('@/lib/suscripcion/precios', () => ({
   preciosDePlanes: (ahora: Date) => preciosDePlanes(ahora),
 }))
 
+const incluyeDePlanes = vi.fn()
+vi.mock('@/lib/planes/para-precios', () => ({
+  incluyeDePlanes: (ahora: Date) => incluyeDePlanes(ahora),
+}))
+const BOT = { texto: 'Bot de WhatsApp', proximamente: false }
+const ARCA = { texto: 'Facturación ARCA', proximamente: true }
+
 // acciones.ts es 'use server' y bajo vitest no hay servidor de Next.
 vi.mock('./acciones', () => ({
   registrarse: vi.fn(),
@@ -71,6 +78,8 @@ describe('/registro', () => {
     notFound.mockClear()
     preciosDePlanes.mockReset()
     preciosDePlanes.mockResolvedValue(PRECIOS)
+    incluyeDePlanes.mockReset()
+    incluyeDePlanes.mockResolvedValue({ BASICO: [], NEGOCIO: [BOT, ARCA], PROFESIONAL: [ARCA] })
     process.env.DOMINIO_BASE = 'arandano.app'
   })
 
@@ -144,7 +153,40 @@ describe('/registro', () => {
     expect(t).toContain('$ 44.900')
     expect(t).toContain('$ 89.900')
     expect(t).not.toContain('79.900') // el ejemplo de Juice
-    expect(t).toContain('Más elegido')
+  })
+
+  it('el recomendado es Negocio, y nadie es "el más elegido"', async () => {
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const html = await render()
+    const conInsignia = PRECIOS.filter((p) => {
+      const boton = html.match(new RegExp(`<button[^>]*data-plan="${p.planId}"[\\s\\S]*?</button>`))?.[0] ?? ''
+      return boton.includes('Recomendado')
+    })
+    expect(conInsignia.map((p) => p.clave)).toEqual(['NEGOCIO'])
+    expect(texto(html)).not.toMatch(/más elegido/i)
+  })
+
+  it('ARCA dice "Próximamente" en Negocio y en Profesional, y nada más lleva la marca', async () => {
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    const html = await render()
+    const marcas = PRECIOS.map((p) => {
+      const boton = html.match(new RegExp(`<button[^>]*data-plan="${p.planId}"[\\s\\S]*?</button>`))?.[0] ?? ''
+      return texto(boton).match(/\S+ \S+ Próximamente/g) ?? []
+    })
+    expect(marcas).toEqual([[], ['Facturación ARCA Próximamente'], ['Facturación ARCA Próximamente']])
+    expect(texto(html).match(/Próximamente/g)).toHaveLength(2)
+    expect(texto(html)).not.toMatch(/ARCA(?! Próximamente)/)
+  })
+
+  it('si el catálogo no se puede leer, los planes salen igual, sin nombrar ARCA', async () => {
+    tenantDelRequest.mockResolvedValue({ tipo: 'apex' })
+    incluyeDePlanes.mockRejectedValue(new Error('la base no responde'))
+    const { log } = await import('@/lib/observabilidad/log')
+    const error = vi.spyOn(log, 'error').mockImplementation(() => {})
+    const t = texto(await render())
+    expect(t).toContain('$ 44.900')
+    expect(t).not.toContain('ARCA')
+    expect(error).toHaveBeenCalled()
   })
 
   it('sin ?plan arranca en la prueba gratis', async () => {

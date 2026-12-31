@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { Client } from 'pg'
 import { urlOwner, urlApp } from '@/test/postgres-efimero'
+import type { LineaDePlan } from './proximamente'
 
 /**
  * Lo que la página de precios lista por plan, leído del catálogo
@@ -12,8 +13,14 @@ import { urlOwner, urlApp } from '@/test/postgres-efimero'
  */
 
 const DIA = 24 * 60 * 60 * 1000
-const HOY = new Date('2026-12-02T12:00:00.000Z')
+// Después de todas las migraciones (la de ARCA en Negocio rige desde que se
+// aplica) y antes de las filas de prueba.
+const HOY = new Date('2098-12-01T12:00:00.000Z')
 const ANUNCIO = new Date('2099-01-01T00:00:00.000Z')
+
+/** Los renglones como se leen: "Facturación ARCA (Próximamente)". */
+const leidas = (lineas: LineaDePlan[] | undefined) =>
+  lineas?.map((l) => (l.proximamente ? `${l.texto} (Próximamente)` : l.texto))
 
 let owner: Client
 let p: typeof import('./para-precios')
@@ -44,13 +51,29 @@ afterAll(async () => {
 describe('incluyeDePlanes', () => {
   it('lista cada plan con las cantidades, "Todo lo del" anterior y lo que el anterior no tenía', async () => {
     const incluye = await p.incluyeDePlanes(HOY)
-    expect(incluye.BASICO).toEqual(['3 usuarios', 'Ventas, stock y caja', 'Catálogo público'])
-    expect(incluye.NEGOCIO).toEqual(['5 usuarios', 'Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'])
-    expect(incluye.PROFESIONAL).toEqual(['15 usuarios', 'Todo lo del Negocio', 'Facturación ARCA'])
+    expect(leidas(incluye.BASICO)).toEqual(['3 usuarios', 'Ventas, stock y caja', 'Catálogo público'])
+    expect(leidas(incluye.NEGOCIO)).toEqual([
+      '5 usuarios',
+      'Todo lo del Básico',
+      'Bot de WhatsApp',
+      'Reportes',
+      'Facturación ARCA (Próximamente)',
+    ])
+    expect(leidas(incluye.PROFESIONAL)).toEqual(['15 usuarios', 'Todo lo del Negocio', 'Facturación ARCA (Próximamente)'])
+  })
+
+  // Profesional la repite aunque diga "Todo lo del Negocio": escondida ahí
+  // adentro se daría por disponible.
+  it('ARCA va marcada en los dos planes que la tienen, y nada más lleva la marca', async () => {
+    const incluye = await p.incluyeDePlanes(HOY)
+    const marcadas = Object.entries(incluye).flatMap(([plan, lineas]) =>
+      lineas.filter((l) => l.proximamente).map((l) => `${plan}: ${l.texto}`),
+    )
+    expect(marcadas).toEqual(['NEGOCIO: Facturación ARCA', 'PROFESIONAL: Facturación ARCA'])
   })
 
   it('la página ya no promete sucursales, ventas frías ni reseñas', async () => {
-    const todo = Object.values(await p.incluyeDePlanes(HOY)).flat().join(' | ')
+    const todo = Object.values(await p.incluyeDePlanes(HOY)).flatMap(leidas).join(' | ')
     expect(todo).not.toMatch(/sucursal/i)
     expect(todo).not.toContain('Seguimiento de ventas frías')
     expect(todo).not.toContain('Pedido de reseñas')
@@ -60,17 +83,17 @@ describe('incluyeDePlanes', () => {
     const desde = new Date(ANUNCIO.getTime() + 30 * DIA)
     await cargar('NEGOCIO', 'usuarios', 4, desde)
     const antes = await p.incluyeDePlanes(new Date(desde.getTime() - 1))
-    expect(antes.NEGOCIO?.[0]).toBe('5 usuarios')
+    expect(leidas(antes.NEGOCIO)?.[0]).toBe('5 usuarios')
     const despues = await p.incluyeDePlanes(desde)
-    expect(despues.NEGOCIO?.[0]).toBe('4 usuarios')
+    expect(leidas(despues.NEGOCIO)?.[0]).toBe('4 usuarios')
   })
 
   it('una cantidad ilimitada se escribe "Usuarios ilimitados"', async () => {
     const desde = new Date(ANUNCIO.getTime() + 60 * DIA)
     await cargar('PROFESIONAL', 'usuarios', null, desde)
     const incluye = await p.incluyeDePlanes(desde)
-    expect(incluye.PROFESIONAL?.[0]).toBe('Usuarios ilimitados')
-    expect((await p.incluyeDePlanes(HOY)).PROFESIONAL?.[0]).toBe('15 usuarios')
+    expect(leidas(incluye.PROFESIONAL)?.[0]).toBe('Usuarios ilimitados')
+    expect(leidas((await p.incluyeDePlanes(HOY)).PROFESIONAL)?.[0]).toBe('15 usuarios')
   })
 
   // "Todo lo del Negocio" sólo es verdad si Profesional tiene todo lo que da
@@ -80,14 +103,19 @@ describe('incluyeDePlanes', () => {
     const desde = new Date(ANUNCIO.getTime() + 90 * DIA)
     await cargar('PROFESIONAL', 'reportes', 0, desde)
     const incluye = await p.incluyeDePlanes(desde)
-    expect(incluye.PROFESIONAL?.slice(1)).toEqual([
+    expect(leidas(incluye.PROFESIONAL)?.slice(1)).toEqual([
       'Ventas, stock y caja',
       'Catálogo público',
       'Bot de WhatsApp',
-      'Facturación ARCA',
+      'Facturación ARCA (Próximamente)',
     ])
     // Negocio sí tiene todo lo del Básico: sigue acumulando. (Su cantidad la
     // cambió el caso del recorte de arriba, que también rige en esta fecha.)
-    expect(incluye.NEGOCIO?.slice(1)).toEqual(['Todo lo del Básico', 'Bot de WhatsApp', 'Reportes'])
+    expect(leidas(incluye.NEGOCIO)?.slice(1)).toEqual([
+      'Todo lo del Básico',
+      'Bot de WhatsApp',
+      'Reportes',
+      'Facturación ARCA (Próximamente)',
+    ])
   })
 })

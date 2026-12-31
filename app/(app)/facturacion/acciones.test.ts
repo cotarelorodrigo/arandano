@@ -52,6 +52,8 @@ let owner: Client
 let local: string
 let ajeno: string
 let planBasico: string
+let planNegocio: string
+let planProfesional: string
 
 function formulario(campos: Record<string, string>): FormData {
   const f = new FormData()
@@ -74,8 +76,11 @@ beforeAll(async () => {
   await owner.connect()
   local = await crearTenant(owner, 'fact-acciones')
   ajeno = await crearTenant(owner, 'fact-acciones-ajeno')
-  const { rows } = await owner.query(`SELECT id FROM planes_comerciales WHERE clave = 'BASICO'`)
-  planBasico = rows[0].id
+  const { rows } = await owner.query('SELECT clave, id FROM planes_comerciales')
+  const planes = Object.fromEntries(rows.map((r) => [r.clave, r.id]))
+  planBasico = planes.BASICO
+  planNegocio = planes.NEGOCIO
+  planProfesional = planes.PROFESIONAL
 })
 
 beforeEach(async () => {
@@ -207,7 +212,7 @@ describe('verificar', () => {
 })
 
 /**
- * Funciones por plan (Task 5): ARCA es de Profesional. Un local de Básico ve
+ * Funciones por plan (Task 5): ARCA es desde Negocio. Un local de Básico ve
  * su configuración pero no puede iniciarla ni cambiarla — y eso lo corta cada
  * action, porque la pantalla de sólo lectura no impide un POST. Contra el
  * catálogo real de la base: la fila de Básico dice `arca = 0`.
@@ -221,7 +226,7 @@ describe('sin ARCA en el plan', () => {
   it('guardar no inicia la configuración, y dice en qué plan está', async () => {
     enBasico()
     const r = await guardar(INICIAL, formulario(DATOS))
-    expect(r.error).toMatch(/Facturar con ARCA está disponible en el plan Profesional/)
+    expect(r.error).toMatch(/Facturar con ARCA va a estar disponible próximamente en el plan Negocio/)
     expect(r.aviso).toBeNull()
     expect(await configuracionFiscal(local)).toBeNull()
   })
@@ -230,7 +235,7 @@ describe('sin ARCA en el plan', () => {
     await guardar(INICIAL, formulario(DATOS))
     enBasico()
     const r = await guardar(INICIAL, formulario({ ...DATOS, puntoDeVenta: '9' }))
-    expect(r.error).toMatch(/disponible en el plan Profesional/)
+    expect(r.error).toMatch(/disponible próximamente en el plan Negocio/)
     expect((await configuracionFiscal(local))?.puntoDeVenta).toBe(5)
   })
 
@@ -238,7 +243,7 @@ describe('sin ARCA en el plan', () => {
     await guardar(INICIAL, formulario(DATOS))
     enBasico()
     const r = await yaDelegue()
-    expect(r.error).toMatch(/disponible en el plan Profesional/)
+    expect(r.error).toMatch(/disponible próximamente en el plan Negocio/)
     expect((await configuracionFiscal(local))?.delegacionAvisadaEn).toBeNull()
   })
 
@@ -248,7 +253,7 @@ describe('sin ARCA en el plan', () => {
     const ultimoAutorizado = vi.fn(async () => 0)
     estado.arca = { ultimoAutorizado }
     const r = await verificar()
-    expect(r.error).toMatch(/disponible en el plan Profesional/)
+    expect(r.error).toMatch(/disponible próximamente en el plan Negocio/)
     expect(ultimoAutorizado).not.toHaveBeenCalled()
     expect((await configuracionFiscal(local))?.estado).toBe('SIN_VERIFICAR')
   })
@@ -260,5 +265,52 @@ describe('sin ARCA en el plan', () => {
     estado.arca = null
     const r = await guardar(INICIAL, formulario(DATOS))
     expect(r.error).toMatch(/no está disponible en Arándano/)
+  })
+})
+
+/**
+ * ARA-4: ARCA está desde Negocio. El camino entero de la pantalla —guardar,
+ * avisar la delegación y verificarla— con el catálogo real de la base y ARCA
+ * simulado, para cada plan que la incluye y para la prueba gratis (sin plan).
+ */
+describe('con ARCA en el plan', () => {
+  function enPlan(planId: string | null) {
+    estado.accesoHasta = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+    estado.planId = planId
+  }
+
+  it.each([
+    ['Negocio', () => planNegocio],
+    ['Profesional', () => planProfesional],
+    ['la prueba gratis', () => null],
+  ])('%s configura, avisa y verifica', async (_nombre, plan) => {
+    enPlan(plan())
+    expect(await guardar(INICIAL, formulario(DATOS))).toMatchObject({ error: null })
+    expect(await yaDelegue()).toMatchObject({ error: null })
+    const ultimoAutorizado = vi.fn(async () => 0)
+    estado.arca = { ultimoAutorizado }
+    expect(await verificar()).toMatchObject({ error: null })
+    expect(ultimoAutorizado).toHaveBeenCalledTimes(1)
+    expect((await configuracionFiscal(local))?.estado).toBe('VERIFICADA')
+  })
+
+  it('quien configuró en la prueba y paga Negocio sigue facturando sin volver a configurar', async () => {
+    enPlan(null)
+    await guardar(INICIAL, formulario(DATOS))
+    await verificar()
+    enPlan(planNegocio)
+    expect((await configuracionFiscal(local))?.estado).toBe('VERIFICADA')
+    expect(await verificar()).toMatchObject({ error: null })
+  })
+
+  it('bajar de Negocio a Básico lo corta sin borrar lo configurado, y volver a Negocio lo devuelve', async () => {
+    enPlan(planNegocio)
+    await guardar(INICIAL, formulario(DATOS))
+    await verificar()
+    enPlan(planBasico)
+    expect((await verificar()).error).toMatch(/disponible próximamente en el plan Negocio/)
+    expect((await configuracionFiscal(local))?.estado).toBe('VERIFICADA')
+    enPlan(planNegocio)
+    expect(await verificar()).toMatchObject({ error: null })
   })
 })

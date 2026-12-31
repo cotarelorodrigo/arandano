@@ -133,8 +133,8 @@ describe('cambiarFuncionDePlan', () => {
   const ahoraDeLaBase = async () => new Date((await owner.query('SELECT now() AS n')).rows[0].n)
 
   it('sin --aplicar no escribe y cuenta los locales afectados', async () => {
-    // Un local de pago en NEGOCIO, uno en NEGOCIO con excepción, uno en BASICO,
-    // un exento (acceso_hasta NULL) en NEGOCIO.
+    // Un local de pago en BASICO, uno en BASICO con excepción, uno en NEGOCIO,
+    // un exento (acceso_hasta NULL) en BASICO.
     const plan = async (c: string) =>
       (await owner.query('SELECT id FROM planes_comerciales WHERE clave = $1', [c])).rows[0].id
     const conPlan = async (sub: string, clave: string, exento = false) => {
@@ -145,16 +145,16 @@ describe('cambiarFuncionDePlan', () => {
       )
       return id
     }
-    await conPlan('fp-negocio-a', 'NEGOCIO')
-    const conExcepcion = await conPlan('fp-negocio-b', 'NEGOCIO')
-    await conPlan('fp-basico', 'BASICO')
-    await conPlan('fp-exento', 'NEGOCIO', true)
+    await conPlan('fp-basico-a', 'BASICO')
+    const conExcepcion = await conPlan('fp-basico-b', 'BASICO')
+    await conPlan('fp-negocio', 'NEGOCIO')
+    await conPlan('fp-exento', 'BASICO', true)
     await owner.query(
       `INSERT INTO excepciones_de_funcion (id, tenant_id, funcion, valor) VALUES (gen_random_uuid(), $1, 'arca', 1)`,
       [conExcepcion],
     )
     const antes = await filasNuevas()
-    const r = await cambiarFuncionDePlan(owner, args(['NEGOCIO', 'arca', 'si']), false)
+    const r = await cambiarFuncionDePlan(owner, args(['BASICO', 'arca', 'si']), false)
     expect(r.aplicado).toBe(false)
     expect(r.anterior).toBe(0)
     expect(r.valor).toBe(1)
@@ -163,7 +163,7 @@ describe('cambiarFuncionDePlan', () => {
     const { rows } = await owner.query(
       `SELECT count(*)::int AS n FROM tenants t
         WHERE acceso_hasta IS NOT NULL
-          AND plan_id = (SELECT id FROM planes_comerciales WHERE clave = 'NEGOCIO')
+          AND plan_id = (SELECT id FROM planes_comerciales WHERE clave = 'BASICO')
           AND NOT EXISTS (SELECT 1 FROM excepciones_de_funcion e
                            WHERE e.tenant_id = t.id AND e.funcion = 'arca' AND e.quitada_en IS NULL)`,
     )

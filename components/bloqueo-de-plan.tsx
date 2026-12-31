@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { Lock } from 'lucide-react'
+import type { Interruptor } from '@/lib/planes/funciones'
+import { dondeEstaDisponible } from '@/lib/planes/proximamente'
 
 /**
  * Lo que dibuja una pantalla cuya función no está en el plan del local (spec
@@ -11,6 +13,9 @@ import { Lock } from 'lucide-react'
  * que la incluye. `null` cuando ninguno la tiene (un recorte, o una excepción
  * por debajo del plan): ahí no se promete un plan que no existe ni se manda a
  * /suscripcion, que sería mandarlo a ningún lado.
+ *
+ * `funcion` decide si se dice que está o que va a estar
+ * (lib/planes/proximamente.ts).
  *
  * `que` es el sujeto de la oración ("El bot de WhatsApp", "Facturar con
  * ARCA"): singular y masculino, porque el copy concuerda con "incluido".
@@ -27,10 +32,12 @@ import { Lock } from 'lucide-react'
  * `role="status"`, no `alert`, por lo mismo que ellas.
  */
 export function BloqueoDePlan({
+  funcion,
   plan,
   que,
   esDuenio = false,
 }: {
+  funcion: Interruptor
   plan: string | null
   que: string
   esDuenio?: boolean
@@ -43,7 +50,7 @@ export function BloqueoDePlan({
     >
       <Lock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
-        {plan ? `${que} está disponible en el plan ${plan}.` : `${que} no está incluido en tu plan.`}
+        {dondeEstaDisponible(funcion, que, plan)}
       </span>
       {plan && esDuenio ? (
         <Link href="/suscripcion" className="shrink-0 font-semibold underline underline-offset-3">
